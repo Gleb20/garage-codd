@@ -7,7 +7,12 @@ export type VehicleAction = readonly [key: string, label: string, icon: LucideIc
 type Position = readonly [x: number, y: number, z: number]
 type Point = { position: Position; view: string; action?: string }
 type Seat = { seat: Position; leftHand: Position; rightHand: Position }
-export type Chassis = { wheelbase: number; pivots: readonly string[]; radius?: number }
+export type Chassis = {
+  wheelbase: number
+  pivots: readonly string[]
+  steering?: readonly string[]
+  radius?: number
+}
 export type Model = { scene: Group; animations: AnimationClip[] }
 export type Tour = {
   cues: readonly (readonly [ms: number, view: string, state: EquipmentState])[]

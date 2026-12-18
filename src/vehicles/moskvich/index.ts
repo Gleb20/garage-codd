@@ -8,7 +8,7 @@ export const moskvich = {
   model: 'fleet/moskvich.glb',
   route: 'road',
   dimensions: { length: 4.41, width: 2.02479, height: 1.781381 },
-  chassis: { wheelbase: 2.62861, pivots: fourWheels },
+  chassis: { wheelbase: 2.62861, pivots: fourWheels, steering: ['WheelSpin_FL', 'WheelSpin_FR'] },
   createRig: rollingRig,
   points: {},
   seats: {},

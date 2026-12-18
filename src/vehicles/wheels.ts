@@ -1,3 +1,4 @@
+import { Group } from 'three'
 import type { Mesh, MeshStandardMaterial, Object3D } from 'three'
 import type { Chassis, Model } from './types.ts'
 
@@ -40,7 +41,23 @@ export function rollingRig({ scene }: Model, chassis: Chassis) {
       for (const map of [m.map, m.normalMap, m.aoMap]) if (map) map.anisotropy = 4
     }
   })
+  // У простых GLB отдельной поворотной ступицы нет. Оборачиваем только
+  // управляемые оси, оставляя радиус и локальное качение вокруг X на колесе.
+  const hubs = (chassis.steering ?? []).map((name) => {
+    const spin = wheels.find(({ node }) => node.name === name)?.node
+    if (!spin?.parent) throw Error('Missing steering pivot ' + name)
+    const hub = new Group()
+    hub.name = name.replace('WheelSpin_', 'Steering_')
+    hub.position.copy(spin.position)
+    spin.parent.add(hub)
+    spin.position.set(0, 0, 0)
+    hub.add(spin)
+    return hub
+  })
   return {
+    steer(angle: number) {
+      for (const hub of hubs) hub.rotation.y = angle
+    },
     roll(distance: number) {
       for (const { node, radius } of wheels) node.rotation.x -= distance / radius
     },

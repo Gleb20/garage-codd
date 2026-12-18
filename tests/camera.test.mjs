@@ -1,29 +1,11 @@
 import assert from 'node:assert/strict'
+import { geometry } from './vehicle.mjs'
 import { test } from 'node:test'
-import { NodeIO } from '@gltf-transform/core'
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { Frustum, Group, Matrix4, PerspectiveCamera, Vector3 } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { Frustum, Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { cameraRig } from '../src/camera/controller.js'
-import { bindModel } from '../src/vehicles/loadFleet.ts'
 import { traffic } from '../src/simulation/traffic.ts'
 import { fleet, primary } from '../src/vehicles/registry.ts'
-
-// Use the actual meshes, without requiring browser texture decoders.
-async function geometry(vehicle) {
-  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
-  const doc = await io.read('public/' + vehicle.model)
-  const root = doc.getRoot()
-  for (const resource of [...root.listMaterials(), ...root.listTextures()]) resource.dispose()
-  const bytes = await io.writeBinary(doc)
-  const model = await new GLTFLoader().parseAsync(
-    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-    '',
-  )
-  const car = bindModel(vehicle, model)
-  return [vehicle.id, { ...car, root: new Group().add(car.group) }]
-}
 
 function inView(car, frustum) {
   if (!car.root.visible) return false
