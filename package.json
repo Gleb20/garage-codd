@@ -15,6 +15,7 @@
     "test:journey": "node tests/journey.mjs",
     "test:poer": "node tests/verify.mjs",
     "test:viewer": "node tests/viewer.mjs",
+    "test:camera": "node tests/camera-viewer.mjs",
     "test:hotspots": "node tests/hotspots-viewer.mjs",
     "test:hud": "node tests/hud-viewer.mjs",
     "test:crew": "node tests/crew-viewer.mjs",
