@@ -10,7 +10,8 @@ import assert from 'node:assert/strict'
 
 const root = resolve(process.argv[2] || 'dist')
 const output = process.argv[3]
-const viewport = { width: 1366, height: 820 }
+const portrait = process.env.GARAGE_PORTRAIT === '1'
+const viewport = portrait ? { width: 390, height: 844 } : { width: 1366, height: 820 }
 const mime = {
   '.html': 'text/html',
   '.js': 'text/javascript',
@@ -135,7 +136,7 @@ function instrumentation() {
 }
 
 async function scenario() {
-  const { gl, sim, advance } = window.inspectPoer
+  const { gl, sim, advance, vehicles, roadScene, mirror } = window.inspectPoer
   const context = gl.getContext()
   const debug = context.getExtension('WEBGL_debug_renderer_info')
   const gpu = debug && context.getParameter(debug.UNMASKED_RENDERER_WEBGL)
@@ -169,11 +170,45 @@ async function scenario() {
   }
   while (sim.road.s < start + 315) await sample()
   while (sim.road.s < start + 480) await sample('drivePoer')
-  for (const car of ['moskvich', 'kamaz', 'poer']) {
+  const handovers = []
+  if (
+    performance
+      .getEntriesByType('resource')
+      .some((e) => e.name.endsWith('.glb') && !e.name.endsWith('/Poer.glb'))
+  )
+    throw Error('Unexpected request before selection')
+  for (const [i, car] of ['moskvich', 'kamaz', 'poer', 'moskvich', 'poer'].entries()) {
+    const key = car + (i >= 3 ? '_repeat' : '')
+    const from = sim.current,
+      clickTime = performance.now()
     click('data-car=' + car)
-    while (sim.current !== car || sim.mode !== 'drive') await sample('swapTo_' + car)
+    while (!vehicles[car]) {
+      if (
+        !vehicles[from]?.root.visible ||
+        sim.current !== from ||
+        document.querySelector('[data-retry=true]')
+      )
+        throw Error('Lost vehicle while loading ' + car)
+      await sample('swapTo_' + key)
+    }
+    const mountedMs = performance.now() - clickTime
+    while (sim.current !== car || sim.mode !== 'drive') await sample('swapTo_' + key)
     const until = sim.road.s + 50
-    while (sim.road.s < until) await sample('cruise_' + car)
+    while (sim.road.s < until) await sample('cruise_' + key)
+    if (
+      Object.keys(vehicles).length !== 1 ||
+      roadScene.bindings !== 1 ||
+      mirror.bindings !== Number(!!vehicles[car].definition.reflections)
+    )
+      throw Error('Unexpected resources after exchange to ' + car)
+    handovers.push({
+      from,
+      car,
+      mountedMs,
+      ...gl.info.memory,
+      programs: gl.info.programs.length,
+      ...window.bench.memory(),
+    })
   }
   click('data-id=cargo')
   while (sim.mode !== 'park') await sample('enterParking')
@@ -189,6 +224,17 @@ async function scenario() {
     modelSubmitMs: window.bench.modelSubmitMs,
     modelFrameMs: window.bench.modelFrameMs,
     textures: { count: gl.info.memory.textures, ...window.bench.memory() },
+    handovers,
+    models: performance
+      .getEntriesByType('resource')
+      .filter((e) => e.name.endsWith('.glb'))
+      .map(({ name, startTime, responseEnd, transferSize, decodedBodySize }) => ({
+        path: new URL(name).pathname,
+        startTime,
+        responseEnd,
+        transferSize,
+        decodedBodySize,
+      })),
     readings,
   }
 }
@@ -222,11 +268,17 @@ async function run(dpr) {
     args: ['--enable-gpu', '--use-angle=metal'],
   })
   try {
-    const page = await browser.newPage({ viewport, deviceScaleFactor: dpr })
+    const page = await browser.newPage({
+      viewport,
+      deviceScaleFactor: dpr,
+      isMobile: portrait,
+      hasTouch: portrait,
+    })
     const errors = []
     page.on('pageerror', (err) => errors.push(err.message))
     page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text().slice(0, 500))
+      if (m.type() === 'error' || /WebGL: INVALID|GL_INVALID_/.test(m.text()))
+        errors.push(m.text().slice(0, 500))
     })
     await page.addInitScript(instrumentation)
     await page.goto('http://127.0.0.1:' + server.address().port + '/?qa')
@@ -243,7 +295,7 @@ async function run(dpr) {
     assert.deepEqual(errors, [])
     const phases = Object.fromEntries(Object.entries(readings).map(([k, v]) => [k, summarize(v)]))
     console.error('DPR', dpr, metrics.gpu, 'route p95, ms', phases.drivePoer.p95Ms)
-    return { chrome: browser.version(), ...metrics, phases }
+    return { chrome: browser.version(), ...metrics, phases, readings }
   } finally {
     await browser.close()
   }

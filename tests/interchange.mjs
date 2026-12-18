@@ -2,7 +2,9 @@ import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
-const dir = fileURLToPath(new URL('../.cache/qa/', import.meta.url))
+const dir = process.env.GARAGE_QA_DIR
+  ? process.env.GARAGE_QA_DIR + '/'
+  : fileURLToPath(new URL('../.cache/qa/', import.meta.url))
 mkdirSync(dir, { recursive: true })
 const url = process.env.GARAGE_URL || 'http://127.0.0.1:5189/'
 const browser = await chromium.launch({
@@ -10,11 +12,21 @@ const browser = await chromium.launch({
   headless: true,
   args: ['--enable-gpu', '--use-angle=metal'],
 })
-const page = await browser.newPage({ viewport: { width: 1366, height: 820 } })
+const page = await browser.newPage(
+  process.env.GARAGE_PORTRAIT === '1'
+    ? {
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 2,
+        isMobile: true,
+        hasTouch: true,
+      }
+    : { viewport: { width: 1366, height: 820 } },
+)
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => {
-  if (m.type() === 'error') errors.push(m.text().slice(0, 1500))
+  if (m.type() === 'error' || /WebGL: INVALID|GL_INVALID_/.test(m.text()))
+    errors.push(m.text().slice(0, 1500))
 })
 try {
   const start = Date.now()
@@ -25,7 +37,7 @@ try {
     writeFileSync(dir + name + '.jpg', Buffer.from(img.split(',')[1], 'base64')),
   )
   const poses = await page.evaluate(async () => {
-    const { sim, gl, scene, camera, advance, rig } = inspectPoer
+    const { sim, gl, scene, camera, advance, vehicles } = inspectPoer
     const frames = []
     const snap = async (name) => {
       gl.render(scene, camera)
@@ -84,15 +96,15 @@ try {
     for (let i = 1; i <= 145; i++) {
       advance(0.1, park, { cargo: true })
       if (sim.mode === 'park') parked = true
-      if (!parked && !rig.closed()) throw Error('Opened before parking')
+      if (!parked && !vehicles[road.id].closed()) throw Error('Opened before parking')
       if (cues[i]) await snap(cues[i])
     }
-    if (!parked || rig.closed()) throw Error('Missing cargo')
+    if (!parked || vehicles[road.id].closed()) throw Error('Missing cargo')
     let i = 0
     for (let n = 0; n < 150; n++) {
       advance(0.1, stop, {})
       if (sim.mode === 'leave') {
-        if (!rig.closed()) throw Error('Open hatch on exit')
+        if (!vehicles[road.id].closed()) throw Error('Open hatch on exit')
         if ([24, 38, 47, 54, 60].includes(i)) await snap('return' + i)
         i++
       } else if (sim.mode === 'drive') break
