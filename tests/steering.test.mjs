@@ -61,13 +61,10 @@ for (const definition of fleet) {
       assert.equal(turns.size, 2)
       assert.equal(sim.mode, park ? 'park' : 'drive')
       if (wheel && park) {
-        sim.frame(1, req, { steer: true })
-        assert.ok(
-          wheel.quaternion.angleTo(q.setFromAxisAngle(column, 15 * wheels[0].hub.rotation.y)) <
-            1e-6,
-        )
-        assert.equal(car.closed(), false)
-        sim.frame(1, req, {})
+        const before = wheels[0].spin.quaternion.clone()
+        assert.equal(sim.frame(1, req, { steer: true, wheels: true, lights: true }), false)
+        assert.ok(wheels[0].spin.quaternion.equals(before))
+        assert.ok(!get('HeadlightsOn').visible)
         assert.equal(car.closed(), true)
         assert.ok(wheel.quaternion.angleTo(q.identity()) < 1e-6)
       }

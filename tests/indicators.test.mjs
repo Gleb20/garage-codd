@@ -49,7 +49,7 @@ test('Указатель ведёт манёвр при контррулении
     const sim = traffic(cars, 'poer', { focus() {}, vehicle() {}, exchange() {} }, () => {})
     function frame(park, id = 'poer') {
       const car = cars[sim.current]
-      sim.frame(dt, { id, park, name: park ? 'home' : 'drive' }, { lights: true, beacon: true })
+      sim.frame(dt, { id, park, name: park ? 'home' : 'drive' }, { beacon: true })
       const { mode, elapsed, indicator } = sim.road
       const side = mode === 'enter' ? 'right' : mode === 'leave' ? 'left' : null
       assert.equal(indicator, side)

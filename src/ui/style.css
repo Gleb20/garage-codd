@@ -533,8 +533,8 @@ main:after {
   text-align: right;
 }
 nav {
-  grid-template-columns: repeat(10, 1fr);
-  width: min(1020px, 94vw);
+  grid-template-columns: repeat(7, 1fr);
+  width: min(742px, 94vw);
   background: #101820e8;
   backdrop-filter: blur(16px);
 }
@@ -592,8 +592,14 @@ nav button {
     min-width: 34px;
   }
   nav {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(8, 1fr);
     width: calc(100vw - 20px);
+  }
+  nav button {
+    grid-column: span 2;
+  }
+  nav button:nth-child(5) {
+    grid-column: 2 / span 2;
   }
   nav button {
     height: clamp(54px, 7.6vh, 68px);

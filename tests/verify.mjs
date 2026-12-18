@@ -95,8 +95,9 @@ for (const n of [10, 65, 123, 159, 230]) {
 }
 const frames = new Set(),
   beacons = new Set()
+rig.setNight(true)
 for (let i = 0; i < 300; i++) {
-  tick({ cargo: true, display: true, beacon: true, lights: true, left: true, right: true }, 1)
+  tick({ cargo: true, display: true, beacon: true, left: true, right: true }, 1)
   const count = scene.getObjectsByProperty('visible', true).filter((n) => n.name.startsWith('LED_'))
   if (i > 95) {
     assert.equal(count.length, 1)
@@ -110,6 +111,8 @@ assert(Math.abs(get('TraySlide').position.z - 0.95) < 1e-5)
 assert.equal(get('TrayEquipment').parent, get('TraySlide'))
 assert(get('HeadlightsOn').visible)
 tick({}, 248)
+assert(get('HeadlightsOn').visible && rig.closed())
+rig.setNight(false)
 for (const n of ['HeadlightsOn', 'BeaconFlash_0', 'BeaconFlash_1', 'BeaconFlash_2', ...frames])
   assert.equal(get(n).visible, false)
 scene.updateMatrixWorld(true)

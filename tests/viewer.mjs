@@ -129,7 +129,7 @@ try {
   // Run the real timer program, including the approach and final close.
   await page.locator('.tour').click()
   await mode('park', 'poer')
-  for (const id of ['steer', 'beacon', 'display', 'cargo', 'right']) {
+  for (const id of ['beacon', 'display', 'cargo', 'right']) {
     await page.locator('button[data-id=' + id + '][aria-pressed=true]').waitFor({ timeout: 10000 })
   }
   await page.locator('.tour[aria-pressed=false]').waitFor({ timeout: 15000 })

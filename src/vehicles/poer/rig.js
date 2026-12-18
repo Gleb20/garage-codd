@@ -1,5 +1,5 @@
 import { MathUtils, PropertyBinding } from 'three'
-const loop = ['Warning', 'Beacons', 'Wheels']
+const loop = ['Warning', 'Beacons']
 // The GLB is the only source of articulation. Sample its authored tracks in either direction.
 export function pickupRig({ scene, animations }, radius = 0.386) {
   const clips = {}
@@ -20,13 +20,11 @@ export function pickupRig({ scene, animations }, radius = 0.386) {
   const motion = (name, dt, on) => {
     const clip = clips[name]
     if (!clip) return
-    // Keep the steering channel live because road steering runs outside the authored clip.
-    if (name !== 'Steering' && clip.active === false && !on && clip.t === 0) return
+    if (clip.active === false && !on && clip.t === 0) return
     clip.active = !!on
     const prev = clip.t
     if (loop.includes(name)) {
       if (on) clip.t = (clip.t + dt) % clip.d
-      else if (name === 'Wheels') return
       else {
         for (const track of clip.tracks) track(clip.d)
         clip.t = 0
@@ -48,9 +46,6 @@ export function pickupRig({ scene, animations }, radius = 0.386) {
     motion('SideRight', dt, on.right)
     motion('Display', dt, on.display)
     motion('Warning', dt, on.display && clips.Display.t > 0.46)
-    motion('Wheels', dt, on.wheels)
-    motion('Steering', dt, on.steer)
-    motion('Headlights', dt, on.lights)
     motion('Beacons', dt, on.beacon)
     return moving
   }
@@ -60,18 +55,15 @@ export function pickupRig({ scene, animations }, radius = 0.386) {
     wheels.t = (wheels.t + (meters * wheels.d) / (Math.PI * 2 * radius)) % wheels.d
     for (const track of wheels.tracks) track(wheels.t)
   }
-  const closed = () =>
-    [
-      'Hatch',
-      'Tailgate',
-      'Tray',
-      'SideRight',
-      'SideLeft',
-      'Steering',
-      'Display',
-      'Headlights',
-    ].every(shut)
+  function setNight(on) {
+    const clip = clips.Headlights
+    clip.t = on ? clip.d : 0
+    for (const track of clip.tracks) track(clip.t)
+  }
+  setNight(false)
+  const closed = () => ['Hatch', 'Tailgate', 'Tray', 'SideRight', 'SideLeft', 'Display'].every(shut)
   return {
+    setNight,
     step,
     clips,
     roll,
@@ -92,8 +84,6 @@ export function actionFor(obj) {
     if (/^(Display|LED_)/.test(n)) return 'display'
     if (/^(SideLeft|SideRight)/.test(n)) return n.startsWith('SideLeft') ? 'left' : 'right'
     if (/^(Hatch|Tailgate|Tray|BedLiner)/.test(n)) return 'cargo'
-    if (/^(Headlamps|Headlights|RearLamps)/.test(n)) return 'lights'
     if (/^(Beacon)/.test(n)) return 'beacon'
-    if (/^Suspension_/.test(n)) return 'wheels'
   }
 }

@@ -1,10 +1,7 @@
 import {
   MonitorUp,
   Siren,
-  Lightbulb,
-  Disc3,
   PackageOpen,
-  Rotate3d,
   PanelLeftOpen,
   PanelRightOpen,
   Armchair,
@@ -65,20 +62,13 @@ export const poer = {
     ['right', 'Правый люк', PanelRightOpen],
     ['display', 'Табло', MonitorUp],
     ['beacon', 'Маячки', Siren],
-    ['lights', 'Фары', Lightbulb],
-    ['wheels', 'Колёса', Disc3],
-    ['steer', 'Поворот', Rotate3d],
     ['winch', 'Лебёдка', Anchor],
     ['cabin', 'Салон', Armchair],
   ],
   actionFor,
   highlight(part, id) {
     const role = actionFor(part)
-    return (
-      role === id ||
-      (id === 'tools' && role === 'cargo') ||
-      (id === 'steer' && role === 'wheels' && /_F[RL]/.test(part.name))
-    )
+    return role === id || (id === 'tools' && role === 'cargo')
   },
   detail: {
     action: 'tools',

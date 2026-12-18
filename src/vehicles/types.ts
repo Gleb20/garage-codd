@@ -58,6 +58,7 @@ export interface VehicleDefinition {
 }
 
 export interface Rig {
+  setNight?: (on: boolean) => void
   roll: (metres: number) => void
   steer?: (radians: number) => void
   closed?: () => boolean
