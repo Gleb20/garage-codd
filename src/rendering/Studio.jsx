@@ -191,6 +191,7 @@ export default function Studio({
     const { sim, ctrl, roadScene, mirror, fleet } = state.current
     const previous = sim.current
     const moving = sim.frame(dt, request, active)
+    if (last.current && last.current.mode !== sim.mode) last.current = null
     if (previous !== sim.current) {
       fleet.arrived(sim.current)
       last.current = null
@@ -261,19 +262,32 @@ export default function Studio({
           gl.domElement.style.cursor = 'grab'
         }}
         onPointerDown={(e) => {
-          last.current = [e.clientX, e.clientY]
+          // R3F вызывает обработчик группы для каждого пересечения луча.
+          // Как и при отпускании, учитываем только переднюю поверхность.
+          e.stopPropagation()
+          const id = part(e)
+          last.current = id
+            ? { id, car: currentCar(), mode: state.current.sim.mode, x: e.clientX, y: e.clientY }
+            : null
           setHover(null)
+        }}
+        onPointerCancel={() => {
+          last.current = null
         }}
         onClick={(e) => {
           e.stopPropagation()
+          const press = last.current
+          last.current = null
           if (
+            !press ||
+            press.car !== currentCar() ||
+            press.mode !== state.current.sim.mode ||
             e.delta > 5 ||
-            !last.current ||
-            Math.hypot(e.clientX - last.current[0], e.clientY - last.current[1]) > 5
+            Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5 ||
+            part(e) !== press.id
           )
             return
-          const id = part(e)
-          if (id) handle(id)
+          handle(press.id)
         }}
       />
     </>
