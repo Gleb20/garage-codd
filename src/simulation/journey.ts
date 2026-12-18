@@ -118,12 +118,14 @@ export function journey(start = 47) {
       distance = dt * cruise
       road.s += distance
     } else if (road.mode === 'enter' || road.mode === 'leave') {
-      road.elapsed = elapsed = Math.min(elapsed + dt, duration)
+      const next = elapsed + dt
+      road.elapsed = elapsed = Math.min(next, duration)
       const entering = road.mode === 'enter'
       const remaining = duration - elapsed
       let t
       if (entering && elapsed < lead) t = rampTime + coast - clock(elapsed, lead, coast)
-      else if (!entering && elapsed >= rampSeconds) t = times[samples] - remaining
+      // После перестроения point продолжает прямую на остаток кадра.
+      else if (!entering && elapsed >= rampSeconds) t = times[samples] + (next - duration)
       else t = clock(entering ? remaining : elapsed, rampSeconds, rampTime)
       const { r, d } = point(t)
       const { x, angle, curvature } = branch(r)

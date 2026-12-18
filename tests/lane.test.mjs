@@ -46,8 +46,10 @@ test('Оба манёвра на каждом участке и шве коль�
             const start = road.travel
             const duration = begin()
             const turns = new Set()
-            let straight = false
+            let straight = false,
+              extra = 0
             for (let n = 0; n <= Math.ceil(duration / dt); n++) {
+              if (!entering) extra = Math.max(0, dt - road.remaining) * cruise
               const d = step(dt, chassis.wheelbase)
               const r = Math.abs(road.s - lap - stop)
               const { angle, curvature, x } = branch(r)
@@ -61,15 +63,14 @@ test('Оба манёвра на каждом участке и шве коль�
                   straight = true
                 }
                 if (road.turn) turns.add(Math.sign(road.turn))
-                if (!entering && road.mode !== 'drive' && r > 99)
-                  assert.ok(Math.abs(d / dt - cruise) < 1e-8)
+                if (!entering && r > 99) assert.ok(Math.abs(d / dt - cruise) < 1e-8)
               }
               if (road.mode === (entering ? 'park' : 'drive')) break
             }
             assert.deepEqual([...turns], entering ? [-1, 1] : [1, -1])
             assert.ok(straight)
-            assert.ok(Math.abs(road.travel - start - length) < 1e-5)
-            assert.equal(road.s, lap + (entering ? stop : merge + 53))
+            assert.ok(Math.abs(road.travel - start - length - extra) < 1e-5)
+            assert.ok(Math.abs(road.s - lap - (entering ? stop : merge + 53 + extra)) < 1e-8)
             assert.equal(road.x, entering ? 46 : -3.75)
           }
         }

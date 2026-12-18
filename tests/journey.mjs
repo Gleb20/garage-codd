@@ -20,8 +20,14 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
       }
       while (road.mode !== mode) {
         assert(++n < 1500)
-        const { yaw, s, x } = road
+        const { yaw, s, x, remaining, travel } = road
         const d = step(dt)
+        if (mode === 'drive' && road.mode === 'drive') {
+          const extra = cruise * Math.max(0, dt - remaining)
+          assert(Math.abs(road.s - stop - approach - laneLead - extra) < 1e-8)
+          assert(Math.abs(d - dt * cruise) < 1e-8)
+          assert(Math.abs(road.travel - travel - dt * cruise) < 1e-8)
+        }
         assert(d >= 0 && d <= dt * cruise * 4.8)
         assert(road.speed >= 0 && road.speed <= cruise)
         assert(road.s >= s - 1e-8)
@@ -40,7 +46,8 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
       assert.equal(road.speed, mode === 'park' ? 0 : cruise)
       assert.equal(road.x, mode === 'park' ? lane : -3.75)
       assert.equal(((stop - block / 2) % block) + 0, 0)
-      assert.equal(road.s, mode === 'park' ? stop : stop + approach + laneLead)
+      if (mode === 'park') assert.equal(road.s, stop)
+      else assert(Math.abs(road.s - stop - approach - laneLead - (n * dt - time) * cruise) < 1e-8)
       assert(Math.abs(road.yaw) < 1e-6)
     }
     runs++
