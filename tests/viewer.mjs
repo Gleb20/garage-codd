@@ -54,6 +54,9 @@ async function checkNight(on) {
     return (
       roadScene.night === on &&
       Object.values(vehicles).every(({ group, root }) => {
+        const driver = root.getObjectByName('Driver')
+        const surface = driver.children.find((o) => o.material?.colorWrite)
+        if (surface.material.uniforms.light.value < 1 !== on) return false
         const authored = group.getObjectByName('HeadlightsOn')
         if (authored) return authored.visible === on
         const lamps = root.children.filter((m) => m.name.startsWith('Running_'))
@@ -255,6 +258,9 @@ try {
               Object.keys(vehicles).length !== 1
             )
               throw Error('Incorrect handover')
+            const driver = vehicles[id].root.getObjectByName('Driver')
+            if (old.root.getObjectByName('Driver') || driver.visible === park)
+              throw Error('Водитель после обмена ' + id)
             return {
               ...gl.info.memory,
               programs: gl.info.programs.length,

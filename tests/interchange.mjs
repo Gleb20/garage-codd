@@ -125,7 +125,8 @@ try {
     let i = 0
     for (let n = 0; n < 150; n++) {
       advance(0.1, stop, {})
-      if (sim.mode === 'leave') {
+      // Для совпадения поз отсчёт ведём с начала движения после посадки.
+      if (sim.road.mode === 'leave') {
         if (!vehicles[road.id].closed()) throw Error('Open hatch on exit')
         if ([24, 38, 47, 54, 60].includes(i)) await snap('return' + i)
         i++
