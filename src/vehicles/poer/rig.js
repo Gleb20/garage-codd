@@ -68,6 +68,10 @@ export function pickupRig({ scene, animations }, radius = 0.386) {
     clips,
     roll,
     closed,
+    interimView(name) {
+      if (name === 'cones' && !open('Tray')) return 'cargo'
+      if (name === 'meter' && !open('SideRight')) return 'right'
+    },
     resetSpin() {
       if (!clips.Wheels) return
       clips.Wheels.t = 0

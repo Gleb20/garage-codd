@@ -99,7 +99,7 @@ try {
   await start()
   assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
   await list()
-  assert.equal(await page.locator('nav button').count(), 7)
+  assert.equal(await page.locator('nav button').count(), 9)
   await dismiss()
   if (night) await toggle.press('Space')
   await wait(920)

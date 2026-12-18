@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { fleet } from '../src/vehicles/registry.ts'
 
@@ -116,6 +116,7 @@ async function run(width, height, insets = {}) {
     const file = await download
     assert.equal(file.suggestedFilename(), fleet[0].download)
     assert.equal(await file.failure(), null)
+    assert.ok(readFileSync(await file.path()).equals(readFileSync('public/' + fleet[0].model)))
     await hit(byId('options'))
     await page.getByText('На весь экран', { exact: true }).click()
     await page.waitForFunction(() => !!document.fullscreenElement)

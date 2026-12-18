@@ -210,7 +210,34 @@ async function run(mobile) {
   await page.waitForFunction(() => inspectPoer.rig.clips.Tray.t === inspectPoer.rig.clips.Tray.d)
   assert.equal((await shot('cargo')).title, 'Багажник')
   await hit('.tools')
-  await shot('tools')
+  const tools = await shot('tools')
+  assert.ok(tools.markers.cones)
+  await hit(marker('cones'))
+  assert.equal((await shot('cones')).title, 'Конусы')
+  await hit('.close-point')
+  await hit(list('right'))
+  await page.waitForFunction(
+    () => inspectPoer.rig.clips.SideRight.t === inspectPoer.rig.clips.SideRight.d,
+  )
+  assert.ok((await shot('right')).markers.meter)
+  await hit(marker('meter'))
+  assert.equal((await shot('meter')).title, 'Курвиметр')
+  await hit('.close-point')
+  await hit('[data-id=options]')
+  await hit('dialog button:has-text("Сбросить всё")')
+  await done()
+  for (const [id, clip] of [
+    ['meter', 'SideRight'],
+    ['cones', 'Tray'],
+  ]) {
+    await hit(list(id))
+    await page.waitForFunction(
+      (k) => inspectPoer.rig.clips[k].t === inspectPoer.rig.clips[k].d,
+      clip,
+    )
+    assert.equal(await card.locator('.toggle-point').count(), 0)
+    await shot('list-' + id)
+  }
   // Отмена незавершённой загрузки сохраняет текущую модель и её оборудование.
   let resume
   const pause = new Promise((resolve) => {

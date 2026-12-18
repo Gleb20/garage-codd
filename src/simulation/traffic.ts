@@ -43,6 +43,7 @@ export function traffic(
   let current = initial
   let phase: Mode | undefined
   let focused: Request | undefined
+  let waiting: Request | undefined
   let swap: Exchange | undefined
   let chasing = false
   let boarding = 0
@@ -51,6 +52,15 @@ export function traffic(
     if (mode === phase) return
     phase = mode
     notify(mode, current)
+  }
+
+  // Пока отсек закрыт, показываем сам механизм. Крупный план зависит
+  // от положения клипа, поэтому смена запроса не оставляет таймеров.
+  function inspect(car: Vehicle, req: Request, duration?: number) {
+    const interim = car.interimView?.(req.name)
+    if (focused !== req || !interim) camera.focus(interim ?? req.name, false, duration)
+    waiting = interim ? req : undefined
+    focused = req
   }
 
   function followRamp(req: Request) {
@@ -64,8 +74,7 @@ export function traffic(
       chasing = true
     }
     if (road.mode === 'enter' && road.remaining < 1.66 && focused !== req && req.park) {
-      camera.focus(req.name, false, 1.56)
-      focused = req
+      inspect(cars[current]!, req, 1.56)
     }
   }
 
@@ -151,10 +160,10 @@ export function traffic(
       }
     } else {
       status(road.mode)
-      if (focused !== req) {
-        if (focused || parked) camera.focus(req.name)
-        if (req.reset) car.resetSpin?.()
-        focused = req
+      if (focused !== req || waiting === req) {
+        if (req.reset && focused !== req) car.resetSpin?.()
+        if (focused || parked) inspect(car, req)
+        else focused = req
       }
     }
     // Обе лампы мигают по времени манёвра, включая прямые и контрруление.

@@ -21,6 +21,7 @@ export type EquipmentPoint = {
   label: string
   description: string
   icon: LucideIcon
+  access?: string
   action?: readonly [enable: string, disable: string]
 }
 export type Column = {
@@ -79,6 +80,7 @@ export interface Rig {
   setNight?: (on: boolean) => void
   roll: (metres: number) => void
   steer?: (radians: number) => void
+  interimView?: (name: string) => string | undefined
   closed?: () => boolean
   resetSpin?: () => void
   step?: (dt: number, active: EquipmentState) => boolean

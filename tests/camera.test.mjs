@@ -282,7 +282,7 @@ test('Из салона и от оборудования на обе машин�
   }
 })
 
-test('Десять точек GLB и возврат назад с учётом шапки и карточки', async (t) => {
+test('Все точки GLB и возврат назад с учётом шапки и карточки', async (t) => {
   setMotion(t)
   const cars = await loadCars()
   const marker = new Vector3(),
@@ -300,7 +300,8 @@ test('Десять точек GLB и возврат назад с учётом �
       rig.focus('home', true)
       const home = camera.position.clone()
       for (const [id, point] of Object.entries(car.definition.points)) {
-        const active = point.action ? { [id]: true } : {}
+        const active = point.action ? { [id]: true } : point.access ? { [point.access]: true } : {}
+        if (point.access) for (let i = 0; i < 40; i++) car.step(0.1, active)
         const label = [width, car.definition.id, id].join(' ')
         for (const open of [true, false]) {
           const name = open ? point.view : 'home'

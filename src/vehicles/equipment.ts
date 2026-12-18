@@ -8,7 +8,13 @@ export function selectEquipment(model: VehicleDefinition, id: string, previous: 
 
   const point = model.points[id]
   if (!point) return
-  if (!point.action) return { name: name === point.view ? 'home' : point.view, active }
+  if (!point.action) {
+    if (name === point.view) return { name: 'home', active }
+    return {
+      name: point.view,
+      active: point.access ? { ...active, [point.access]: true } : active,
+    }
+  }
   return (
     model.select?.(id, previous) ?? {
       name: point.view,
@@ -19,8 +25,6 @@ export function selectEquipment(model: VehicleDefinition, id: string, previous: 
 
 // На общей сетке кузова выбираем только участок детали в системе её узла.
 export function pointAtHit(model: VehicleDefinition, object: Object3D, hit: Vector3) {
-  const part = model.actionFor?.(object)
-  if (part) return part
   for (const [id, point] of Object.entries(model.points)) {
     if (!point.bounds) continue
     const [min, max] = point.bounds
@@ -31,4 +35,5 @@ export function pointAtHit(model: VehicleDefinition, object: Object3D, hit: Vect
         return id
     }
   }
+  return model.actionFor?.(object)
 }

@@ -28,7 +28,7 @@ test('Осмотр не меняет механизмы. Повторный вы
   const active = { cargo: true }
   for (const car of fleet) {
     for (const [id, point] of Object.entries(car.points)) {
-      if (point.action) continue
+      if (point.action || point.access) continue
       const start = { name: 'home', active }
       const detail = selectEquipment(car, id, start)
       assert.deepEqual(detail, { name: point.view, active })
@@ -59,5 +59,23 @@ test('На общей сетке кузова зоны выбора локаль
       assert.equal(pointAtHit(model, body.children[0], hit), id)
       assert.equal(pointAtHit(model, body.children[0], new Vector3()), undefined)
     }
+  }
+})
+
+test('Конусы и курвиметр открывают только свой отсек и выбираются на реальной сетке', async () => {
+  const [, car] = await geometry(primary)
+  for (const [id, access] of [
+    ['cones', 'cargo'],
+    ['meter', 'right'],
+  ]) {
+    const start = { name: 'home', active: { beacon: true } }
+    const selected = selectEquipment(primary, id, start)
+    assert.deepEqual(selected, { name: id, active: { beacon: true, [access]: true } })
+    assert.deepEqual(selectEquipment(primary, id, selected), { ...selected, name: 'home' })
+    const point = primary.points[id]
+    assert.equal(point.action, undefined)
+    const node = car.group.getObjectByName(point.node)
+    const hit = node.localToWorld(new Vector3(...point.position))
+    assert.equal(pointAtHit(primary, node.children[0], hit), id)
   }
 })

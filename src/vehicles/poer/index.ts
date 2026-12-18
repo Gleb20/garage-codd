@@ -6,6 +6,8 @@ import {
   PanelRightOpen,
   Armchair,
   Anchor,
+  TrafficCone,
+  Ruler,
 } from 'lucide-react'
 import { views } from './views.ts'
 import { tourCues } from './tour.ts'
@@ -50,7 +52,8 @@ export const poer = {
       view: 'cargo',
       node: 'HatchHinge',
       position: [0, -0.381, 0.163],
-      description: 'Створка поднимается, борт опускается, платформа выезжает.',
+      description:
+        'За верхней створкой и откидным бортом выезжает платформа с конусами и домкратом.',
       action: ['Открыть', 'Закрыть'],
     },
     left: {
@@ -59,7 +62,7 @@ export const poer = {
       view: 'left',
       node: 'SideLeftHinge',
       position: [-0.105, -0.34, 0.03],
-      description: 'Доступ к оборудованию со стороны водителя.',
+      description: 'Со стороны водителя можно достать кейсы с полки, не выдвигая платформу.',
       action: ['Открыть', 'Закрыть'],
     },
     right: {
@@ -67,8 +70,8 @@ export const poer = {
       icon: PanelRightOpen,
       view: 'right',
       node: 'SideRightHinge',
-      position: [0.105, -0.34, 0.03],
-      description: 'Доступ со стороны обочины при закрытом борте.',
+      position: [0.105, -0.34, 0.22],
+      description: 'Со стороны обочины под рукой шланг и складное измерительное колесо.',
       action: ['Открыть', 'Закрыть'],
     },
     display: {
@@ -77,7 +80,7 @@ export const poer = {
       view: 'display',
       node: 'DisplayHinge',
       position: [-0.55, 0.06, 1.31],
-      description: 'Предупреждает водителей о помехе впереди.',
+      description: 'Поднятое табло предупреждает тех, кто подъезжает сзади, о помехе на дороге.',
       action: ['Поднять', 'Сложить'],
     },
     beacon: {
@@ -95,7 +98,33 @@ export const poer = {
       view: 'winch',
       node: 'Fairlead',
       position: [0.04, 0.57, -2.741],
-      description: 'Под передним бампером видны направляющая троса лебёдки и крюк.',
+      description: 'Лебёдка тянет за трос и помогает вытащить застрявшую машину на дорогу.',
+    },
+    cones: {
+      label: 'Конусы',
+      icon: TrafficCone,
+      node: 'TrayEquipment',
+      position: [-0.167, 1.167, 2.202],
+      bounds: [
+        [-0.49, 0.9, 1.968],
+        [0.26, 1.23, 2.29],
+      ],
+      view: 'cones',
+      access: 'cargo',
+      description: 'Конусами обозначают место ДТП и показывают водителям, где его объехать.',
+    },
+    meter: {
+      label: 'Курвиметр',
+      icon: Ruler,
+      node: 'EquipmentShelves',
+      position: [0.581, 1.631, 1.129],
+      bounds: [
+        [0.51, 1.564, 1.064],
+        [0.589, 1.697, 1.195],
+      ],
+      view: 'meter',
+      access: 'right',
+      description: 'Чтобы измерить расстояние на месте ДТП, патрульный катит это колесо по дороге.',
     },
     cabin: {
       label: 'Салон',
