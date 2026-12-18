@@ -1,5 +1,4 @@
 import { BufferGeometry, Group, Mesh, Vector3 } from 'three'
-
 import type { Column } from './types.ts'
 
 // Разделяем только индексы. У КамАЗа ступица глубже обода,
@@ -10,6 +9,7 @@ export function steeringWheel(scene: Group, column: Column) {
   wheel.name = 'SteeringWheel'
   wheel.position.fromArray(column.center)
   const axis = new Vector3(...column.axis).normalize()
+  wheel.userData.gripTilt = -Math.atan2(axis.y, axis.z)
   const p = new Vector3()
   for (const mesh of cabin.children) {
     if (!(mesh instanceof Mesh)) continue

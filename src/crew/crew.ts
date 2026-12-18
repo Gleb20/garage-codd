@@ -89,8 +89,8 @@ function surface() {
         float edge=pow(1.-clamp(dot(N,V),0.,1.),2.6);
         float key=dot(N,normalize(vec3(-.44,.78,.45)));
         float shine=pow(max(0.,dot(N,normalize(V+vec3(-.44,.78,.45)))),22.);
-        vec3 mint=mix(vec3(.016,.23,.115),vec3(.32,.96,.43),.5+.5*key);
-        vec3 rgb=mint*tint+vec3(.56,.94,.71)*(edge*1.6+shine*.31);
+        vec3 mint=mix(vec3(.014,.31,.069),vec3(.27,1.12,.34),.5+.5*key);
+        vec3 rgb=mint*tint+vec3(.51,1.06,.59)*(edge*1.9+shine*.31);
         gl_FragColor=vec4(rgb*light,fade*(.69+.25*edge));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -98,7 +98,9 @@ function surface() {
   })
 }
 
-export function createCrew(seat: Seat) {
+export function createCrew(seat: Seat, gripTilt = 0) {
+  const gripFrame = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), gripTilt)
+  const wrist = new Quaternion()
   const { bones, geometry, hips, chest, head, limbs } = mannequin(seat.hat)
   const root = new Group()
   root.name = 'Driver'
@@ -132,7 +134,8 @@ export function createCrew(seat: Seat) {
     const shoulder = new Vector3(side * 0.176, 0.466, 0).applyQuaternion(chest.quaternion)
     const origin = new Vector3(),
       target = new Vector3()
-    const armIK = chain(arm, elbow, hand, 0.285, 0.318, new Vector3(side * 0.56, -1, 0.42))
+    const pole = new Vector3()
+    const armIK = chain(arm, elbow, hand, 0.285, 0.318, pole)
     const legIK = chain(hip, knee, foot, 0.39, 0.38, new Vector3(side * 0.07, 0.45, -1))
     hip.position.set(side * 0.096, 0, 0)
     hand.position.y = 0.318
@@ -145,7 +148,12 @@ export function createCrew(seat: Seat) {
         const reach = target.distanceTo(origin)
         if (reach > 0.59) origin.lerp(target, 1 - 0.59 / reach)
         arm.position.copy(origin).applyQuaternion(back)
-        armIK(origin, target, q, chest.quaternion)
+        // После четверти оборота ведём верхнюю руку над нижней.
+        // Знак берём из непрерывного кватерниона колонки, включая проход через π.
+        const cross = Math.max(0, 1 - 2 * q.w * q.w)
+        const high = (q.y + q.z) * side > 0 ? cross : 0
+        pole.set(side * (0.56 + 0.64 * high), -1 + 1.95 * high, 0.42 - 0.35 * high)
+        armIK(origin, target, wrist, chest.quaternion)
       },
       pedal(angle: number, radius: number) {
         target.copy(support)
@@ -159,7 +167,13 @@ export function createCrew(seat: Seat) {
       },
     }
   })
+  const previous = new Quaternion()
+  let posed = false
   function turn(q: Quaternion) {
+    if (posed && previous.equals(q)) return
+    posed = true
+    previous.copy(q)
+    wrist.multiplyQuaternions(q, gripFrame)
     for (const limb of controls) limb.turn(q)
   }
   function pedal(angle: number, radius: number) {
@@ -176,7 +190,7 @@ export function createCrew(seat: Seat) {
       color.uniforms.fade.value = value
     },
     setNight(on: boolean) {
-      color.uniforms.light.value = on ? 0.42 : 1
+      color.uniforms.light.value = on ? 0.57 : 1
     },
     dispose() {
       root.removeFromParent()

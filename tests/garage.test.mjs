@@ -31,8 +31,11 @@ test('Playable assets have complete animation and camera definitions', () => {
       assert.ok(views[view] && (!action || keys.has(action)))
       assert.ok(position.every(Number.isFinite))
     }
-    for (const seat of Object.values(seats))
-      for (const pos of Object.values(seat)) assert.ok(pos.every(Number.isFinite))
+    for (const seat of Object.values(seats)) {
+      assert.ok(seat.scale > 0 && Number.isFinite(seat.lean ?? 0))
+      for (const pos of [seat.hip, seat.leftHand, seat.rightHand, seat.leftFoot, seat.rightFoot])
+        assert.ok(pos.length === 3 && pos.every(Number.isFinite))
+    }
     if (tour) {
       assert.equal(tour.cues[0][0], 0)
       let previous = -1

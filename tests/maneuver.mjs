@@ -116,7 +116,11 @@ async function drive({ id, stops }) {
     for (const park of [true, false]) {
       const req = park ? { id, park, name: 'home' } : drive
       const side = park ? 'right' : 'left'
-      step(0, req, side)
+      if (!park) {
+        step(0.24, req, null)
+        check(road.mode === 'park' && road.speed === 0, 'возврат водителя до старта')
+        step(0.24, req, side)
+      } else step(0, req, side)
       step(0.45, req, side)
       if (!park) {
         step(6.9 - road.elapsed, req, side)

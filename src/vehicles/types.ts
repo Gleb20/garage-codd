@@ -1,3 +1,4 @@
+import type { Seat } from '../crew/crew.ts'
 import type { AnimationClip, Group, Object3D } from 'three'
 import type { Views } from '../camera/views.ts'
 import type { LucideIcon } from 'lucide-react'
@@ -14,7 +15,6 @@ type LampPair = Record<Indicator, Position> & {
 }
 export type LampLayout = { front: LampPair; rear: LampPair }
 type Point = { position: Position; view: string; action?: string }
-type Seat = { seat: Position; leftHand: Position; rightHand: Position }
 export type Column = {
   parent: string
   center: Position
@@ -79,6 +79,7 @@ export interface Rig {
 
 export interface Vehicle extends Rig {
   root: Group
+  showCrew?: (visibility: number) => void
   indicate?: (side: Indicator | null) => void
   length: number
   height: number

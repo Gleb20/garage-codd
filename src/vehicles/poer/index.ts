@@ -49,9 +49,14 @@ export const poer = {
   },
   seats: {
     driver: {
-      seat: [-0.345, 0.8, -0.286],
-      leftHand: [-0.509, 1.188, -0.534],
-      rightHand: [-0.179, 1.188, -0.534],
+      hat: 'cap',
+      hip: [-0.344, 0.877, -0.249],
+      scale: 0.91,
+      lean: 0.19,
+      leftHand: [-0.5087, 1.188, -0.5344],
+      rightHand: [-0.1787, 1.188, -0.5344],
+      leftFoot: [-0.472, 0.576, -0.886],
+      rightFoot: [-0.253, 0.576, -0.902],
     },
   },
   tour: { cues: tourCues, wait: (active) => (active.cargo ? 3100 : active.display ? 800 : 0) },

@@ -1,3 +1,4 @@
+import { createCrew } from '../crew/crew.ts'
 import { turnSignals, runningLights } from './turnSignals.ts'
 import * as T from 'three'
 export function shadeFloor() {
@@ -143,8 +144,18 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
     if (lamps) undo.push(lamps.dispose)
     const running = definition.runningLights && runningLights(floor.root, definition.runningLights)
     if (running) undo.push(running.dispose)
-    const setNight = running?.setNight ?? car.setNight
-    setNight?.(road.night)
+    const seat = definition.seats.driver
+    const wheel = group.getObjectByName('SteeringWheel')
+    const driver = seat && createCrew(seat, wheel?.userData.gripTilt)
+    if (driver) {
+      undo.push(driver.dispose)
+      floor.root.add(driver.root)
+    }
+    function setNight(on) {
+      ;(running?.setNight ?? car.setNight)?.(on)
+      driver?.setNight(on)
+    }
+    setNight(road.night)
     undo.push(localDepth(group))
     if (definition.reflections) undo.push(mirror.apply(group))
     undo.push(road.apply(group))
@@ -155,6 +166,11 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
       root: floor.root,
       indicate: lamps?.indicate,
       setNight,
+      showCrew: driver?.show,
+      steer(angle) {
+        car.steer?.(angle)
+        if (wheel) driver?.turn(wheel.quaternion)
+      },
       hover(id) {
         clear?.()
         clear = id && definition.actionFor ? highlight(group, id, definition) : undefined

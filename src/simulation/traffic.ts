@@ -20,6 +20,12 @@ type Exchange = {
   focused: boolean
 }
 const stagingDistance = 31
+const exchangeSeconds = 2.84
+const fadeSeconds = 0.48
+function fade(seconds: number) {
+  const x = Math.min(1, Math.max(0, seconds / fadeSeconds))
+  return x * x * (3 - 2 * x)
+}
 const folded: EquipmentState = {}
 
 // Requests express intent. A ramp and an exchange always finish before another begins.
@@ -35,6 +41,7 @@ export function traffic(
   let focused: Request | undefined
   let swap: Exchange | undefined
   let chasing = false
+  let boarding = 0
 
   function status(mode: Mode) {
     if (mode === phase) return
@@ -78,7 +85,9 @@ export function traffic(
     status('swap')
     const { next } = swap
     swap.time += dt
-    const u = Math.min(1, Math.max(0, (swap.time - 0.65) / 2.84))
+    const u = Math.min(1, Math.max(0, (swap.time - 0.65) / exchangeSeconds))
+    // На стоянке первая машина трогается через 0,65 с, вторая тормозит к концу обмена.
+    next.showCrew?.(parked ? fade((1 - u) * exchangeSeconds) : 1)
     const outgoing = stagingDistance * u * u,
       incoming = stagingDistance * (1 - u) ** 2
     car.root.position.z = -outgoing
@@ -96,6 +105,7 @@ export function traffic(
       car.root.visible = false
       car.root.position.z = 0
       camera.exchange(false)
+      boarding = 0
       current = swap.id
       swap = undefined
       focused = req
@@ -110,6 +120,16 @@ export function traffic(
     const changing = current !== req.id || !!swap
     const enabled = parked && !changing && req.park
     const animating = car.step?.(dt, enabled ? active : folded) ?? false
+    if (!parked) {
+      boarding = 0
+      car.showCrew?.(road.mode === 'enter' ? fade(road.remaining) : 1)
+    } else {
+      // Время до выезда обратимо, если во время посадки снова выбрали осмотр.
+      const leaving = changing ? !!cars[req.id] : !req.park
+      const ready = leaving && car.closed?.() !== false
+      boarding = Math.max(0, Math.min(fadeSeconds, boarding + (ready ? dt : -dt)))
+      car.showCrew?.(fade(boarding))
+    }
     if (road.mode === 'enter' || road.mode === 'leave') followRamp(req)
     else if (changing) exchange(dt, delta, req, car, parked)
     else if (parked !== req.park) {
@@ -117,6 +137,8 @@ export function traffic(
         status('closing')
         if (focused !== req) camera.focus('rear')
         focused = req
+      } else if (parked && car.showCrew && boarding < fadeSeconds) {
+        status('leave')
       } else {
         begin()
         chasing = false
@@ -137,7 +159,7 @@ export function traffic(
     car.root.rotation.y = road.yaw
     car.steer?.(road.turn)
     if (!swap && car === cars[current] && delta > 0) car.roll(delta)
-    return animating || phase !== 'park'
+    return animating || phase !== 'park' || boarding > 0
   }
   return {
     road,
