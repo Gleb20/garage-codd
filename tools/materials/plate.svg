@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="224" viewBox="0 0 1024 224">
+  <title>ЦОДД</title>
+  <rect width="1024" height="224" fill="#fff"/>
+  <g transform="translate(-10 -6)" fill="#131b21" fill-rule="evenodd">
+    <path d="M206 36h29v111h69V36h29v111h17v56h-27v-30H206Z"/>
+    <path d="M434 33a72 71.5 0 1 1 0 143 72 71.5 0 1 1 0-143Zm0 27c-25 0-42 19-42 44.5S409 149 434 149s42-19 42-44.5S459 60 434 60Z"/>
+    <path d="M518 147h13c11-15 16-36 17-70l2-41h103v111h17v56h-27v-30h-98v30h-27Zm46 0h60V62h-47l-1 22c-1 26-5 48-12 63Z"/>
+    <path d="M687 147h13c11-15 16-36 17-70l2-41h103v111h17v56h-27v-30h-98v30h-27Zm46 0h60V62h-47l-1 22c-1 26-5 48-12 63Z"/>
+  </g>
+</svg>

@@ -1,0 +1,6 @@
+{
+  "sRGB": [81, 188, 51],
+  "vinylORM": [255, 51, 4],
+  "clearcoat": { "clearcoatFactor": 0.92, "clearcoatRoughnessFactor": 0.095 },
+  "plate": { "metallicFactor": 0.05, "roughnessFactor": 0.34 }
+}
