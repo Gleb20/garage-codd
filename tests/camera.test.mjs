@@ -64,8 +64,12 @@ test('At least one vehicle stays in frame throughout each portrait handover', as
     else delete globalThis.matchMedia
   })
   const failures = []
+  const exchanges = ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']
   for (const touch of [false, true])
-    for (const park of [true, false]) {
+    for (const startView of ['home', 'drive', 'cabin']) {
+      const park = startView !== 'drive'
+      const cabin = startView === 'cabin'
+      const touchFrame = cabin ? 24 : 7
       const camera = new PerspectiveCamera(35.8, width / height, 0.045, 420)
       camera.position.set(-6, 3, -7)
       const orbit = new OrbitControls(camera, null)
@@ -81,16 +85,22 @@ test('At least one vehicle stays in frame throughout each portrait handover', as
       }
       const name = park ? 'home' : 'drive'
       for (const id of Object.keys(cars)) cars[id].root.visible = id === primary.id
-      const start = { id: primary.id, park, name }
+      const start = { id: primary.id, park, name: startView }
       for (let i = 0; i < 900; i++) step(start)
-      for (const id of ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']) {
+      assert.equal(orbit.enabled, !cabin)
+      for (const id of cabin ? ['moskvich'] : exchanges) {
         const from = sim.current
         const req = { id, park, name }
         const empty = []
         for (let frame = 1; frame <= 270; frame++) {
           step(req)
+          if (touch && frame === touchFrame) {
+            assert.equal(sim.mode, 'swap')
+            // Exercise the guard even if a gesture already started before the lock.
+            orbit.dispatchEvent({ type: 'start' })
+          }
           if (sim.mode !== 'swap') continue
-          if (touch && frame === 7 && orbit.enabled) orbit.dispatchEvent({ type: 'start' })
+          assert.equal(orbit.enabled, false, 'Orbit must stay locked until the swap ends')
           frustum.setFromProjectionMatrix(
             matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
           )
@@ -98,7 +108,7 @@ test('At least one vehicle stays in frame throughout each portrait handover', as
         }
         assert.equal(sim.current, id)
         assert.equal(orbit.enabled, true)
-        if (empty.length) failures.push({ touch, park, from, id, empty })
+        if (empty.length) failures.push({ touch, startView, from, id, empty })
       }
     }
   assert.deepEqual(failures, [])
