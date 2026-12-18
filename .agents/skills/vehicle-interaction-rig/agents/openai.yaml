@@ -1,0 +1,4 @@
+interface:
+  display_name: "Механика транспорта"
+  short_description: "Настройка осей колёс, суппортов, дверей и стёкол"
+  default_prompt: "Используй $vehicle-interaction-rig. Настрой поворот и качение колеса и проверь неподвижность суппорта."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Реконструкция по референсам"
+  short_description: "Сверка размеров и совмещение ракурсов по опорным точкам"
+  default_prompt: "Используй $realistic-reference-reconstruction. Сверь размеры и ракурсы объекта с фотографиями до детализации."

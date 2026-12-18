@@ -1,0 +1,4 @@
+interface:
+  display_name: "Реалистичные здания"
+  short_description: "Модульные фасады, входы и привязка интерьеров"
+  default_prompt: "Используй $realistic-building-modeling. Собери типовой модуль фасада с проверкой примыкания к входу."

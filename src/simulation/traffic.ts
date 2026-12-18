@@ -1,0 +1,147 @@
+import { journey, type RoadMode } from './journey.ts'
+import type { VehicleId } from '../vehicles/registry.ts'
+import type { Vehicle, EquipmentState } from '../vehicles/types.ts'
+import type { Views } from '../camera/views.ts'
+
+export type Mode = RoadMode | 'loading' | 'closing' | 'swap'
+export type Request = { id: VehicleId; park: boolean; name: string; reset?: boolean }
+interface Camera {
+  focus(name: string, instant?: boolean, seconds?: number): void
+  vehicle(length: number, height: number, views?: Views): void
+}
+type Garage = Partial<Record<VehicleId, Vehicle>>
+type Exchange = {
+  id: VehicleId
+  next: Vehicle
+  time: number
+  incoming: number
+  outgoing: number
+  focused: boolean
+}
+const stagingDistance = 31
+const folded: EquipmentState = {}
+
+// Requests express intent. A ramp and an exchange always finish before another begins.
+export function traffic(
+  cars: Garage,
+  initial: VehicleId,
+  camera: Camera,
+  notify: (mode: Mode, id: VehicleId) => void,
+) {
+  const { road, step, begin } = journey()
+  let current = initial
+  let phase: Mode | undefined
+  let focused: Request | undefined
+  let swap: Exchange | undefined
+  let chasing = false
+
+  function status(mode: Mode) {
+    if (mode === phase) return
+    phase = mode
+    notify(mode, current)
+  }
+
+  function followRamp(req: Request) {
+    status(road.mode)
+    if (!chasing && road.mode === 'enter' && road.elapsed >= 1) {
+      camera.focus('merge', false, Math.min(2.15, road.approach - 0.65))
+      chasing = true
+    }
+    if (!chasing && road.mode === 'leave' && road.remaining < 2.35) {
+      camera.focus('return', false, 2.34)
+      chasing = true
+    }
+    if (road.mode === 'enter' && road.remaining < 1.66 && focused !== req && req.park) {
+      camera.focus(req.name, false, 1.56)
+      focused = req
+    }
+  }
+
+  function exchange(dt: number, delta: number, req: Request, car: Vehicle, parked: boolean) {
+    if (!swap) {
+      const next = cars[req.id]
+      if (!next || car.closed?.() === false) {
+        if (focused !== req) camera.focus('rear')
+        focused = req
+        status(next ? 'closing' : 'loading')
+        return
+      }
+      swap = { id: req.id, next, time: 0, incoming: stagingDistance, outgoing: 0, focused: false }
+      camera.vehicle(Math.max(car.length, next.length), Math.max(car.height, next.height))
+      camera.focus(parked ? 'exchange' : 'overtake', false, 0.92)
+      next.root.position.z = stagingDistance
+      next.root.visible = true
+      focused = undefined
+    }
+    status('swap')
+    const { next } = swap
+    swap.time += dt
+    const u = Math.min(1, Math.max(0, (swap.time - 0.65) / 2.84))
+    const outgoing = stagingDistance * u * u,
+      incoming = stagingDistance * (1 - u) ** 2
+    car.root.position.z = -outgoing
+    next.root.position.z = incoming
+    next.roll(delta + swap.incoming - incoming)
+    car.roll(delta + outgoing - swap.outgoing)
+    swap.incoming = incoming
+    swap.outgoing = outgoing
+    if (u >= 0.68 && !swap.focused) {
+      swap.focused = true
+      camera.vehicle(next.length, next.height, next.views)
+      camera.focus(parked ? 'home' : 'drive', false, 1.26)
+    }
+    if (u === 1) {
+      car.root.visible = false
+      car.root.position.z = 0
+      current = swap.id
+      swap = undefined
+      focused = req
+      status(road.mode)
+    }
+  }
+
+  function frame(dt: number, req: Request, active: EquipmentState) {
+    const delta = step(dt)
+    const car = cars[current]!
+    const parked = road.mode === 'park'
+    const changing = current !== req.id || !!swap
+    const enabled = parked && !changing && req.park
+    const animating = car.step?.(dt, enabled ? active : folded) ?? false
+    if (road.mode === 'enter' || road.mode === 'leave') followRamp(req)
+    else if (changing) exchange(dt, delta, req, car, parked)
+    else if (parked !== req.park) {
+      if (car.closed?.() === false) {
+        status('closing')
+        if (focused !== req) camera.focus('rear')
+        focused = req
+      } else {
+        begin()
+        chasing = false
+        status(road.mode)
+        camera.focus(parked ? 'depart' : 'approach', false, parked ? 2.36 : 0.88)
+        focused = undefined
+      }
+    } else {
+      status(road.mode)
+      if (focused !== req) {
+        if (focused || parked) camera.focus(req.name)
+        if (req.reset) car.resetSpin?.()
+        focused = req
+      }
+    }
+    car.root.rotation.y = road.yaw
+    if (!parked) car.steer?.(road.turn)
+    if (!swap && car === cars[current] && delta > 0) car.roll(delta)
+    return animating || phase !== 'park'
+  }
+  return {
+    road,
+    frame,
+    get current() {
+      return current
+    },
+    get mode() {
+      return phase
+    },
+  }
+}

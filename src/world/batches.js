@@ -1,0 +1,37 @@
+import * as T from 'three'
+
+// Groups of construction elements with the same material use a single draw.
+export function batches(parent, materials) {
+  const groups = new Map(),
+    tmp = new T.Object3D()
+  function place(shape, mat, x, y, z, w, h, d, c, ry = 0, rz = 0) {
+    tmp.position.set(x, y, z)
+    tmp.scale.set(w, h, d)
+    tmp.rotation.set(0, ry, rz, 'YXZ')
+    tmp.updateMatrix()
+    if (!groups.has(mat)) groups.set(mat, { shape, list: [] })
+    groups.get(mat).list.push([tmp.matrix.clone(), new T.Color(c)])
+  }
+  return {
+    box: (x, y, z, w, h, d, c, ry = 0, rz = 0) =>
+      place('box', materials.solid, x, y, z, w, h, d, c, ry, rz),
+    rail: (x, y, z, w, h, d, c, ry = 0) => place('box', materials.rail, x, y, z, w, h, d, c, ry),
+    pole: (x, y, z, w, h, d, c, rz = 0) =>
+      place('pole', materials.steel, x, y, z, w, h, d, c, 0, rz),
+    face: (mat, x, y, z, w, h, ry = 0, c = '#ffffff') =>
+      place('plane', mat, x, y, z, w, h, 1, c, ry),
+    end() {
+      for (const [m, { list, shape }] of groups) {
+        const mesh = new T.InstancedMesh(materials[shape], m, list.length)
+        list.forEach(([matrix, col], i) => {
+          mesh.setMatrixAt(i, matrix)
+          mesh.setColorAt(i, col)
+        })
+        mesh.receiveShadow = m === materials.solid
+        mesh.castShadow = false
+        mesh.computeBoundingSphere()
+        parent.add(mesh)
+      }
+    },
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "retrieved": "2026-12-17",
+  "source": "Гараж ЦОДД",
+  "models": {
+    "kamaz": {
+      "title": "КамАЗ 43502",
+      "page": "https://garage-codd.ru/kamaz.html",
+      "sources": [
+        {
+          "url": "https://garage-codd.ru/models/kamaz/kamaz.gltf",
+          "bytes": 72684,
+          "sha256": "4e2eea48d7c0bccfe89b5c7db9c5d48bb6d3d29d450c9354679793736cf6479b"
+        },
+        {
+          "url": "https://garage-codd.ru/models/kamaz/Zelenka_CODD.jpg",
+          "bytes": 305456,
+          "sha256": "8933ddabf9f2364cd60b86c74b9c4537b8fbf65c896abc4e41dde566382c37cb"
+        },
+        {
+          "url": "https://garage-codd.ru/models/kamaz/Koleso_normal_ao.jpg",
+          "bytes": 42320,
+          "sha256": "aa08c3cc39fe4408023b299ffa9cdd9c4fbf2fb1f62aed198bb30a269722fe3c"
+        },
+        {
+          "url": "https://garage-codd.ru/models/kamaz/Koleso_normal.jpg",
+          "bytes": 43074,
+          "sha256": "433620f6b351d39821f60484b78a555dfbdf2c6dbb071959bce067d4aa25da0c"
+        },
+        {
+          "url": "https://garage-codd.ru/models/kamaz/Textures.jpg",
+          "bytes": 40894,
+          "sha256": "a458bbcbfbe338eeb3901c2ae5cd3a71b538775f243a41d5d9ecc9ec351d0368"
+        },
+        {
+          "url": "https://garage-codd.ru/models/kamaz/Transparent_png.png",
+          "bytes": 514847,
+          "sha256": "f36121e48c14f2b1839b2c169195fd70545ad89a4e3cccd38b7bcd6f0bfe5736"
+        },
+        {
+          "url": "https://garage-codd.ru/models/kamaz/kamaz.bin",
+          "bytes": 3319876,
+          "sha256": "20cd47336cd3da4b25adb4ece93bb273f3b26ea126ff9ad03ef60b2eac4d5a6a"
+        }
+      ],
+      "output": {
+        "file": "kamaz.glb",
+        "bytes": 2628636,
+        "sha256": "4d4b84db8651e6da7ae5850f29b9e56cca9d240c6472d4a26c0f9f8675b98214"
+      },
+      "adaptation": "Перенесены текстуры, выделены шины, диски и ступицы четырёх колёс. Скруглены беговые дорожки шин. Запасное колесо неподвижно. Масштаб приблизительный, ширина корпуса около 2,5 м. Пропорции исходной сетки сохранены.",
+      "metricSource": "https://kamaz.cz/en/catalogue/kamaz/kamaz-4x4-43502-chassis"
+    },
+    "moskvich": {
+      "title": "Москвич 3е",
+      "page": "https://garage-codd.ru/moskvich.html",
+      "sources": [
+        {
+          "url": "https://garage-codd.ru/models/moskvich/moskvich.gltf",
+          "bytes": 66966,
+          "sha256": "63860a0d521a8b8bc6dfea0887425c3c7c7b379a199b6d4080f0987f320e851b"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moskvich/Textures_png.jpg",
+          "bytes": 20857,
+          "sha256": "d90e3fb1565c09c5172f3a79624897f459269244e2db9c651860763aa2a4625b"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moskvich/Zelenka.png",
+          "bytes": 274614,
+          "sha256": "a22574bd2e60e03532d7fac8cc363bf743b426cccb49f52a72863173358ad8d3"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moskvich/moskvich.bin",
+          "bytes": 450860,
+          "sha256": "6d5069c18ea2fd21ca3665d5e761bcb8f3fe7ace2df7164bb00a1b3b57e4a4e6"
+        }
+      ],
+      "output": {
+        "file": "moskvich.glb",
+        "bytes": 1227684,
+        "sha256": "88f009151bbb48a4131dfe327c2e1d3994a17c931afa0f72d049c69496c3e477"
+      },
+      "adaptation": "Встроенные узлы шин, материалы шин и исходные диски исключены. Построены новые колёса с пятью парами спиц. База и размеры приблизительные.",
+      "metricSource": "https://moskvich-wp.moskvich-auto.ru/wp-content/uploads/2023/04/Брошюра_Москвич-3е_апрель-2023-1.pdf#page=11"
+    }
+  }
+}

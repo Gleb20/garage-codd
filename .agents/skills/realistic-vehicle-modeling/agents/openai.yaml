@@ -1,0 +1,4 @@
+interface:
+  display_name: "Реалистичный транспорт"
+  short_description: "Построение кузова, проёмов и видимой части салона"
+  default_prompt: "Используй $realistic-vehicle-modeling. Проверь форму кузова и подготовь контрольный фрагмент транспорта."

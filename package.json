@@ -1,0 +1,52 @@
+{
+  "name": "garage-codd",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5188",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 5189",
+    "test": "npm run test:journey && npm run test:poer && npm run poer:validate && node --test tests/*.test.mjs",
+    "test:journey": "node tests/journey.mjs",
+    "test:poer": "node tests/verify.mjs",
+    "test:viewer": "node tests/viewer.mjs",
+    "test:route": "node tests/interchange.mjs",
+    "benchmark": "node tests/benchmark.mjs",
+    "poer:build": "python3 tools/poer/build.py",
+    "poer:validate": "node tools/poer/validate-glb.cjs",
+    "poer:blend": "python3 tools/poer/run_blender.py build",
+    "poer:check-blend": "python3 tools/poer/run_blender.py check",
+    "format": "prettier --write src tests/*.mjs",
+    "bake:road": "node tools/bake-road.mjs",
+    "fleet:build": "node tools/fleet/build.mjs",
+    "fleet:verify": "node tools/fleet/verify.mjs"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "lucide-react": "0.562.0",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/three": "0.187.0",
+    "draco3dgltf": "1.5.9",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "mikktspace": "1.1.1",
+    "playwright": "1.66.0",
+    "prettier": "^3.6.0",
+    "sharp": "0.35.6",
+    "typescript": "7.0.2",
+    "vite": "8.4.4"
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Библиотека PBR-материалов"
+  short_description: "Физический масштаб, карты ORM, стекло и лак"
+  default_prompt: "Используй $realistic-material-library. Подготовь PBR-материал и проверь его в двух условиях освещения."

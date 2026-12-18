@@ -1,0 +1,4 @@
+interface:
+  display_name: "Приёмка ассета в Three.js"
+  short_description: "Проверка GLB, интерактива, LOD и времени кадра"
+  default_prompt: "Используй $threejs-asset-acceptance. Сравни экспорт и оптимизированный GLB в Three.js по качеству и затратам."

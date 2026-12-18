@@ -1,0 +1,102 @@
+import * as T from 'three'
+export function shadeFloor() {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 1024
+  const ctx = c.getContext('2d')
+  function oval(x, y, w, h, opacity) {
+    ctx.save()
+    ctx.translate((x / 4) * 512 + 256, (y / 8) * 1024 + 512)
+    ctx.scale(w * 128, h * 128)
+    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+    gr.addColorStop(0, 'rgba(0,0,0,' + opacity + ')')
+    gr.addColorStop(0.52, 'rgba(0,0,0,' + opacity * 0.69 + ')')
+    gr.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = gr
+    ctx.fillRect(-1, -1, 2, 2)
+    ctx.restore()
+  }
+  oval(0, 0.15, 1.67, 3.85, 0.78)
+  for (const z of [-1.57, 1.57]) {
+    oval(0, z, 1.27, 1.54, 0.46)
+    for (const x of [-0.8, 0.8]) {
+      oval(x, z, 0.45, 0.68, 0.72)
+      oval(x, z, 0.232, 0.235, 1)
+    }
+  }
+  return new T.CanvasTexture(c)
+}
+export function highlight(scene, id, actionFor) {
+  const highlighted = []
+  if (!id) return
+  scene.traverse((o) => {
+    if (!o.isMesh || o.userData.trim) return
+    const role = actionFor(o)
+    if (!(
+      role === id ||
+      (id === 'tools' && role === 'cargo') ||
+      (id === 'steer' && role === 'wheels' && /_F[RL]/.test(o.name))
+    ))
+      return
+    const old = o.material,
+      light = old.clone()
+    light.onBeforeCompile = old.onBeforeCompile
+    light.customProgramCacheKey = old.customProgramCacheKey.bind(old)
+    if (light.emissive) light.emissive.addScalar(0.105)
+    light.transparent = old.transparent
+    o.material = light
+    const rim = new T.Mesh(
+      o.geometry,
+      new T.ShaderMaterial({
+        vertexShader: `void main(){ vec4 v=modelViewMatrix*vec4(position,1.); vec3 n=normalMatrix*normal;
+      vec4 p=projectionMatrix*v; p.xy+=normalize(n.xy+vec2(.0001))*vec2(.003,.005)*p.w;gl_Position=p;}`,
+        fragmentShader: 'void main(){gl_FragColor=vec4(1.,1.,1.,.88);}',
+        side: T.BackSide,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: 2,
+        polygonOffsetUnits: 2,
+      }),
+    )
+    rim.raycast = () => {}
+    rim.userData.trim = true
+    highlighted.push([o, old, rim])
+  })
+  for (const [o, , rim] of highlighted) o.add(rim)
+  return () => {
+    for (const [o, old, rim] of highlighted) {
+      o.remove(rim)
+      o.material.dispose()
+      o.material = old
+      rim.material.dispose()
+    }
+  }
+}
+export function prepare(group, length, height, width, shadow) {
+  const root = new T.Group()
+  const occlusion = new T.Mesh(
+    new T.PlaneGeometry((4 * width) / 2.05, (8 * length) / 5.31),
+    new T.MeshBasicMaterial({
+      transparent: true,
+      map: shadow,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  )
+  occlusion.rotation.x = -Math.PI / 2
+  occlusion.position.y = -0.001
+  root.add(group, occlusion)
+  return {
+    root,
+    group,
+    length,
+    height,
+    width,
+    dispose() {
+      occlusion.geometry.dispose()
+      occlusion.material.dispose()
+      occlusion.removeFromParent()
+    },
+  }
+}

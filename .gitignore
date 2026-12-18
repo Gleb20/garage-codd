@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.cache/
+.venv/
+__pycache__/
+*.blend[0-9]*
+.DS_Store
+.vscode/
+.env*
+assets/references/*
+!assets/references/README.md
+*.zip
+*.mov
+*.mp4
+*.log

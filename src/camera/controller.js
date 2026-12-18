@@ -1,0 +1,248 @@
+import { block } from '../simulation/journey.ts'
+import { Vector3, Euler, Spherical, MathUtils } from 'three'
+
+const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))
+export function cameraRig(ctrl, camera, size, cameras) {
+  let driveRadius = 9,
+    tracking = false,
+    flight,
+    current = 'home',
+    scale = 1,
+    raise = 0,
+    follow = false,
+    clock = 0
+  // Orbit controls turn around the exterior. In the cabin keep the eye fixed
+  // between the front seats and allow the passenger to look around instead.
+  const canvas = ctrl.domElement
+  let seated = false,
+    drag = null,
+    yaw = 0,
+    pitch = 0
+  function press(e) {
+    if (seated) {
+      drag = [e.clientX, e.clientY]
+      canvas.setPointerCapture(e.pointerId)
+    }
+  }
+  function release() {
+    drag = null
+  }
+  function inspect(e) {
+    if (!seated || !drag) return
+    yaw += (e.clientX - drag[0]) * 0.005
+    pitch = MathUtils.clamp(pitch + (e.clientY - drag[1]) * 0.005, -1.34, 1.34)
+    drag = [e.clientX, e.clientY]
+    camera.quaternion.setFromEuler(new Euler(pitch, yaw, 0, 'YXZ'))
+    ctrl.dispatchEvent({ type: 'change' })
+  }
+  canvas.addEventListener('pointerdown', press)
+  canvas.addEventListener('pointermove', inspect)
+  canvas.addEventListener('pointerup', release)
+  canvas.addEventListener('pointercancel', release)
+  const orient = () => new Spherical().setFromVector3(camera.position.clone().sub(ctrl.target))
+  function place(theta, phi, radius, target, fov, shift) {
+    camera.fov = fov
+    camera.setViewOffset(size.width, size.height, 0, size.height * shift, size.width, size.height)
+    ctrl.target.copy(target)
+    camera.position.setFromSpherical(new Spherical(radius, phi, theta)).add(target)
+    ctrl.update()
+  }
+  function focus(name, instant = false, seconds) {
+    const leaving = seated
+    const gaze = camera.quaternion.clone()
+    seated = false
+    ctrl.enabled = true
+    release()
+    current = name
+    tracking = false
+    follow = false
+    clock = 0
+    const inside = name === 'cabin'
+    const narrow = size.width < 701 && size.width < size.height
+    const to = cameras[name] || cameras.home
+    const fov = inside ? (narrow ? 92 : 72) : narrow ? 54 : 35.8
+    const offset = narrow ? 0.055 : 0.051
+    const from = orient(),
+      start = ctrl.target.clone(),
+      prevFov = camera.fov
+    const prevShift = camera.view?.offsetY / camera.view?.fullHeight || 0
+    const az = wrap(to.azimuth - from.theta)
+    const radius = inside
+      ? to.radius
+      : scale *
+        Math.max(
+          (to.radius * 35.8) / fov,
+          to.width / ((2 * Math.tan(MathUtils.degToRad(fov / 2)) * size.width) / size.height),
+        )
+    const end = to.target.clone()
+    end.y += raise
+    const duration =
+      seconds || (inside || leaving ? 1.66 : 0) || Math.min(1.75, 0.88 + Math.abs(az) * 0.3)
+    const moving = ['merge', 'return', 'depart'].includes(name)
+    ctrl.minDistance = 0.36
+    const side = (leaving ? to.azimuth : from.theta) < 0 ? -1 : 1
+    let time = 0
+    flight = (dt) => {
+      time += dt
+      const u = Math.min(time / duration, 1),
+        t = u * u * u * (10 + u * (6 * u - 15))
+      const arc = Math.sin(t * Math.PI) * (moving ? 1 : Math.min(1, Math.abs(az) * 0.65))
+      const phi =
+        MathUtils.lerp(from.phi, Math.PI / 2 - to.elevation, t) - arc * (moving ? 0.245 : 0.123)
+      const push = name === 'return'
+      const dolly = push ? -1.35 : moving ? 1.62 : 1.35
+      const field = MathUtils.lerp(prevFov, fov, t) + (push ? arc * 12 : 0),
+        shift = MathUtils.lerp(prevShift, offset, t)
+      if (inside !== leaving) {
+        // Route the camera through a side window, clear of the cargo and roof.
+        const q = inside ? t : 1 - t,
+          outer = inside ? from : new Spherical(radius, Math.PI / 2 - to.elevation, to.azimuth)
+        const windowAngle = side * 1.324
+        if (q < 0.62) {
+          const k = q / 0.62
+          place(
+            outer.theta + wrap(windowAngle - outer.theta) * k,
+            MathUtils.lerp(outer.phi, 1.35, k),
+            MathUtils.lerp(outer.radius, 1.83, k) + Math.sin(k * Math.PI) * 0.74,
+            (inside ? start : end).clone().lerp(cameras.cabin.target, k),
+            field,
+            shift,
+          )
+        } else {
+          const k = (q - 0.62) / 0.38
+          const v = new Vector3(1.73 * side, 0.406, 0.435).lerp(new Vector3(0, 0.355, 0.91), k)
+          const spherical = new Spherical().setFromVector3(v)
+          place(
+            spherical.theta,
+            spherical.phi,
+            spherical.radius,
+            cameras.cabin.target,
+            field,
+            shift,
+          )
+          // Pass in front of the nearest headrest without turning the gaze.
+          const x = Math.abs(camera.position.x - 0.005)
+          const seat = Math.sin((Math.PI / 2) * Math.min(1, x / 0.39)) ** 2
+          camera.position.z -= 0.23 * seat * Math.exp(-((Math.max(0, x - 0.39) / 0.4) ** 2))
+        }
+        if (leaving) camera.quaternion.slerp(gaze, Math.max(0, 1 - t * 3.1))
+      } else
+        place(
+          from.theta + az * t,
+          Math.max(0.15, phi),
+          MathUtils.lerp(from.radius, radius, t) + arc * dolly,
+          start.clone().lerp(end, t),
+          field,
+          shift,
+        )
+      if (u === 1 && inside) {
+        seated = true
+        ctrl.enabled = false
+        yaw = 0
+        pitch = -0.372
+      }
+      if (u === 1) {
+        driveRadius = radius
+        tracking = name === 'merge' || name === 'depart'
+        flight = null
+        follow =
+          (name === 'drive' || name === 'return') &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches
+        ctrl.minDistance = inside ? 0.36 : 0.52
+      }
+    }
+    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) flight(30)
+  }
+  ctrl.enablePan = false
+  ctrl.maxPolarAngle = Math.PI * 0.489
+  ctrl.minPolarAngle = 0.15
+  ctrl.maxDistance = 44
+  ctrl.rotateSpeed = 0.64
+  ctrl.zoomSpeed = 0.8
+  const stop = () => {
+    flight = null
+    follow = false
+    tracking = false
+  }
+  ctrl.addEventListener('start', stop)
+  focus('drive', true)
+  return {
+    focus,
+    vehicle(len, h, views) {
+      if (views) cameras = views
+      scale = Math.max(len / 5.31, h / 2.26, 0.84)
+      raise = (h - 2.12) * 0.51
+    },
+    resize(s) {
+      size = s
+      focus(current, true)
+    },
+    frame(dt, road) {
+      if (flight) flight(dt)
+      else if (tracking && road) {
+        const pose = orient(),
+          view = cameras[current]
+        const yaw = road.yaw
+        const lag = 1 - Math.exp(-dt * 5.2)
+        const az = view.azimuth + yaw * 0.91
+        const lift = view.elevation + 0.16 * Math.abs(yaw)
+        const target = view.target.clone()
+        target.y += raise
+        target.applyAxisAngle(new Vector3(0, 1, 0), yaw)
+        place(
+          pose.theta + wrap(az - pose.theta) * lag,
+          MathUtils.lerp(pose.phi, Math.PI / 2 - lift, lag),
+          pose.radius,
+          ctrl.target.clone().lerp(target, lag),
+          camera.fov,
+          camera.view.offsetY / size.height,
+        )
+      } else if (follow) {
+        clock += dt
+        // Open out before the next junction, settle behind the vehicle to
+        // travel under the spans, then drift to the front three-quarter view.
+        const span = block * 2,
+          station = ((road.s % span) + span) % span
+        const wave = (a, b, t) => {
+          const u = MathUtils.clamp((t - a) / (b - a), 0, 1)
+          return u * u * (3 - 2 * u)
+        }
+        const blend = wave(0, 2.4, clock)
+        const facing =
+          (wave(94, 198, station) - wave(407, 477, station) - wave(-25, 45, station) + 1) * blend
+        const crane = (wave(249, 344, station) - wave(352, 405, station)) * blend
+        const theta =
+          2.61 - 2.43 * facing + 0.025 * crane - 0.21 * (1 - Math.cos(clock * 0.55)) * (1 - facing)
+        const lift =
+          0.062 +
+          0.045 * (1 - Math.cos(clock * 0.61)) * (1 - facing) +
+          0.058 * facing +
+          0.261 * crane
+        const radius = Math.min(43, driveRadius * (1 + 0.19 * facing + 2.55 * crane))
+        const look = new Vector3(
+          -1.55 * crane,
+          0.94 + raise + 0.24 * facing,
+          -0.6 * facing - 4 * crane,
+        )
+        const narrow = size.width < 701 && size.width < size.height
+        place(
+          theta,
+          Math.PI / 2 - lift,
+          radius,
+          look,
+          narrow ? 54 : 35.8 + 7.5 * crane,
+          (narrow ? 0.055 : 0.051) - 0.095 * facing - 0.09 * crane,
+        )
+      } else if (!seated) ctrl.update()
+      return !!flight
+    },
+    dispose() {
+      canvas.removeEventListener('pointerdown', press)
+      canvas.removeEventListener('pointermove', inspect)
+      canvas.removeEventListener('pointerup', release)
+      canvas.removeEventListener('pointercancel', release)
+      ctrl.removeEventListener('start', stop)
+      ctrl.dispose()
+    },
+  }
+}

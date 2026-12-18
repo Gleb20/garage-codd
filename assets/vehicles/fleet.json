@@ -1,0 +1,1118 @@
+{
+  "checked": "2026-12-18",
+  "archiveVersion": "06.06.2025",
+  "vehicles": {
+    "bus": {
+      "entry": "bus.gltf",
+      "archive": [
+        {
+          "file": "Textures copy.jpg",
+          "bytes": 60526,
+          "sha256": "15649388df8861a4b25b8cb96b5c3137fcd162148e48d2d665b6702962a63cea"
+        },
+        {
+          "file": "Transparent.png",
+          "bytes": 120817,
+          "sha256": "20a226198bca7ce4e543ae9a603aef22014ae052c596e25717fe7187621da3bc"
+        },
+        {
+          "file": "Zelenka.jpg",
+          "bytes": 103277,
+          "sha256": "4620c7c496ecb980462b419739563942ec2d6e49511abe1631e4352f6e967de2"
+        },
+        {
+          "file": "bus.bin",
+          "bytes": 2886912,
+          "sha256": "d97d7724be458eac3d04bf3733f58448f61b20c0c8c7e68edfd327758679e15a"
+        },
+        {
+          "file": "bus.gltf",
+          "bytes": 56856,
+          "sha256": "9c593d56bf221f0d90ce1197a5bb12b7851125d237b169a2c9da361a70720618"
+        }
+      ],
+      "web": {
+        "page": "https://garage-codd.ru/bus.html",
+        "script": "https://garage-codd.ru/assets/js/bus.js",
+        "files": [
+          {
+            "file": "bus.gltf",
+            "url": "https://garage-codd.ru/models/bus/bus.gltf",
+            "bytes": 56856,
+            "sha256": "9c593d56bf221f0d90ce1197a5bb12b7851125d237b169a2c9da361a70720618",
+            "sameAsArchive": true
+          },
+          {
+            "file": "bus.bin",
+            "url": "https://garage-codd.ru/models/bus/bus.bin",
+            "bytes": 2886912,
+            "sha256": "d97d7724be458eac3d04bf3733f58448f61b20c0c8c7e68edfd327758679e15a",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Textures copy.jpg",
+            "url": "https://garage-codd.ru/models/bus/Textures%20copy.jpg",
+            "bytes": 60526,
+            "sha256": "15649388df8861a4b25b8cb96b5c3137fcd162148e48d2d665b6702962a63cea",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Transparent.png",
+            "url": "https://garage-codd.ru/models/bus/Transparent.png",
+            "bytes": 120817,
+            "sha256": "20a226198bca7ce4e543ae9a603aef22014ae052c596e25717fe7187621da3bc",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Zelenka.jpg",
+            "url": "https://garage-codd.ru/models/bus/Zelenka.jpg",
+            "bytes": 103277,
+            "sha256": "4620c7c496ecb980462b419739563942ec2d6e49511abe1631e4352f6e967de2",
+            "sameAsArchive": true
+          }
+        ]
+      },
+      "source": [
+        {
+          "file": "Textures copy.jpg",
+          "bytes": 60526,
+          "sha256": "15649388df8861a4b25b8cb96b5c3137fcd162148e48d2d665b6702962a63cea"
+        },
+        {
+          "file": "Transparent.png",
+          "bytes": 120817,
+          "sha256": "20a226198bca7ce4e543ae9a603aef22014ae052c596e25717fe7187621da3bc"
+        },
+        {
+          "file": "Zelenka.jpg",
+          "bytes": 103277,
+          "sha256": "4620c7c496ecb980462b419739563942ec2d6e49511abe1631e4352f6e967de2"
+        },
+        {
+          "file": "bus.bin",
+          "bytes": 2886912,
+          "sha256": "d97d7724be458eac3d04bf3733f58448f61b20c0c8c7e68edfd327758679e15a"
+        },
+        {
+          "file": "bus.gltf",
+          "bytes": 56856,
+          "sha256": "9c593d56bf221f0d90ce1197a5bb12b7851125d237b169a2c9da361a70720618"
+        }
+      ]
+    },
+    "ford": {
+      "entry": "ford.gltf",
+      "archive": [
+        {
+          "file": "Textures.jpg",
+          "bytes": 21755,
+          "sha256": "486105bf6659e99352861c69521ee37f123b55e981cb7546320980ed54a919e9"
+        },
+        {
+          "file": "Transparent_png.png",
+          "bytes": 271086,
+          "sha256": "980843e239563687a9592ad131fe5d3234e8f4ca97fa8bcbbe07bad1409c35ac"
+        },
+        {
+          "file": "Tyre_NOrmal_ao_png.jpg",
+          "bytes": 54294,
+          "sha256": "a4e9024ee56c0abb8fa820bcd962584e14106d1bd56af43b6bb16de022a441c6"
+        },
+        {
+          "file": "Tyre_NOrmal_normal_png.jpg",
+          "bytes": 50810,
+          "sha256": "821e060084b106cfae089d633ace257c55f0623275f8b5e13e3caf1d6992801c"
+        },
+        {
+          "file": "Zelka.png",
+          "bytes": 277721,
+          "sha256": "682c7ca8ce03275d23682335ffc6f542705f8e0f889beb7a0180a1b1338d96c9"
+        },
+        {
+          "file": "ford.bin",
+          "bytes": 4061380,
+          "sha256": "0e184732415ae1366a1090257a298374a1bc586659790b7325a32737cb670443"
+        },
+        {
+          "file": "ford.gltf",
+          "bytes": 166369,
+          "sha256": "7efeb18c00bd9b3ec51820de809c991d32068822f37bb6b3fb51be370120dd5e"
+        }
+      ],
+      "web": {
+        "status": "html",
+        "url": "https://garage-codd.ru/models/ford/ford.gltf",
+        "bytes": 43373,
+        "sha256": "2059e300f95f3b14146b607d777ba4a04291ac09919dabb728251befa168acea"
+      },
+      "source": [
+        {
+          "file": "Textures.jpg",
+          "bytes": 21755,
+          "sha256": "486105bf6659e99352861c69521ee37f123b55e981cb7546320980ed54a919e9"
+        },
+        {
+          "file": "Transparent_png.png",
+          "bytes": 271086,
+          "sha256": "980843e239563687a9592ad131fe5d3234e8f4ca97fa8bcbbe07bad1409c35ac"
+        },
+        {
+          "file": "Zelka.png",
+          "bytes": 277721,
+          "sha256": "682c7ca8ce03275d23682335ffc6f542705f8e0f889beb7a0180a1b1338d96c9"
+        },
+        {
+          "file": "ford.bin",
+          "bytes": 2794816,
+          "sha256": "d82674cceec6a34637a75b32564012b2ade4c1d01ed32d1c45e62dcc8949c993"
+        },
+        {
+          "file": "ford.gltf",
+          "bytes": 199590,
+          "sha256": "a30edc8b58893b35ded940f9b62cac5eb09b75f258b157e1ea076bd365ddfc70"
+        }
+      ]
+    },
+    "kamaz": {
+      "entry": "kamaz.gltf",
+      "archive": [
+        {
+          "file": "Koleso_normal.jpg",
+          "bytes": 43074,
+          "sha256": "433620f6b351d39821f60484b78a555dfbdf2c6dbb071959bce067d4aa25da0c"
+        },
+        {
+          "file": "Koleso_normal_ao.jpg",
+          "bytes": 42320,
+          "sha256": "aa08c3cc39fe4408023b299ffa9cdd9c4fbf2fb1f62aed198bb30a269722fe3c"
+        },
+        {
+          "file": "Textures.jpg",
+          "bytes": 40894,
+          "sha256": "a458bbcbfbe338eeb3901c2ae5cd3a71b538775f243a41d5d9ecc9ec351d0368"
+        },
+        {
+          "file": "Transparent_png.png",
+          "bytes": 514847,
+          "sha256": "f36121e48c14f2b1839b2c169195fd70545ad89a4e3cccd38b7bcd6f0bfe5736"
+        },
+        {
+          "file": "Zelenka_CODD.jpg",
+          "bytes": 305456,
+          "sha256": "8933ddabf9f2364cd60b86c74b9c4537b8fbf65c896abc4e41dde566382c37cb"
+        },
+        {
+          "file": "kamaz.bin",
+          "bytes": 3319876,
+          "sha256": "20cd47336cd3da4b25adb4ece93bb273f3b26ea126ff9ad03ef60b2eac4d5a6a"
+        },
+        {
+          "file": "kamaz.gltf",
+          "bytes": 72684,
+          "sha256": "4e2eea48d7c0bccfe89b5c7db9c5d48bb6d3d29d450c9354679793736cf6479b"
+        }
+      ],
+      "web": {
+        "page": "https://garage-codd.ru/kamaz.html",
+        "script": "https://garage-codd.ru/assets/js/kamaz.js",
+        "files": [
+          {
+            "file": "kamaz.gltf",
+            "url": "https://garage-codd.ru/models/kamaz/kamaz.gltf",
+            "bytes": 72684,
+            "sha256": "4e2eea48d7c0bccfe89b5c7db9c5d48bb6d3d29d450c9354679793736cf6479b",
+            "sameAsArchive": true
+          },
+          {
+            "file": "kamaz.bin",
+            "url": "https://garage-codd.ru/models/kamaz/kamaz.bin",
+            "bytes": 3319876,
+            "sha256": "20cd47336cd3da4b25adb4ece93bb273f3b26ea126ff9ad03ef60b2eac4d5a6a",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Zelenka_CODD.jpg",
+            "url": "https://garage-codd.ru/models/kamaz/Zelenka_CODD.jpg",
+            "bytes": 305456,
+            "sha256": "8933ddabf9f2364cd60b86c74b9c4537b8fbf65c896abc4e41dde566382c37cb",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Koleso_normal_ao.jpg",
+            "url": "https://garage-codd.ru/models/kamaz/Koleso_normal_ao.jpg",
+            "bytes": 42320,
+            "sha256": "aa08c3cc39fe4408023b299ffa9cdd9c4fbf2fb1f62aed198bb30a269722fe3c",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Koleso_normal.jpg",
+            "url": "https://garage-codd.ru/models/kamaz/Koleso_normal.jpg",
+            "bytes": 43074,
+            "sha256": "433620f6b351d39821f60484b78a555dfbdf2c6dbb071959bce067d4aa25da0c",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Textures.jpg",
+            "url": "https://garage-codd.ru/models/kamaz/Textures.jpg",
+            "bytes": 40894,
+            "sha256": "a458bbcbfbe338eeb3901c2ae5cd3a71b538775f243a41d5d9ecc9ec351d0368",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Transparent_png.png",
+            "url": "https://garage-codd.ru/models/kamaz/Transparent_png.png",
+            "bytes": 514847,
+            "sha256": "f36121e48c14f2b1839b2c169195fd70545ad89a4e3cccd38b7bcd6f0bfe5736",
+            "sameAsArchive": true
+          }
+        ]
+      },
+      "source": [
+        {
+          "file": "Koleso_normal.jpg",
+          "bytes": 43074,
+          "sha256": "433620f6b351d39821f60484b78a555dfbdf2c6dbb071959bce067d4aa25da0c"
+        },
+        {
+          "file": "Koleso_normal_ao.jpg",
+          "bytes": 42320,
+          "sha256": "aa08c3cc39fe4408023b299ffa9cdd9c4fbf2fb1f62aed198bb30a269722fe3c"
+        },
+        {
+          "file": "Textures.jpg",
+          "bytes": 40894,
+          "sha256": "a458bbcbfbe338eeb3901c2ae5cd3a71b538775f243a41d5d9ecc9ec351d0368"
+        },
+        {
+          "file": "Transparent_png.png",
+          "bytes": 514847,
+          "sha256": "f36121e48c14f2b1839b2c169195fd70545ad89a4e3cccd38b7bcd6f0bfe5736"
+        },
+        {
+          "file": "Zelenka_CODD.jpg",
+          "bytes": 305456,
+          "sha256": "8933ddabf9f2364cd60b86c74b9c4537b8fbf65c896abc4e41dde566382c37cb"
+        },
+        {
+          "file": "kamaz.bin",
+          "bytes": 3319876,
+          "sha256": "20cd47336cd3da4b25adb4ece93bb273f3b26ea126ff9ad03ef60b2eac4d5a6a"
+        },
+        {
+          "file": "kamaz.gltf",
+          "bytes": 72684,
+          "sha256": "4e2eea48d7c0bccfe89b5c7db9c5d48bb6d3d29d450c9354679793736cf6479b"
+        }
+      ]
+    },
+    "kater": {
+      "entry": "kater.gltf",
+      "archive": [
+        {
+          "file": "STEELP_1.jpg",
+          "bytes": 106947,
+          "sha256": "50368b21fea0e5a7b9bc1eb79a3e608d0597a57473b5a064cd6f90e454526581"
+        },
+        {
+          "file": "Zelenka_2.png",
+          "bytes": 282688,
+          "sha256": "13771409b2ee4f1ea85017c4a9df79b55a2b6e2270c76bdf70abc149f801f882"
+        },
+        {
+          "file": "kater.bin",
+          "bytes": 958416,
+          "sha256": "ff9730e14e65c983ac7a4bc505d21417797143fd04ff434b65dc5d7f1a865397"
+        },
+        {
+          "file": "kater.gltf",
+          "bytes": 26347,
+          "sha256": "74c3dcca0360f0525b9f94dd6740123390f2e91ffd3d71e991af3e02aee78412"
+        }
+      ],
+      "web": {
+        "page": "https://garage-codd.ru/kater.html",
+        "script": "https://garage-codd.ru/assets/js/kater.js",
+        "files": [
+          {
+            "file": "kater.gltf",
+            "url": "https://garage-codd.ru/models/kater/kater.gltf",
+            "bytes": 26347,
+            "sha256": "74c3dcca0360f0525b9f94dd6740123390f2e91ffd3d71e991af3e02aee78412",
+            "sameAsArchive": true
+          },
+          {
+            "file": "kater.bin",
+            "url": "https://garage-codd.ru/models/kater/kater.bin",
+            "bytes": 958416,
+            "sha256": "ff9730e14e65c983ac7a4bc505d21417797143fd04ff434b65dc5d7f1a865397",
+            "sameAsArchive": true
+          },
+          {
+            "file": "STEELP_1.jpg",
+            "url": "https://garage-codd.ru/models/kater/STEELP_1.jpg",
+            "bytes": 106947,
+            "sha256": "50368b21fea0e5a7b9bc1eb79a3e608d0597a57473b5a064cd6f90e454526581",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Zelenka_2.png",
+            "url": "https://garage-codd.ru/models/kater/Zelenka_2.png",
+            "bytes": 282688,
+            "sha256": "13771409b2ee4f1ea85017c4a9df79b55a2b6e2270c76bdf70abc149f801f882",
+            "sameAsArchive": true
+          }
+        ]
+      },
+      "source": [
+        {
+          "file": "STEELP_1.jpg",
+          "bytes": 106947,
+          "sha256": "50368b21fea0e5a7b9bc1eb79a3e608d0597a57473b5a064cd6f90e454526581"
+        },
+        {
+          "file": "Zelenka_2.png",
+          "bytes": 282688,
+          "sha256": "13771409b2ee4f1ea85017c4a9df79b55a2b6e2270c76bdf70abc149f801f882"
+        },
+        {
+          "file": "kater.bin",
+          "bytes": 958416,
+          "sha256": "ff9730e14e65c983ac7a4bc505d21417797143fd04ff434b65dc5d7f1a865397"
+        },
+        {
+          "file": "kater.gltf",
+          "bytes": 26347,
+          "sha256": "74c3dcca0360f0525b9f94dd6740123390f2e91ffd3d71e991af3e02aee78412"
+        }
+      ]
+    },
+    "moskvich": {
+      "entry": "moskvich.gltf",
+      "archive": [
+        {
+          "file": "Textures_png.jpg",
+          "bytes": 20857,
+          "sha256": "d90e3fb1565c09c5172f3a79624897f459269244e2db9c651860763aa2a4625b"
+        },
+        {
+          "file": "Tyre_NOrmal_ao_png_png.jpg",
+          "bytes": 55966,
+          "sha256": "4e5b3fa10b46e49023c480b09e1a47e08f3680425f95125850d9fc759a9d2eab"
+        },
+        {
+          "file": "Tyre_NOrmal_normal_png_png.jpg",
+          "bytes": 51972,
+          "sha256": "0a9755e779437cd05fdf5edbfd817948aa993a90220680a508744cd4d8bbe188"
+        },
+        {
+          "file": "Zelenka.png",
+          "bytes": 274614,
+          "sha256": "a22574bd2e60e03532d7fac8cc363bf743b426cccb49f52a72863173358ad8d3"
+        },
+        {
+          "file": "moskvich.bin",
+          "bytes": 450860,
+          "sha256": "6d5069c18ea2fd21ca3665d5e761bcb8f3fe7ace2df7164bb00a1b3b57e4a4e6"
+        },
+        {
+          "file": "moskvich.gltf",
+          "bytes": 66966,
+          "sha256": "63860a0d521a8b8bc6dfea0887425c3c7c7b379a199b6d4080f0987f320e851b"
+        }
+      ],
+      "web": {
+        "page": "https://garage-codd.ru/moskvich.html",
+        "script": "https://garage-codd.ru/assets/js/moskvich.js",
+        "files": [
+          {
+            "file": "moskvich.gltf",
+            "url": "https://garage-codd.ru/models/moskvich/moskvich.gltf",
+            "bytes": 66966,
+            "sha256": "63860a0d521a8b8bc6dfea0887425c3c7c7b379a199b6d4080f0987f320e851b",
+            "sameAsArchive": true
+          },
+          {
+            "file": "moskvich.bin",
+            "url": "https://garage-codd.ru/models/moskvich/moskvich.bin",
+            "bytes": 450860,
+            "sha256": "6d5069c18ea2fd21ca3665d5e761bcb8f3fe7ace2df7164bb00a1b3b57e4a4e6",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Textures_png.jpg",
+            "url": "https://garage-codd.ru/models/moskvich/Textures_png.jpg",
+            "bytes": 20857,
+            "sha256": "d90e3fb1565c09c5172f3a79624897f459269244e2db9c651860763aa2a4625b",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Zelenka.png",
+            "url": "https://garage-codd.ru/models/moskvich/Zelenka.png",
+            "bytes": 274614,
+            "sha256": "a22574bd2e60e03532d7fac8cc363bf743b426cccb49f52a72863173358ad8d3",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Tyre_NOrmal_ao_png_png.jpg",
+            "url": "https://garage-codd.ru/models/moskvich/Tyre_NOrmal_ao_png_png.jpg",
+            "bytes": 55966,
+            "sha256": "4e5b3fa10b46e49023c480b09e1a47e08f3680425f95125850d9fc759a9d2eab",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Tyre_NOrmal_normal_png_png.jpg",
+            "url": "https://garage-codd.ru/models/moskvich/Tyre_NOrmal_normal_png_png.jpg",
+            "bytes": 51972,
+            "sha256": "0a9755e779437cd05fdf5edbfd817948aa993a90220680a508744cd4d8bbe188",
+            "sameAsArchive": true
+          }
+        ]
+      },
+      "source": [
+        {
+          "file": "Textures_png.jpg",
+          "bytes": 20857,
+          "sha256": "d90e3fb1565c09c5172f3a79624897f459269244e2db9c651860763aa2a4625b"
+        },
+        {
+          "file": "Zelenka.png",
+          "bytes": 274614,
+          "sha256": "a22574bd2e60e03532d7fac8cc363bf743b426cccb49f52a72863173358ad8d3"
+        },
+        {
+          "file": "moskvich.bin",
+          "bytes": 277606,
+          "sha256": "3911fe536ee655cf4b236dd35e991bed54b925c484a28b498b94298d6103d6e6"
+        },
+        {
+          "file": "moskvich.gltf",
+          "bytes": 67505,
+          "sha256": "cbb25f7cec45354f3ae08daf813c0c4f67b86becea7f88855e337548942ae63b"
+        }
+      ]
+    },
+    "moto": {
+      "entry": "moto.gltf",
+      "archive": [
+        {
+          "file": "BlackLeather_D_Base.webp",
+          "bytes": 18160,
+          "sha256": "0462f97e6905cf5cd32a2a9b68d188de272e6158b830994041aff135e7dbe0c0"
+        },
+        {
+          "file": "BlackLeather_N.webp",
+          "bytes": 23112,
+          "sha256": "dff5d0977fe127f95299fc9dd9abbabeb79853aafb1134e54c058ce89f916987"
+        },
+        {
+          "file": "BlackLeather_R.webp",
+          "bytes": 13056,
+          "sha256": "3248bfcd7882685c07b662e222049e3d45b2b3a24d96d510d433aec73d8b30e6"
+        },
+        {
+          "file": "CF_800_png.webp",
+          "bytes": 3654,
+          "sha256": "c5daf93b812c0fb625ccbe1909ee15cf44529c8eaf56b4f6751a1fe6e02a9ed7"
+        },
+        {
+          "file": "FrontLight.webp",
+          "bytes": 68328,
+          "sha256": "b863e8a17c52bd878316b33e3ba78549c77d34808d19755eeaf3cba108f06265"
+        },
+        {
+          "file": "Logo_Glass_Front.webp",
+          "bytes": 47174,
+          "sha256": "84e77e88ca724d556b0884b8ec9108155636607b2ba4c825ef79631fdb1ce473"
+        },
+        {
+          "file": "Logos_1.webp",
+          "bytes": 63398,
+          "sha256": "a1863718eb9e234c35438d705feeb5125b868a5b29261abb603411f40c7bb667"
+        },
+        {
+          "file": "PaletteBaseColor.webp",
+          "bytes": 286,
+          "sha256": "fd0f8b3540a7b3bcea4f9da8320a0e5b6b804c9f8e0ca31c4c01d7b6f4926759"
+        },
+        {
+          "file": "PaletteMetallicRoughness.webp",
+          "bytes": 278,
+          "sha256": "c41dda311d16ef497e42d80d4c45b851c9c92c5d3943d37698efa3df679c14d9"
+        },
+        {
+          "file": "Textures.webp",
+          "bytes": 73338,
+          "sha256": "cf5aba00a0b77de9fe3506f4836240ac2d49f744861ce012b056c6a9e3a80990"
+        },
+        {
+          "file": "moto.bin",
+          "bytes": 1404560,
+          "sha256": "eb50c7b48499e6be35dc1d3d40b9e014e891720751d4c276eb61a86fa60ab5dd"
+        },
+        {
+          "file": "moto.gltf",
+          "bytes": 30754,
+          "sha256": "2ebee0ba129db160995220f8c286c5edc8068ec274af07628a9339e9b79cd750"
+        }
+      ],
+      "web": {
+        "page": "https://garage-codd.ru/moto.html",
+        "script": "https://garage-codd.ru/assets/js/moto.js",
+        "files": [
+          {
+            "file": "moto.gltf",
+            "url": "https://garage-codd.ru/models/moto/moto.gltf",
+            "bytes": 46835,
+            "sha256": "e41081508acbd4126d6f6603660decdaadb61b05901548f1e0b25a4136117379",
+            "sameAsArchive": false
+          },
+          {
+            "file": "moto.bin",
+            "url": "https://garage-codd.ru/models/moto/moto.bin",
+            "bytes": 1403416,
+            "sha256": "679d265ee1bf7b01b8c84838f2c8c748e8d6d5b312a0e709ea01e7c5d51430f8",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Logos_1.webp",
+            "url": "https://garage-codd.ru/models/moto/Logos_1.webp",
+            "bytes": 63398,
+            "sha256": "a1863718eb9e234c35438d705feeb5125b868a5b29261abb603411f40c7bb667",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Textures.webp",
+            "url": "https://garage-codd.ru/models/moto/Textures.webp",
+            "bytes": 73338,
+            "sha256": "cf5aba00a0b77de9fe3506f4836240ac2d49f744861ce012b056c6a9e3a80990",
+            "sameAsArchive": true
+          },
+          {
+            "file": "PaletteBaseColor.webp",
+            "url": "https://garage-codd.ru/models/moto/PaletteBaseColor.webp",
+            "bytes": 286,
+            "sha256": "fd0f8b3540a7b3bcea4f9da8320a0e5b6b804c9f8e0ca31c4c01d7b6f4926759",
+            "sameAsArchive": true
+          },
+          {
+            "file": "PaletteMetallicRoughness.webp",
+            "url": "https://garage-codd.ru/models/moto/PaletteMetallicRoughness.webp",
+            "bytes": 278,
+            "sha256": "c41dda311d16ef497e42d80d4c45b851c9c92c5d3943d37698efa3df679c14d9",
+            "sameAsArchive": true
+          },
+          {
+            "file": "Logo_Glass_Front.webp",
+            "url": "https://garage-codd.ru/models/moto/Logo_Glass_Front.webp",
+            "bytes": 47174,
+            "sha256": "84e77e88ca724d556b0884b8ec9108155636607b2ba4c825ef79631fdb1ce473",
+            "sameAsArchive": true
+          },
+          {
+            "file": "FrontLight.webp",
+            "url": "https://garage-codd.ru/models/moto/FrontLight.webp",
+            "bytes": 43373,
+            "sha256": "2059e300f95f3b14146b607d777ba4a04291ac09919dabb728251befa168acea",
+            "sameAsArchive": false,
+            "status": "html"
+          },
+          {
+            "file": "CF_800_png.webp",
+            "url": "https://garage-codd.ru/models/moto/CF_800_png.webp",
+            "bytes": 43373,
+            "sha256": "2059e300f95f3b14146b607d777ba4a04291ac09919dabb728251befa168acea",
+            "sameAsArchive": false,
+            "status": "html"
+          },
+          {
+            "file": "BlackLeather_N.webp",
+            "url": "https://garage-codd.ru/models/moto/BlackLeather_N.webp",
+            "bytes": 23112,
+            "sha256": "dff5d0977fe127f95299fc9dd9abbabeb79853aafb1134e54c058ce89f916987",
+            "sameAsArchive": true
+          },
+          {
+            "file": "BlackLeather_D_Base.webp",
+            "url": "https://garage-codd.ru/models/moto/BlackLeather_D_Base.webp",
+            "bytes": 18160,
+            "sha256": "0462f97e6905cf5cd32a2a9b68d188de272e6158b830994041aff135e7dbe0c0",
+            "sameAsArchive": true
+          },
+          {
+            "file": "BlackLeather_R.webp",
+            "url": "https://garage-codd.ru/models/moto/BlackLeather_R.webp",
+            "bytes": 13056,
+            "sha256": "3248bfcd7882685c07b662e222049e3d45b2b3a24d96d510d433aec73d8b30e6",
+            "sameAsArchive": true
+          }
+        ]
+      },
+      "source-site": [
+        {
+          "file": "BlackLeather_D_Base.webp",
+          "bytes": 18160,
+          "sha256": "0462f97e6905cf5cd32a2a9b68d188de272e6158b830994041aff135e7dbe0c0"
+        },
+        {
+          "file": "BlackLeather_N.webp",
+          "bytes": 23112,
+          "sha256": "dff5d0977fe127f95299fc9dd9abbabeb79853aafb1134e54c058ce89f916987"
+        },
+        {
+          "file": "BlackLeather_R.webp",
+          "bytes": 13056,
+          "sha256": "3248bfcd7882685c07b662e222049e3d45b2b3a24d96d510d433aec73d8b30e6"
+        },
+        {
+          "file": "CF_800_png.webp",
+          "bytes": 3654,
+          "sha256": "c5daf93b812c0fb625ccbe1909ee15cf44529c8eaf56b4f6751a1fe6e02a9ed7"
+        },
+        {
+          "file": "FrontLight.webp",
+          "bytes": 68328,
+          "sha256": "b863e8a17c52bd878316b33e3ba78549c77d34808d19755eeaf3cba108f06265"
+        },
+        {
+          "file": "Logo_Glass_Front.webp",
+          "bytes": 47174,
+          "sha256": "84e77e88ca724d556b0884b8ec9108155636607b2ba4c825ef79631fdb1ce473"
+        },
+        {
+          "file": "Logos_1.webp",
+          "bytes": 63398,
+          "sha256": "a1863718eb9e234c35438d705feeb5125b868a5b29261abb603411f40c7bb667"
+        },
+        {
+          "file": "PaletteBaseColor.webp",
+          "bytes": 286,
+          "sha256": "fd0f8b3540a7b3bcea4f9da8320a0e5b6b804c9f8e0ca31c4c01d7b6f4926759"
+        },
+        {
+          "file": "PaletteMetallicRoughness.webp",
+          "bytes": 278,
+          "sha256": "c41dda311d16ef497e42d80d4c45b851c9c92c5d3943d37698efa3df679c14d9"
+        },
+        {
+          "file": "Textures.webp",
+          "bytes": 73338,
+          "sha256": "cf5aba00a0b77de9fe3506f4836240ac2d49f744861ce012b056c6a9e3a80990"
+        },
+        {
+          "file": "moto.bin",
+          "bytes": 1403416,
+          "sha256": "679d265ee1bf7b01b8c84838f2c8c748e8d6d5b312a0e709ea01e7c5d51430f8"
+        },
+        {
+          "file": "moto.gltf",
+          "bytes": 46835,
+          "sha256": "e41081508acbd4126d6f6603660decdaadb61b05901548f1e0b25a4136117379"
+        }
+      ],
+      "source": [
+        {
+          "file": "BlackLeather_D_Base.webp",
+          "bytes": 18160,
+          "sha256": "0462f97e6905cf5cd32a2a9b68d188de272e6158b830994041aff135e7dbe0c0"
+        },
+        {
+          "file": "BlackLeather_N.webp",
+          "bytes": 23112,
+          "sha256": "dff5d0977fe127f95299fc9dd9abbabeb79853aafb1134e54c058ce89f916987"
+        },
+        {
+          "file": "BlackLeather_R.webp",
+          "bytes": 13056,
+          "sha256": "3248bfcd7882685c07b662e222049e3d45b2b3a24d96d510d433aec73d8b30e6"
+        },
+        {
+          "file": "CF_800_png.webp",
+          "bytes": 3654,
+          "sha256": "c5daf93b812c0fb625ccbe1909ee15cf44529c8eaf56b4f6751a1fe6e02a9ed7"
+        },
+        {
+          "file": "FrontLight.webp",
+          "bytes": 68328,
+          "sha256": "b863e8a17c52bd878316b33e3ba78549c77d34808d19755eeaf3cba108f06265"
+        },
+        {
+          "file": "Logo_Glass_Front.webp",
+          "bytes": 47174,
+          "sha256": "84e77e88ca724d556b0884b8ec9108155636607b2ba4c825ef79631fdb1ce473"
+        },
+        {
+          "file": "Logos_1.webp",
+          "bytes": 63398,
+          "sha256": "a1863718eb9e234c35438d705feeb5125b868a5b29261abb603411f40c7bb667"
+        },
+        {
+          "file": "PaletteBaseColor.webp",
+          "bytes": 286,
+          "sha256": "fd0f8b3540a7b3bcea4f9da8320a0e5b6b804c9f8e0ca31c4c01d7b6f4926759"
+        },
+        {
+          "file": "PaletteMetallicRoughness.webp",
+          "bytes": 278,
+          "sha256": "c41dda311d16ef497e42d80d4c45b851c9c92c5d3943d37698efa3df679c14d9"
+        },
+        {
+          "file": "Textures.webp",
+          "bytes": 73338,
+          "sha256": "cf5aba00a0b77de9fe3506f4836240ac2d49f744861ce012b056c6a9e3a80990"
+        },
+        {
+          "file": "moto.bin",
+          "bytes": 1404560,
+          "sha256": "eb50c7b48499e6be35dc1d3d40b9e014e891720751d4c276eb61a86fa60ab5dd"
+        },
+        {
+          "file": "moto.gltf",
+          "bytes": 30754,
+          "sha256": "2ebee0ba129db160995220f8c286c5edc8068ec274af07628a9339e9b79cd750"
+        }
+      ]
+    },
+    "solaris": {
+      "entry": "solaris.gltf",
+      "archive": [
+        {
+          "file": "Textures.png",
+          "bytes": 578501,
+          "sha256": "2be9e0a33e096244e7d38bdd5cde051dee2eef212f0afda953ebe006aa0b48ff"
+        },
+        {
+          "file": "Tyre_NOrmal_ao.jpg",
+          "bytes": 55606,
+          "sha256": "160c1eff3c3353fa1edb4d190fa79b63f2494b6f173ebcecb07378ea24a82f7c"
+        },
+        {
+          "file": "Tyre_NOrmal_normal.jpg",
+          "bytes": 51314,
+          "sha256": "996ed42ed799104db267b9d0ec1562d5ce96c46334fd7e0d8f0410d672121b32"
+        },
+        {
+          "file": "mounting_area_1.png",
+          "bytes": 337197,
+          "sha256": "53889021039c0f5a8cd46415952511e01e26b6df2e96ce303767fa7f78144503"
+        },
+        {
+          "file": "mounting_area_2.png",
+          "bytes": 369624,
+          "sha256": "c8b1d62af0b9a8e01c71ab5693545d5115bdd6109fce631d13ffd8c6717ea171"
+        },
+        {
+          "file": "solaris.bin",
+          "bytes": 4342060,
+          "sha256": "24a95941f158963a2245321eb85392585aa3a2b03e8e76061e38251ad9cd4c05"
+        },
+        {
+          "file": "solaris.gltf",
+          "bytes": 83615,
+          "sha256": "5157080e985d5abc8151e37b119764a284fe9f2f184c9e07f816399e208abb58"
+        }
+      ],
+      "web": {
+        "status": "html",
+        "url": "https://garage-codd.ru/models/solaris/solaris.gltf",
+        "bytes": 43373,
+        "sha256": "2059e300f95f3b14146b607d777ba4a04291ac09919dabb728251befa168acea"
+      },
+      "source": [
+        {
+          "file": "Textures.png",
+          "bytes": 578501,
+          "sha256": "2be9e0a33e096244e7d38bdd5cde051dee2eef212f0afda953ebe006aa0b48ff"
+        },
+        {
+          "file": "Tyre_NOrmal_ao.jpg",
+          "bytes": 55606,
+          "sha256": "160c1eff3c3353fa1edb4d190fa79b63f2494b6f173ebcecb07378ea24a82f7c"
+        },
+        {
+          "file": "Tyre_NOrmal_normal.jpg",
+          "bytes": 51314,
+          "sha256": "996ed42ed799104db267b9d0ec1562d5ce96c46334fd7e0d8f0410d672121b32"
+        },
+        {
+          "file": "mounting_area_1.png",
+          "bytes": 337197,
+          "sha256": "53889021039c0f5a8cd46415952511e01e26b6df2e96ce303767fa7f78144503"
+        },
+        {
+          "file": "mounting_area_2.png",
+          "bytes": 369624,
+          "sha256": "c8b1d62af0b9a8e01c71ab5693545d5115bdd6109fce631d13ffd8c6717ea171"
+        },
+        {
+          "file": "solaris.bin",
+          "bytes": 4342060,
+          "sha256": "24a95941f158963a2245321eb85392585aa3a2b03e8e76061e38251ad9cd4c05"
+        },
+        {
+          "file": "solaris.gltf",
+          "bytes": 83615,
+          "sha256": "5157080e985d5abc8151e37b119764a284fe9f2f184c9e07f816399e208abb58"
+        }
+      ]
+    },
+    "velo": {
+      "entry": "bicycle.gltf",
+      "archive": [
+        {
+          "file": "Fabric_Fabric_006_Color.jpg",
+          "bytes": 1075,
+          "sha256": "23ea815d48a7a9fd1988e8a7187c0c30d5a250f165e4185fb0d173bcda473116"
+        },
+        {
+          "file": "Fabric_Fabric_006_NormalMap.jpg",
+          "bytes": 69399,
+          "sha256": "f0a7ecf509f127ed3b86543a62bb5d255c661b04331e185afd4c777352f725c0"
+        },
+        {
+          "file": "Textures.png",
+          "bytes": 630220,
+          "sha256": "9b44aa9fa01c9f80eeec403766764fdc7be4ce70547f2980cdd82c061a4ff7f8"
+        },
+        {
+          "file": "Wheel_ao.png",
+          "bytes": 39235,
+          "sha256": "480d32c50d00186fdeefd8c4821954ec8444f7591bf1e4591fb473e3498294e6"
+        },
+        {
+          "file": "Wheel_normal.png",
+          "bytes": 54698,
+          "sha256": "fcd34032b8296ddc28286c4aee8e3342b3bcb6523f85fc5fd76ef7dabc58bcd6"
+        },
+        {
+          "file": "bicycle.bin",
+          "bytes": 1990380,
+          "sha256": "f12bfd6394888f1cea4c1a33a6081e2dc256b264c9c348c7e8bb917d0304fbfb"
+        },
+        {
+          "file": "bicycle.gltf",
+          "bytes": 25157,
+          "sha256": "788d2185e5ebcc87659518717d2901bc43a40881a42b7163c03ba806ad80a44f"
+        },
+        {
+          "file": "everytexture_com-stock-fabric-texture-00033-normal-1024.jpg",
+          "bytes": 24792,
+          "sha256": "faddc9881e988a81f16b81573d8719f604a5b7f31950e9a5ef8ce319627a790c"
+        },
+        {
+          "file": "metallicTextureFabric_Fabric_006_Roughness.png",
+          "bytes": 400344,
+          "sha256": "8dc448547fc0c1793ac15276648ae30e50e720a871f95b430cba3255c5269757"
+        },
+        {
+          "file": "sideniesideniesideniesidenie.jpg",
+          "bytes": 36261,
+          "sha256": "f84d306fd1e48a4fa95d84936e0cd755aa0fb3704ef944f2bcc48b25270f7fd5"
+        }
+      ],
+      "web": {
+        "page": "https://garage-codd.ru/velo.html",
+        "script": "https://garage-codd.ru/assets/js/velo.js",
+        "files": [
+          {
+            "file": "bicycle.gltf",
+            "url": "https://garage-codd.ru/models/velo/bicycle.gltf",
+            "bytes": 147740,
+            "sha256": "72fae7ad30c482e8350fb4bcb5fca20a2c917ce82726798cdf555e97b8b1c70c",
+            "sameAsArchive": false
+          },
+          {
+            "file": "bicycle.bin",
+            "url": "https://garage-codd.ru/models/velo/bicycle.bin",
+            "bytes": 1871176,
+            "sha256": "453e2d13f5cfc2d413260ce7bcc20594732f1322460b78c6ca235806646f1d74",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Fabric_Fabric_006_NormalMap.jpg",
+            "url": "https://garage-codd.ru/models/velo/Fabric_Fabric_006_NormalMap.jpg",
+            "bytes": 1041,
+            "sha256": "21ac6a6538effddf7d0da19c0a77f750028906348003bf94bef59b8536835da3",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Fabric_Fabric_006_Color.jpg",
+            "url": "https://garage-codd.ru/models/velo/Fabric_Fabric_006_Color.jpg",
+            "bytes": 421,
+            "sha256": "53436ba53c45de44feba390724eb73177fcb82c5f5617a49f0768b5308da77c8",
+            "sameAsArchive": false
+          },
+          {
+            "file": "metallicTextureFabric_Fabric_006_Roughness.png",
+            "url": "https://garage-codd.ru/models/velo/metallicTextureFabric_Fabric_006_Roughness.png",
+            "bytes": 68201,
+            "sha256": "1a18046e5578cc18aa8dde85a3b6614a50fb60b81d717fc694932dce418fe5ac",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Wheel_ao.png",
+            "url": "https://garage-codd.ru/models/velo/Wheel_ao.png",
+            "bytes": 7613,
+            "sha256": "577c97aa9832d72bf56d1fc86ef49abd4828cdc9a5be501b8fdd537a49852377",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Wheel_normal.png",
+            "url": "https://garage-codd.ru/models/velo/Wheel_normal.png",
+            "bytes": 8157,
+            "sha256": "991b5c4f24945b16e2c429e19bf26c3d28c2847eb93553e27b4e24b7d1aa3816",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Textures.png",
+            "url": "https://garage-codd.ru/models/velo/Textures.png",
+            "bytes": 142733,
+            "sha256": "9e98585fb06af582deea2c7756db4ce517e741a0955ca064edb5adcd26c35a63",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Untitled-1.png",
+            "url": "https://garage-codd.ru/models/velo/Untitled-1.png",
+            "bytes": 626725,
+            "sha256": "6da35dc02d0e21917108b9263441e01e01fd7da0f11c7fbebd52c2e05968add8",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Foam_TubeHoles_Normal.jpg",
+            "url": "https://garage-codd.ru/models/velo/Foam_TubeHoles_Normal.jpg",
+            "bytes": 1032237,
+            "sha256": "103ee418ca08570e48d023015b62c847cbd2a0b5e7b0f4b305238de246312412",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Foam_TubeHoles_Base_Color.jpg",
+            "url": "https://garage-codd.ru/models/velo/Foam_TubeHoles_Base_Color.jpg",
+            "bytes": 405042,
+            "sha256": "662c790dfdd1c008a599e7774b742f16dd5368ffaa9d651cae1d75754b714b03",
+            "sameAsArchive": false
+          },
+          {
+            "file": "Foam_TubeHoles_Metallic.jpg-Foam_TubeHoles_Roughness.jpg.png",
+            "url": "https://garage-codd.ru/models/velo/Foam_TubeHoles_Metallic.jpg-Foam_TubeHoles_Roughness.jpg.png",
+            "bytes": 1376498,
+            "sha256": "45c1eb3cbfe1121eddefa1f490841c19d2ad3d1fed714af4b8da9eaa941f1f9a",
+            "sameAsArchive": false
+          }
+        ]
+      },
+      "source-site": [
+        {
+          "file": "Fabric_Fabric_006_Color.jpg",
+          "bytes": 421,
+          "sha256": "53436ba53c45de44feba390724eb73177fcb82c5f5617a49f0768b5308da77c8"
+        },
+        {
+          "file": "Fabric_Fabric_006_NormalMap.jpg",
+          "bytes": 1041,
+          "sha256": "21ac6a6538effddf7d0da19c0a77f750028906348003bf94bef59b8536835da3"
+        },
+        {
+          "file": "Foam_TubeHoles_Base_Color.jpg",
+          "bytes": 405042,
+          "sha256": "662c790dfdd1c008a599e7774b742f16dd5368ffaa9d651cae1d75754b714b03"
+        },
+        {
+          "file": "Foam_TubeHoles_Metallic.jpg-Foam_TubeHoles_Roughness.jpg.png",
+          "bytes": 1376498,
+          "sha256": "45c1eb3cbfe1121eddefa1f490841c19d2ad3d1fed714af4b8da9eaa941f1f9a"
+        },
+        {
+          "file": "Foam_TubeHoles_Normal.jpg",
+          "bytes": 1032237,
+          "sha256": "103ee418ca08570e48d023015b62c847cbd2a0b5e7b0f4b305238de246312412"
+        },
+        {
+          "file": "Textures.png",
+          "bytes": 142733,
+          "sha256": "9e98585fb06af582deea2c7756db4ce517e741a0955ca064edb5adcd26c35a63"
+        },
+        {
+          "file": "Untitled-1.png",
+          "bytes": 626725,
+          "sha256": "6da35dc02d0e21917108b9263441e01e01fd7da0f11c7fbebd52c2e05968add8"
+        },
+        {
+          "file": "Wheel_ao.png",
+          "bytes": 7613,
+          "sha256": "577c97aa9832d72bf56d1fc86ef49abd4828cdc9a5be501b8fdd537a49852377"
+        },
+        {
+          "file": "Wheel_normal.png",
+          "bytes": 8157,
+          "sha256": "991b5c4f24945b16e2c429e19bf26c3d28c2847eb93553e27b4e24b7d1aa3816"
+        },
+        {
+          "file": "bicycle.bin",
+          "bytes": 1871176,
+          "sha256": "453e2d13f5cfc2d413260ce7bcc20594732f1322460b78c6ca235806646f1d74"
+        },
+        {
+          "file": "bicycle.gltf",
+          "bytes": 147740,
+          "sha256": "72fae7ad30c482e8350fb4bcb5fca20a2c917ce82726798cdf555e97b8b1c70c"
+        },
+        {
+          "file": "metallicTextureFabric_Fabric_006_Roughness.png",
+          "bytes": 68201,
+          "sha256": "1a18046e5578cc18aa8dde85a3b6614a50fb60b81d717fc694932dce418fe5ac"
+        }
+      ],
+      "source": [
+        {
+          "file": "Fabric_Fabric_006_Color.jpg",
+          "bytes": 1075,
+          "sha256": "23ea815d48a7a9fd1988e8a7187c0c30d5a250f165e4185fb0d173bcda473116"
+        },
+        {
+          "file": "Fabric_Fabric_006_NormalMap.jpg",
+          "bytes": 69399,
+          "sha256": "f0a7ecf509f127ed3b86543a62bb5d255c661b04331e185afd4c777352f725c0"
+        },
+        {
+          "file": "Textures.png",
+          "bytes": 630220,
+          "sha256": "9b44aa9fa01c9f80eeec403766764fdc7be4ce70547f2980cdd82c061a4ff7f8"
+        },
+        {
+          "file": "Wheel_ao.png",
+          "bytes": 39235,
+          "sha256": "480d32c50d00186fdeefd8c4821954ec8444f7591bf1e4591fb473e3498294e6"
+        },
+        {
+          "file": "Wheel_normal.png",
+          "bytes": 54698,
+          "sha256": "fcd34032b8296ddc28286c4aee8e3342b3bcb6523f85fc5fd76ef7dabc58bcd6"
+        },
+        {
+          "file": "bicycle.bin",
+          "bytes": 1990380,
+          "sha256": "f12bfd6394888f1cea4c1a33a6081e2dc256b264c9c348c7e8bb917d0304fbfb"
+        },
+        {
+          "file": "bicycle.gltf",
+          "bytes": 25157,
+          "sha256": "788d2185e5ebcc87659518717d2901bc43a40881a42b7163c03ba806ad80a44f"
+        },
+        {
+          "file": "everytexture_com-stock-fabric-texture-00033-normal-1024.jpg",
+          "bytes": 24792,
+          "sha256": "faddc9881e988a81f16b81573d8719f604a5b7f31950e9a5ef8ce319627a790c"
+        },
+        {
+          "file": "metallicTextureFabric_Fabric_006_Roughness.png",
+          "bytes": 400344,
+          "sha256": "8dc448547fc0c1793ac15276648ae30e50e720a871f95b430cba3255c5269757"
+        },
+        {
+          "file": "sideniesideniesideniesidenie.jpg",
+          "bytes": 36261,
+          "sha256": "f84d306fd1e48a4fa95d84936e0cd755aa0fb3704ef944f2bcc48b25270f7fd5"
+        }
+      ]
+    }
+  }
+}
