@@ -1,7 +1,7 @@
 import { MathUtils, PropertyBinding } from 'three'
 const loop = ['Warning', 'Beacons', 'Wheels']
 // The GLB is the only source of articulation. Sample its authored tracks in either direction.
-export function pickupRig({ scene, animations }) {
+export function pickupRig({ scene, animations }, radius = 0.386) {
   const clips = {}
   for (const clip of animations) {
     const tracks = clip.tracks.map((track) => {
@@ -57,7 +57,7 @@ export function pickupRig({ scene, animations }) {
   step(0, {})
   function roll(meters) {
     const wheels = clips.Wheels
-    wheels.t = (wheels.t + (meters * wheels.d) / (Math.PI * 2 * 0.386)) % wheels.d
+    wheels.t = (wheels.t + (meters * wheels.d) / (Math.PI * 2 * radius)) % wheels.d
     for (const track of wheels.tracks) track(wheels.t)
   }
   const closed = () =>

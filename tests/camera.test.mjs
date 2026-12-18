@@ -2,10 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { Box3, Frustum, Group, Matrix4, PerspectiveCamera, Vector3 } from 'three'
+import { Frustum, Group, Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { cameraRig } from '../src/camera/controller.js'
+import { bindModel } from '../src/vehicles/loadFleet.ts'
 import { traffic } from '../src/simulation/traffic.ts'
 import { fleet, primary } from '../src/vehicles/registry.ts'
 
@@ -16,21 +17,12 @@ async function geometry(vehicle) {
   const root = doc.getRoot()
   for (const resource of [...root.listMaterials(), ...root.listTextures()]) resource.dispose()
   const bytes = await io.writeBinary(doc)
-  const { scene } = await new GLTFLoader().parseAsync(
+  const model = await new GLTFLoader().parseAsync(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     '',
   )
-  const size = new Box3().setFromObject(scene, true).getSize(new Vector3())
-  return [
-    vehicle.id,
-    {
-      root: new Group().add(scene),
-      length: vehicle === primary ? 5.31 : size.z,
-      height: vehicle === primary ? 2.12 : size.y,
-      views: vehicle.views,
-      roll() {},
-    },
-  ]
+  const car = bindModel(vehicle, model)
+  return [vehicle.id, { ...car, root: new Group().add(car.group) }]
 }
 
 function inView(car, frustum) {

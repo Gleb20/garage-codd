@@ -11,7 +11,7 @@ import { modelUrl, primary } from '../vehicles/registry.ts'
 import { preload } from '../vehicles/preload'
 import { asset } from '../shared/assets.ts'
 import { cameraRig } from '../camera/controller'
-import { createPatrol } from '../vehicles/poer/patrol'
+import { bindModel } from '../vehicles/loadFleet.ts'
 import { prepare, highlight, shadeFloor } from './vehicleEffects'
 import { readAtlas } from './atlas'
 const hdriUrl = asset('route/sky.hdr')
@@ -43,7 +43,7 @@ export default function Studio({
   const textures = useLoader(T.TextureLoader, asphalt)
   const atlas = React.use(atlasPromise)
   const { scene, camera, gl, size, invalidate } = useThree()
-  const rig = useMemo(() => createPatrol(truck), [truck])
+  const rig = useMemo(() => bindModel(primary, truck), [truck])
   const roadScene = useMemo(() => route(textures, atlas), [textures[0], atlas])
   const mirror = useRef(),
     ctrl = useRef(),
@@ -55,7 +55,7 @@ export default function Studio({
   const vehicles = useMemo(
     () => ({
       [primary.id]: {
-        ...prepare(truck.scene, 5.31, 2.12, 2.05, shadow),
+        ...prepare(truck.scene, rig.length, rig.height, rig.width, shadow),
         ...rig,
         views: primary.views,
       },

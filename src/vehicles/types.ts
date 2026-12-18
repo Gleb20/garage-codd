@@ -1,30 +1,61 @@
-import type { Group, Object3D } from 'three'
+import type { AnimationClip, Group, Object3D } from 'three'
 import type { Views } from '../camera/views.ts'
 import type { LucideIcon } from 'lucide-react'
 
 export type EquipmentState = Readonly<Record<string, boolean>>
 export type VehicleAction = readonly [key: string, label: string, icon: LucideIcon]
+type Position = readonly [x: number, y: number, z: number]
+type Point = { position: Position; view: string; action?: string }
+type Seat = { seat: Position; leftHand: Position; rightHand: Position }
+export type Chassis = { wheelbase: number; pivots: readonly string[]; radius?: number }
+export type Model = { scene: Group; animations: AnimationClip[] }
+export type Tour = {
+  cues: readonly (readonly [ms: number, view: string, state: EquipmentState])[]
+  wait?: (state: EquipmentState) => number
+}
+export type Selection = { name: string; active: EquipmentState }
 
 export interface VehicleDefinition {
   id: string
   title: string
   shortName: string
   model: string
+  route: 'road' | 'cycle' | 'water'
+  dimensions: { length: number; width: number; height: number }
+  chassis: Chassis
   views: Views
   actions: readonly VehicleAction[]
   actionFor?: (part: Object3D) => string | undefined
+  highlight?: (part: Object3D, action: string) => boolean
+  select?: (action: string, previous: Selection) => Selection | undefined
+  detail?: {
+    action: string
+    parent: string
+    views: readonly string[]
+    labels: readonly [string, string]
+  }
   clips: readonly string[]
+  points: Readonly<Record<string, Point>>
+  seats: Readonly<Record<string, Seat>>
+  tour?: Tour
+  download?: string
+  reflections?: boolean
+  createRig: (model: Model, chassis: Chassis) => Rig
 }
 
-// The simulation consumes distances, never unbounded wheel angles or frame counts.
-export interface Vehicle {
-  root: Group
-  length: number
-  height: number
-  views: Views
+export interface Rig {
   roll: (metres: number) => void
   steer?: (radians: number) => void
   closed?: () => boolean
   resetSpin?: () => void
   step?: (dt: number, active: EquipmentState) => boolean
+  mount?: () => () => void
+}
+
+export interface Vehicle extends Rig {
+  root: Group
+  length: number
+  height: number
+  wheelbase: number
+  views: Views
 }

@@ -1,8 +1,10 @@
-import { signals } from './signals'
-import { pickupRig } from './rig'
+import { wheelNodes } from '../wheels.ts'
+import { signals } from './signals.js'
+import { pickupRig } from './rig.js'
 
-export function createPatrol(truck) {
+export function createPatrol(truck, chassis) {
   const scene = truck.scene
+  wheelNodes(scene, chassis)
   const wheels = ['FL', 'FR'].map((t) => scene.getObjectByName('Steering_' + t))
   function mount() {
     scene.traverse((o) => {
@@ -15,7 +17,7 @@ export function createPatrol(truck) {
     return signals(scene)
   }
   return {
-    ...pickupRig(truck),
+    ...pickupRig(truck, chassis.radius),
     mount,
     steer(angle) {
       for (const wheel of wheels) wheel.rotation.y = angle

@@ -4,7 +4,8 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import validator from 'gltf-validator'
-import { build } from './build.mjs'
+import { fleet, primary } from '../../src/vehicles/registry.ts'
+import { build, converted } from './build.mjs'
 
 const source = fileURLToPath(new URL('../../assets/vehicles/', import.meta.url))
 const output = fileURLToPath(new URL('../../public/fleet/', import.meta.url))
@@ -47,7 +48,12 @@ assert.deepEqual(Object.keys(vehicles).sort(), [
   'solaris',
   'velo',
 ])
-assert.deepEqual(Object.keys(models).sort(), ['kamaz', 'moskvich'])
+const playable = fleet.filter((v) => v !== primary)
+const ids = playable.map((v) => v.id).sort()
+assert.deepEqual(Object.keys(models).sort(), ids)
+for (const id of converted) assert.ok(ids.includes(id), 'Missing rebuilt asset ' + id)
+assert.deepEqual(readdirSync(output).filter((f) => !f.startsWith('.')).sort(),
+  ['provenance.json', ...ids.map((id) => id + '.glb')].sort())
 for (const [id, m] of Object.entries(vehicles)) {
   const cleaned = id === 'ford' || id === 'moskvich'
   const alternate = id === 'moto' || id === 'velo'
@@ -98,13 +104,17 @@ for (const [id, m] of Object.entries(vehicles)) {
 }
 
 // Rebuild in memory without touching the distribution.
-for (const [id, meta] of Object.entries(models)) {
+for (const {id, model} of playable) {
+  assert.ok(Object.hasOwn(vehicles, id) && !['ford', 'solaris'].includes(id), id)
+  const meta = models[id]
+  assert.equal(model, 'fleet/' + id + '.glb')
+  assert.equal(meta.output.file, id + '.glb')
   const file = meta.output.file
   const glb = readFileSync(join(output, file))
   assert.equal(glb.length, meta.output.bytes, file)
   assert.equal(sha(glb), meta.output.sha256, file)
   const report = await validator.validateBytes(glb, { uri: file, writeTimestamp: false })
   assert.equal(report.issues.numErrors + report.issues.numWarnings, 0, file)
-  assert(glb.equals(await build(id)), file + ' differs from the in-memory rebuild')
+  if (converted.includes(id)) assert(glb.equals(await build(id)), file + ' differs from the in-memory rebuild')
   console.log(file, 'verified', sha(glb))
 }

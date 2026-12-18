@@ -218,7 +218,10 @@ function roundTread(geometry, ids, radius) {
     .setAttribute('uv', new T.Float32BufferAttribute(UV, 2))
 }
 
+export const converted = ['kamaz', 'moskvich']
+
 export async function build(id) {
+  if (!converted.includes(id)) throw Error('Unsupported conversion: ' + id)
   const truck = id === 'kamaz'
   const doc = await source(id),
     g = doc.getRoot()
@@ -408,7 +411,7 @@ export async function build(id) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const dest = resolve(process.argv[2] || '.cache/fleet')
   mkdirSync(dest, { recursive: true })
-  for (const id of ['kamaz', 'moskvich']) {
+  for (const id of converted) {
     const bytes = await build(id)
     const file = id + '.glb'
     writeFileSync(join(dest, file), bytes)

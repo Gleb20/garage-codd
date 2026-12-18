@@ -104,8 +104,8 @@ export function traffic(
   }
 
   function frame(dt: number, req: Request, active: EquipmentState) {
-    const delta = step(dt)
     const car = cars[current]!
+    const delta = step(dt, car.wheelbase)
     const parked = road.mode === 'park'
     const changing = current !== req.id || !!swap
     const enabled = parked && !changing && req.park

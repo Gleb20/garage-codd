@@ -101,7 +101,7 @@ export function journey(start = 47) {
     road.mode = entering ? 'enter' : 'leave'
     return duration
   }
-  function step(dt: number) {
+  function step(dt: number, wheelbase = 3.14) {
     let distance = 0
     if (road.mode === 'drive') {
       distance = dt * cruise
@@ -119,7 +119,7 @@ export function journey(start = 47) {
       road.s = anchor + (entering ? -r : r)
       road.x = x
       road.yaw = (entering ? -1 : 1) * angle
-      road.turn = -Math.atan(3.14 * curvature)
+      road.turn = -Math.atan(wheelbase * curvature)
       road.speed = velocity(r)
       road.progress = elapsed / duration
       road.remaining = duration - elapsed

@@ -1,6 +1,48 @@
-import type { Object3D } from 'three'
+import type { Mesh, MeshStandardMaterial, Object3D } from 'three'
+import type { Chassis, Model } from './types.ts'
 
-// GLTFLoader can name a child mesh WheelSpin_FLParts. Only the pivot is rotatable.
-export function isWheelPivot(node: Pick<Object3D, 'name'>): boolean {
-  return /^WheelSpin_[FR][LR]$/.test(node.name)
+export const fourWheels = ['WheelSpin_FL', 'WheelSpin_FR', 'WheelSpin_RL', 'WheelSpin_RR'] as const
+
+// GLTFLoader also creates child meshes such as WheelSpin_FLParts.
+export function isWheelPivot(node: Pick<Object3D, 'name'>) {
+  return /^WheelSpin_[A-Z0-9]+$/.test(node.name)
+}
+
+export function wheelNodes(scene: Object3D, chassis: Chassis) {
+  const wheels: Object3D[] = []
+  scene.traverse((node) => {
+    if (isWheelPivot(node) || chassis.pivots.includes(node.name)) wheels.push(node)
+  })
+  const names = new Set(wheels.map((wheel) => wheel.name))
+  if (
+    names.size !== wheels.length ||
+    wheels.length !== chassis.pivots.length ||
+    new Set(chassis.pivots).size !== names.size ||
+    chassis.pivots.some((name) => !names.has(name))
+  )
+    throw Error('Unexpected wheel pivots')
+  return wheels
+}
+
+export function rollingRig({ scene }: Model, chassis: Chassis) {
+  const wheels = wheelNodes(scene, chassis).map((node) => {
+    const radius = chassis.radius ?? node.userData.radius
+    if (!Number.isFinite(radius) || radius <= 0) throw Error('Invalid radius for ' + node.name)
+    return { node, radius }
+  })
+  scene.traverse((node) => {
+    const mesh = node as Mesh
+    if (!mesh.isMesh) return
+    const materials = [mesh.material].flat() as MeshStandardMaterial[]
+    mesh.castShadow = mesh.receiveShadow = materials.every((m) => !m.transparent)
+    for (const m of materials) {
+      if (m.transparent) m.depthWrite = false
+      for (const map of [m.map, m.normalMap, m.aoMap]) if (map) map.anisotropy = 4
+    }
+  })
+  return {
+    roll(distance: number) {
+      for (const { node, radius } of wheels) node.rotation.x -= distance / radius
+    },
+  }
 }
