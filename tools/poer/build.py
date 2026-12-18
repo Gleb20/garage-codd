@@ -67,6 +67,7 @@ from front import Front
 import cabin
 front=Front(a,body)
 cabin.build(a,cab)
+if not partial: wheels.steering(a)
 lid_extras=[]
 for i in range(16):
     if i in (12,15): continue  # authored by cabin.build

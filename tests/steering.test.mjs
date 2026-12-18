@@ -7,7 +7,7 @@ import { geometry } from './vehicle.mjs'
 
 const x = new Vector3(1, 0, 0)
 const columns = {
-  poer: [0.359, 1, 732, 79074],
+  poer: [0.359, 1, 722, 79074],
   moskvich: [0.505, 1, 394, 37927],
   kamaz: [1, 0.325, 615, 41826],
 }

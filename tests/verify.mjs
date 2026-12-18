@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { AnimationMixer, LoopOnce, Vector3, Box3 } from 'three'
+import { AnimationMixer, LoopOnce, Vector3, Box3, Quaternion } from 'three'
 import { pickupRig } from '../src/vehicles/poer/rig.js'
 const file = process.argv[2] ?? fileURLToPath(new URL('../public/Poer.glb', import.meta.url))
 const original = readFileSync(file)
@@ -44,6 +44,15 @@ const get = (k) => {
   assert(n, k)
   return n
 }
+const wheel = get('SteeringWheel')
+assert.equal(scene.getObjectsByProperty('name', 'SteeringWheel').length, 1)
+assert.equal(wheel.parent, get('Cabin'))
+assert.equal(
+  wheel.children.reduce((sum, o) => sum + o.geometry.index.count / 3, 0),
+  722,
+)
+const axis = new Vector3(0, 0.359, 1).normalize()
+assert.ok(wheel.position.distanceTo(new Vector3(-0.304, 1.218, -0.735)) < 1e-6)
 const mixer = new AnimationMixer(scene)
 const times = [0, 0.19, 0.41, 0.69, 1.08, 1.44]
 const tags = ['FL', 'FR', 'RL', 'RR']
@@ -63,9 +72,17 @@ const run = (names) =>
   )
 const roll = run(['Wheels', 'Steering'])
 roll.forEach((a) => (a.clampWhenFinished = true))
-for (const t of times) {
+for (const t of [...times, ...times.slice().reverse()]) {
   mixer.setTime(t)
   scene.updateMatrixWorld(true)
+  const turn = get('Steering_FL').rotation.y
+  assert.ok(Math.abs(turn - get('Steering_FR').rotation.y) < 1e-6)
+  assert.ok(
+    wheel.quaternion
+      .clone()
+      .normalize()
+      .angleTo(new Quaternion().setFromAxisAngle(axis, turn * 15)) < 1e-5,
+  )
   tags.forEach((k, i) => {
     const hub = get('Steering_' + k),
       spin = get('WheelSpin_' + k)

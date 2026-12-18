@@ -1,13 +1,10 @@
-import type { Group } from 'three'
-import { steeringWheel as split } from '../steering.ts'
+import { Vector3, type Group } from 'three'
 
-// В координатах Cabin из tools/poer/cabin.py. Внешний радиус вместе с обивкой.
+// Ось обода и коэффициент поворота общие с клипом Steering в GLB.
 export function steeringWheel(scene: Group) {
-  return split(scene, {
-    parent: 'Cabin',
-    center: [-0.304, 1.218, -0.735],
-    axis: [0, 0.359, 1],
-    radius: 0.185,
-    depth: 0.04,
-  })
+  const wheel = scene.getObjectByName('SteeringWheel')
+  if (!wheel?.userData.axis || !wheel.userData.ratio) throw Error('Нет привода руля Poer')
+  const axis = new Vector3().fromArray(wheel.userData.axis).normalize()
+  wheel.userData.gripTilt = -Math.atan2(axis.y, axis.z)
+  return (angle: number) => wheel.quaternion.setFromAxisAngle(axis, wheel.userData.ratio * angle)
 }

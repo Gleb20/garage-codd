@@ -9,7 +9,7 @@ import hashlib
 import json
 import struct
 from math import sin, cos, radians
-from mathutils import Vector
+from mathutils import Vector, Quaternion
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -284,6 +284,20 @@ def verify(scene):
     required = {a.name for a in bpy.data.actions}
     assert set(CUES).issubset(required), required
     assert all(im.packed_file for im in bpy.data.images if im.source=='FILE'), 'Unpacked image'
+    wheel = objects['SteeringWheel']
+    assert wheel.parent == objects['Cabin']
+    assert len(wheel.data.loop_triangles) == 722
+    # В Blender +Y glTF переходит в +Z, +Z в −Y. Прямой ход, пауза и возврат.
+    axis = Vector((0,-1,.359)).normalized()
+    for f in (1, 23, 33, 46, 54, 65, 77):
+        scene.frame_set(f)
+        turn = objects['Steering_FL'].rotation_quaternion.to_euler().z
+        assert abs(turn - objects['Steering_FR'].rotation_quaternion.to_euler().z) < 1e-5
+        if f == 46:
+            assert abs(turn - radians(22)) < .001
+        if f == 77:
+            assert abs(turn) < .001
+        assert abs(wheel.rotation_quaternion.normalized().dot(Quaternion(axis, turn*15))) > .99999, f
     for f in (1,300,480,500):
         scene.frame_set(f)
         open_ = f==300

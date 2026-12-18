@@ -304,6 +304,15 @@ def build(api):
         steps = np.linspace(0,1,9)
         api.anim('Wheels',spin,'rotation',steps*1.6,
                  [(-sin(t*pi),0,0,cos(t*pi)) for t in steps])
-        if front:
-            api.anim('Steering',steer,'rotation',steps*.85,
-                     [(0,sin(a),0,cos(a)) for a in radians(11)*steps*steps*(3-2*steps)])
+
+def steering(api):
+    steps=np.linspace(0,1,9)
+    half=radians(11)*steps*steps*(3-2*steps)
+    for tag in ('FL','FR'):
+        api.anim('Steering',api.find('Steering_'+tag),'rotation',steps*.85,
+                 [(0,sin(a),0,cos(a)) for a in half])
+    wheel=api.find('SteeringWheel')
+    column=api.g['nodes'][wheel]['extras']
+    axis=np.array(column['axis'])
+    api.anim('Steering',wheel,'rotation',steps*.85,
+             [(*axis*sin(a),cos(a)) for a in half*column['ratio']])

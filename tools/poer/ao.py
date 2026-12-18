@@ -14,7 +14,7 @@ import numpy as np
 
 # node names, ray reach in metres, maximum linear RGB reduction
 ASSEMBLIES = (
-    (('Cabin',), .23, .52),
+    (('Cabin','SteeringWheel'), .23, .52),
     (('Body','Fairlead'), .066, .49),
     (('EquipmentShelves', 'BedLiner'), .17, .49),
     (('TraySlide', 'TrayEquipment'), .135, .50),

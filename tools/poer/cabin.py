@@ -150,8 +150,9 @@ def build(api,cab):
     for m in set(mats):
         if m>=0: api.geo(cab,int(m),v,f[mats==m],n)
 
+    target=cab
     def mesh(m,p,f,n=None,uv=None):
-        api.geo(cab,m,p,f,normals=n,uv=uv)
+        api.geo(target,m,p,f,normals=n,uv=uv)
 
     # Trim returns on the A/B/C posts. The glass-facing edge comes from the
     # window outline, inset along the driver's sight line to retain its angle.
@@ -371,6 +372,10 @@ def build(api,cab):
     p=np.array([-.304,1.218,-.735])
     tilt=unit(Y-.359*Z)
     driver=np.cross(X,tilt)
+    # Колонка вместе с торцевой крышкой остаётся в Cabin.
+    cyl(rubber,p-.325*driver,p,.055,12)
+    target=api.node('SteeringWheel',parent=cab,pos=p)
+    api.g['nodes'][target]['extras']={'axis':driver.tolist(),'ratio':15}
     P=[];N=[];F=[]
     for i,angle in enumerate(np.arange(36)*2*np.pi/36):
         radial=np.cos(angle)*X+np.sin(angle)*tilt
@@ -381,7 +386,6 @@ def build(api,cab):
             k=i*7+j; l=i*7+(j+1)%7
             F.extend([(k,(k+7)%252,l),(l,(k+7)%252,(l+7)%252)])
     mesh(dark,P,F,N)
-    cyl(rubber,p-.325*driver,p,.055,12)
     cyl(rubber,p-.02*driver,p+.028*driver,.072,16)
     cyl(silver,p+.027*driver,p+.031*driver,.055,16)
     photo('emblem',p+.032*driver,.106*X,.106*tilt,16)
@@ -392,6 +396,7 @@ def build(api,cab):
         axis=unit(-tilt+s*.63*X)
         box(rubber,p+.097*axis,.027,.144,.024,(np.cross(axis,driver),axis,driver))
 
+    target=cab
     # Transmission tunnel, top-mounted switch block and twin cup recesses.
     box(rubber,(C,.731,-.555),.186,.272,.949,bevel=.020)
     box(gloss,(C,.873,-.659),.183,.029,.383)
