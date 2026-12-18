@@ -60,26 +60,40 @@ export function cameraRig(ctrl, camera, size, cameras) {
     seated = false
     ctrl.enabled = !exchanging && !leaving && name !== 'cabin'
     release()
+    const previous = current
     current = name
     tracking = false
     follow = false
     clock = 0
     const inside = name === 'cabin'
     awaitingCard = !opening && (inside || cameras[name]?.height > 0)
-    const to = frameView(name, cameras, size, scale, raise, opening)
-    const { radius, fov, offset, target: end } = to
     const from = orient(),
-      start = ctrl.target.clone(),
-      prevFov = camera.fov
-    const prevShift = camera.view?.offsetY / camera.view?.fullHeight || 0
-    const az = wrap(to.azimuth - from.theta)
+      start = ctrl.target.clone()
+    const resolve = () => frameView(name, cameras, size, scale, raise, opening)
+    let to = resolve()
+    let prevFov = camera.fov
+    let prevShift = camera.view?.offsetY / camera.view?.fullHeight || 0
+    let az = wrap(to.azimuth - from.theta)
     const duration = seconds ?? (inside || leaving ? 1.28 : 0.56 + 0.2 * Math.abs(az))
     const moving = ['merge', 'return', 'depart'].includes(name)
     ctrl.minDistance = 0.36
     const side = (leaving ? to.azimuth : from.theta) < 0 ? -1 : 1
     let time = 0
-    flight = (dt) => {
-      time = motion.matches ? duration : time + dt
+    flight = (dt, resized = false) => {
+      if (resized) {
+        // При повороте меняются оба конца последнего перелёта. Высота
+        // исходной цели остаётся от большей машины, время не сбрасываем.
+        to = resolve()
+        if (previous === 'exchange' || previous === 'overtake') {
+          const pair = frameView(previous, cameras, size, scale, raise)
+          from.set(pair.radius, Math.PI / 2 - pair.elevation, pair.azimuth)
+          start.z = pair.target.z
+          prevFov = pair.fov
+          prevShift = pair.offset
+        }
+        az = wrap(to.azimuth - from.theta)
+      } else time = motion.matches ? duration : time + dt
+      const { radius, fov, offset, target: end } = to
       const u = Math.min(time / duration, 1),
         t = u * u * u * (10 + u * (6 * u - 15))
       const arc = Math.sin(t * Math.PI) * (moving ? 1 : Math.min(1, Math.abs(az) * 0.65))
@@ -191,7 +205,8 @@ export function cameraRig(ctrl, camera, size, cameras) {
     },
     resize(s) {
       size = s
-      focus(current, true)
+      if (exchanging && flight) flight(0, true)
+      else focus(current, true)
     },
     frame(dt, road) {
       if (motion.matches) follow = tracking = false

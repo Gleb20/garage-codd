@@ -339,3 +339,52 @@ test('Десять точек GLB и возврат назад с учётом �
     }
   }
 })
+
+test('Поздний resize на 100-м кадре не перескакивает с пары на конечный ракурс', async (t) => {
+  setMotion(t)
+  const cars = await loadCars()
+  const center = new Vector3()
+  const losses = []
+  const portrait = { width: 390, height: 844 },
+    landscape = { width: 844, height: 390 }
+  for (const start of [{ ...stop, name: 'cabin' }, drive]) {
+    for (const [before, after] of [
+      [portrait, { ...portrait, height: 845 }],
+      [portrait, landscape],
+      [landscape, portrait],
+    ]) {
+      const { rig, camera, orbit, step, sim } = setup(cars, before.width, before.height)
+      step(start, 0)
+      step(start, 15)
+      step(start, 2)
+      const next = { ...(start.park ? stop : drive), id: 'moskvich' }
+      for (let frame = 1; frame <= 165; frame++) {
+        const flying = step(next)
+        if (frame === 100) {
+          assert.equal(sim.mode, 'swap')
+          const eye = camera.position.clone()
+          rig.resize(after)
+          camera.updateMatrixWorld()
+          if (before.width === after.width && eye.distanceTo(camera.position) > 0.1)
+            losses.push([start.name, 'скачок', eye.distanceTo(camera.position)])
+        }
+        if (frame < 100) continue
+        if (sim.mode !== 'swap') {
+          assert.equal(flying, false)
+          break
+        }
+        assert.equal(orbit.enabled, false)
+        const seen = [cars.poer, cars.moskvich].some((car) => {
+          center.set(0, car.height / 2, car.root.position.z).project(camera)
+          return Math.abs(center.x) < 0.92 && Math.abs(center.y) < 0.64 && Math.abs(center.z) < 1
+        })
+        if (!seen) losses.push([start.name, after.height, frame])
+      }
+      assert.equal(sim.current, next.id)
+      assert.equal(orbit.enabled, true)
+      assert.equal(sim.mode, start.park ? 'park' : 'drive')
+      assert.equal(camera.aspect, after.width / after.height)
+    }
+  }
+  assert.deepEqual(losses, [])
+})
