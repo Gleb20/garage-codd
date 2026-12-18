@@ -64,39 +64,42 @@ test('At least one vehicle stays in frame throughout each portrait handover', as
     else delete globalThis.matchMedia
   })
   const failures = []
-  for (const park of [true, false]) {
-    const camera = new PerspectiveCamera(35.8, width / height, 0.045, 420)
-    camera.position.set(-6, 3, -7)
-    const orbit = new OrbitControls(camera, null)
-    orbit.domElement = new EventTarget()
-    const rig = cameraRig(orbit, camera, { width, height }, primary.views)
-    const sim = traffic(cars, primary.id, rig, () => {})
-    const frustum = new Frustum(),
-      matrix = new Matrix4()
-    const step = (req) => {
-      sim.frame(dt, req, {})
-      rig.frame(dt, sim.road)
-      camera.updateMatrixWorld()
-    }
-    const name = park ? 'home' : 'drive'
-    for (const id of Object.keys(cars)) cars[id].root.visible = id === primary.id
-    const start = { id: primary.id, park, name }
-    for (let i = 0; i < 900; i++) step(start)
-    for (const id of ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']) {
-      const from = sim.current
-      const req = { id, park, name }
-      const empty = []
-      for (let frame = 1; frame <= 270; frame++) {
-        step(req)
-        if (sim.mode !== 'swap') continue
-        frustum.setFromProjectionMatrix(
-          matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-        )
-        if (![cars[from], cars[id]].some((car) => inView(car, frustum))) empty.push(frame)
+  for (const touch of [false, true])
+    for (const park of [true, false]) {
+      const camera = new PerspectiveCamera(35.8, width / height, 0.045, 420)
+      camera.position.set(-6, 3, -7)
+      const orbit = new OrbitControls(camera, null)
+      orbit.domElement = new EventTarget()
+      const rig = cameraRig(orbit, camera, { width, height }, primary.views)
+      const sim = traffic(cars, primary.id, rig, () => {})
+      const frustum = new Frustum(),
+        matrix = new Matrix4()
+      const step = (req) => {
+        sim.frame(dt, req, {})
+        rig.frame(dt, sim.road)
+        camera.updateMatrixWorld()
       }
-      assert.equal(sim.current, id)
-      if (empty.length) failures.push({ park, from, id, empty })
+      const name = park ? 'home' : 'drive'
+      for (const id of Object.keys(cars)) cars[id].root.visible = id === primary.id
+      const start = { id: primary.id, park, name }
+      for (let i = 0; i < 900; i++) step(start)
+      for (const id of ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']) {
+        const from = sim.current
+        const req = { id, park, name }
+        const empty = []
+        for (let frame = 1; frame <= 270; frame++) {
+          step(req)
+          if (sim.mode !== 'swap') continue
+          if (touch && frame === 7 && orbit.enabled) orbit.dispatchEvent({ type: 'start' })
+          frustum.setFromProjectionMatrix(
+            matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+          )
+          if (![cars[from], cars[id]].some((car) => inView(car, frustum))) empty.push(frame)
+        }
+        assert.equal(sim.current, id)
+        assert.equal(orbit.enabled, true)
+        if (empty.length) failures.push({ touch, park, from, id, empty })
+      }
     }
-  }
   assert.deepEqual(failures, [])
 })

@@ -14,6 +14,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
   // Orbit controls turn around the exterior. In the cabin keep the eye fixed
   // between the front seats and allow the passenger to look around instead.
   const canvas = ctrl.domElement
+  let exchanging = false
   let seated = false,
     drag = null,
     yaw = 0,
@@ -51,7 +52,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
     const leaving = seated
     const gaze = camera.quaternion.clone()
     seated = false
-    ctrl.enabled = true
+    ctrl.enabled = !exchanging
     release()
     current = name
     tracking = false
@@ -160,6 +161,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
   ctrl.rotateSpeed = 0.64
   ctrl.zoomSpeed = 0.8
   const stop = () => {
+    if (exchanging) return
     flight = null
     follow = false
     tracking = false
@@ -168,6 +170,12 @@ export function cameraRig(ctrl, camera, size, cameras) {
   focus('drive', true)
   return {
     focus,
+    exchange(active) {
+      // A pointer-down cancels an OrbitControls flight even without dragging.
+      // Keep the side view locked until the incoming vehicle has reached centre.
+      exchanging = active
+      ctrl.enabled = !seated && !active
+    },
     vehicle(len, h, views) {
       if (views) cameras = views
       scale = Math.max(len / 5.31, h / 2.26, 0.84)

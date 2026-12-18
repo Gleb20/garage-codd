@@ -20,7 +20,7 @@ export function testDrive(rig, scene) {
       }
     }
     const statuses = []
-    const sim = traffic(cars, 'poer', { focus() {}, vehicle() {} }, (s, id) =>
+    const sim = traffic(cars, 'poer', { focus() {}, vehicle() {}, exchange() {} }, (s, id) =>
       statuses.push([s, id]),
     )
     let req = { id: 'poer', park: false, name: 'drive' },

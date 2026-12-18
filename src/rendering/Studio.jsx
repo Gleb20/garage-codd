@@ -14,9 +14,14 @@ import { cameraRig } from '../camera/controller'
 import { createPatrol } from '../vehicles/poer/patrol'
 import { prepare, highlight, shadeFloor } from './vehicleEffects'
 import { readAtlas } from './atlas'
-const atlasPromise = readAtlas()
 const hdriUrl = asset('route/sky.hdr')
 const asphalt = ['diff', 'nor_gl', 'arm'].map((m) => asset('route/asphalt_' + m + '.jpg'))
+// Start every critical request before the first hook can suspend on the GLB.
+// The component below reads the very same R3F cache entries.
+useLoader.preload(GLTFLoader, modelUrl)
+useLoader.preload(HDRLoader, hdriUrl)
+useLoader.preload(T.TextureLoader, asphalt)
+const atlasPromise = readAtlas()
 const { actionFor } = primary
 
 export default function Studio({

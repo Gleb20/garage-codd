@@ -6,6 +6,7 @@ import type { Views } from '../camera/views.ts'
 export type Mode = RoadMode | 'loading' | 'closing' | 'swap'
 export type Request = { id: VehicleId; park: boolean; name: string; reset?: boolean }
 interface Camera {
+  exchange(active: boolean): void
   focus(name: string, instant?: boolean, seconds?: number): void
   vehicle(length: number, height: number, views?: Views): void
 }
@@ -67,6 +68,7 @@ export function traffic(
         return
       }
       swap = { id: req.id, next, time: 0, incoming: stagingDistance, outgoing: 0, focused: false }
+      camera.exchange(true)
       camera.vehicle(Math.max(car.length, next.length), Math.max(car.height, next.height))
       camera.focus(parked ? 'exchange' : 'overtake', false, 0.92)
       next.root.position.z = stagingDistance
@@ -93,6 +95,7 @@ export function traffic(
     if (u === 1) {
       car.root.visible = false
       car.root.position.z = 0
+      camera.exchange(false)
       current = swap.id
       swap = undefined
       focused = req

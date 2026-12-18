@@ -3,7 +3,6 @@ import { loadFleet, disposeModel } from './loadFleet.ts'
 
 // Yield the first paint to Poer. Load one additional GLB per idle window.
 export function preload({ vehicles, parent, road, prepare, shadow, loaded }) {
-  let running = false
   let cancelled = false,
     animation,
     idle
@@ -14,7 +13,11 @@ export function preload({ vehicles, parent, road, prepare, shadow, loaded }) {
     idle = undefined
     const definition = queue.shift()
     if (cancelled || !definition) return
-    running = true
+    await load(definition)
+    if (!cancelled && queue.length) schedule()
+  }
+
+  async function load(definition) {
     try {
       const car = await loadFleet(definition)
       if (cancelled) {
@@ -35,8 +38,6 @@ export function preload({ vehicles, parent, road, prepare, shadow, loaded }) {
         loaded(definition.id, false)
       }
     }
-    running = false
-    if (!cancelled && queue.length) schedule()
   }
   function schedule() {
     if (window.requestIdleCallback) idle = requestIdleCallback(next, { timeout: 850 })
@@ -45,10 +46,11 @@ export function preload({ vehicles, parent, road, prepare, shadow, loaded }) {
   animation = requestAnimationFrame(schedule)
   function retry(id) {
     if (cancelled || !failed.has(id)) return
-    queue.unshift(failed.get(id))
+    const definition = failed.get(id)
     failed.delete(id)
     loaded(id, undefined)
-    if (!running && idle === undefined) schedule()
+    // A slow background request must never block a manual retry.
+    void load(definition)
   }
   function dispose() {
     cancelled = true

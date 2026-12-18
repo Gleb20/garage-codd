@@ -3,6 +3,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 const url = process.env.GARAGE_URL || 'http://127.0.0.1:5189/'
+const remote = new URL(url).protocol === 'https:'
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
@@ -30,13 +31,13 @@ const shot = async (n) => {
 async function hit(k) {
   await page
     .locator('button[data-' + (k[0] === '@' ? 'car' : 'id') + '="' + k.replace('@', '') + '"]')
-    .click({ timeout: 6000 })
+    .click({ timeout: remote ? 75000 : 6000 })
   await page.mouse.move(6, 5)
 }
 const mode = (m) => page.locator('main[data-mode=' + m + ']').waitFor({ timeout: 20000 })
 const start = async (q = '') => {
-  await page.goto(url + q)
-  await page.waitForSelector('main.ready', { timeout: 24000 })
+  await page.goto(url + q, { timeout: remote ? 90000 : 30000 })
+  await page.waitForSelector('main.ready', { timeout: remote ? 180000 : 24000 })
 }
 try {
   await start()
