@@ -1,3 +1,4 @@
+import { checkManeuvers } from './maneuver.mjs'
 import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -116,8 +117,10 @@ try {
   // После съёмки переключаем реальные обочины, не затрагивая контрольные ракурсы.
   const layout = await page.evaluate(checkSites)
   assert.deepEqual(layout, [0, 216, 432, 648, 864, 1080])
+  const checks = await checkManeuvers(page)
+  writeFileSync(dir + 'maneuvers.json', JSON.stringify(checks, null, 2))
   writeFileSync(dir + 'poses.json', JSON.stringify({ startup, poses, errors }, null, 2))
-  console.log({ startup, frames: poses.length, errors })
+  console.log({ startup, frames: poses.length, maneuvers: checks.length * 4, errors })
   assert.equal(errors.length, 0)
 } finally {
   await browser.close()
@@ -187,6 +190,13 @@ function checkSites() {
         )
       }
     }
+  }
+  // Две правые полосы вплоть до внешних линий. Проверяем каждую
+  // обочину без стоянки и со стоянкой, с запасом по высоте КамАЗа.
+  for (const tile of tiles) {
+    const { stop } = tile.userData.sector
+    for (const target of [null, stop])
+      inspect(stop, target, (a, b) => a.x > 1.98 || b.x < -5.625 || a.y > 3.3 || b.y <= 0)
   }
   const { cycle, flight } = station
   inspect(station.s, null, (a, b) => {

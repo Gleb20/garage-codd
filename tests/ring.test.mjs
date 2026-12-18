@@ -1,6 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, BoxGeometry, CylinderGeometry, MeshStandardMaterial, Box3 } from 'three'
+import {
+  Group,
+  BoxGeometry,
+  CylinderGeometry,
+  MeshStandardMaterial,
+  Box3,
+  Vector3,
+  Triangle,
+} from 'three'
 import { interchange } from '../src/world/interchanges.js'
 import { edge } from '../src/world/roadbed.js'
 import { journey } from '../src/simulation/journey.ts'
@@ -119,7 +127,7 @@ test('Временная обочина удерживается до ухода
   }
 })
 
-test('Пролёты и подходы развязок остаются в пределах своих плит', () => {
+test('Пролёты и подходы остаются в пределах плит и не пересекают две правые полосы', () => {
   const materials = {
     solid: new MeshStandardMaterial(),
     steel: new MeshStandardMaterial(),
@@ -133,6 +141,17 @@ test('Пролёты и подходы развязок остаются в пр
     const box = new Box3().setFromObject(group)
     assert.equal(box.isEmpty(), !sector.interchange)
     assert.ok(box.min.z > -block / 2 && box.max.z < block / 2)
+    if (!sector.interchange) continue
+    // Пролёты и оголовки опор собраны в общую сетку отдельно от инстансов.
+    const corridor = new Box3(new Vector3(-5.625, 0, -108), new Vector3(1.98, 3.3, 108))
+    const { index, attributes } = group.getObjectByName('Путепровод').geometry
+    const face = new Triangle()
+    for (let i = 0; i < index.count; i += 3) {
+      face.a.fromBufferAttribute(attributes.position, index.getX(i))
+      face.b.fromBufferAttribute(attributes.position, index.getX(i + 1))
+      face.c.fromBufferAttribute(attributes.position, index.getX(i + 2))
+      assert.ok(!corridor.intersectsTriangle(face))
+    }
   }
 })
 
