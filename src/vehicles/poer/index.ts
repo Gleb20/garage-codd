@@ -147,7 +147,12 @@ export const poer = {
       rightFoot: [-0.253, 0.576, -0.902],
     },
   },
-  tour: { cues: tourCues, wait: (active) => (active.cargo ? 3100 : active.display ? 800 : 0) },
+  tour: {
+    cues: tourCues,
+    // Начало показа из осмотра с открытым оборудованием.
+    wait: (active) =>
+      active.cargo ? 3600 : active.display ? 1550 : active.left || active.right ? 1100 : 0,
+  },
   views,
   actionFor,
   highlight(part, id) {

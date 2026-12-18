@@ -201,7 +201,7 @@ try {
   await checkNight(night)
   await page.locator('.tour').click()
   await mode('park', 'poer')
-  for (const id of ['beacon', 'display', 'cargo', 'right']) {
+  for (const id of ['winch', 'beacon', 'left', 'display', 'cargo', 'cones', 'right', 'meter']) {
     await list()
     await page.locator('button[data-id=' + id + '][aria-pressed=true]').waitFor({ timeout: 10000 })
     assert.equal(await page.locator('.hotspots,.equipment-card').count(), 0)

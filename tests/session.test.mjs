@@ -141,8 +141,8 @@ test('Ракурс, программы и действия определяют�
     name: 'all',
     active: { cargo: true, display: true },
   })
-  assert.equal(poer.tour.wait({ cargo: true }), 3100)
-  assert.deepEqual(poer.tour.cues.at(-1), [22300, 'home', {}])
+  assert.equal(poer.tour.wait({ cargo: true }), 3600)
+  assert.deepEqual(poer.tour.cues.at(-1), [30600, 'home', {}])
   assert.equal(poer.actionFor({ name: 'Fairlead' }), 'winch')
 })
 

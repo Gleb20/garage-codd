@@ -1,13 +1,20 @@
 import type { EquipmentState } from '../types.ts'
+
+// Обход от переднего бампера вдоль левого борта к платформе и правой полке.
+// Между общими планами оставляем время на полный ход створок и лотка.
 export const tourCues: readonly [number, string, EquipmentState][] = [
   [0, 'home', {}],
-  [900, 'beacon', { beacon: true }],
-  [2750, 'display', { beacon: true, display: true }],
-  [6000, 'all', { beacon: true, display: true, cargo: true }],
-  [10000, 'tools', { display: true, cargo: true }],
-  [12800, 'right', { display: true, cargo: true, left: true, right: true }],
-  [15300, 'all', { display: true, cargo: true }],
-  [16800, 'all', { display: true }],
-  [20500, 'rear', {}],
-  [22300, 'home', {}],
+  [950, 'winch', {}],
+  [3350, 'beacon', { beacon: true }],
+  [5450, 'left', { beacon: true, left: true }],
+  [7900, 'display', { beacon: true, display: true }],
+  [10800, 'all', { beacon: true, display: true, cargo: true }],
+  [14600, 'tools', { display: true, cargo: true }],
+  [16700, 'cones', { display: true, cargo: true }],
+  [18900, 'right', { display: true, cargo: true, right: true }],
+  [21100, 'meter', { display: true, cargo: true, right: true }],
+  [23400, 'all', { display: true, cargo: true }],
+  [24900, 'all', { display: true }],
+  [28600, 'rear', {}],
+  [30600, 'home', {}],
 ]

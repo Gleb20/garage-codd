@@ -79,3 +79,33 @@ test('Конусы и курвиметр открывают только сво�
     assert.equal(pointAtHit(primary, node.children[0], hit), id)
   }
 })
+
+test('Показ Poer проходит оба борта и ждёт механизмы перед крупными планами', async () => {
+  const [, car] = await geometry(primary)
+  const { cues, wait } = primary.tour
+  const visit = cues.map(([, name]) => name)
+  for (const name of ['left', 'right', 'beacon', 'display', 'tools', 'winch', 'cones', 'meter'])
+    assert.ok(visit.includes(name))
+  const all = { display: true, beacon: true, left: true, right: true, cargo: true }
+  for (const fps of [24, 60]) {
+    const play = (ms, state) => {
+      for (let i = 0; i < Math.round((ms * fps) / 1000); i++) car.step(1 / fps, state)
+    }
+    for (const active of [all, { display: true }, { left: true }, { right: true }]) {
+      play(4000, active)
+      play(wait(active), {})
+      assert.ok(car.closed())
+    }
+    for (let i = 0; i < cues.length; i++) {
+      const [ms, name, active] = cues[i]
+      if (['cones', 'tools'].includes(name)) assert.equal(car.clips.Tray.t, car.clips.Tray.d)
+      if (name === 'meter') assert.equal(car.clips.SideRight.t, car.clips.SideRight.d)
+      if (name === 'rear') assert.equal(car.clips.Hatch.t, 0)
+      for (const k of Object.keys(active)) assert.ok(primary.points[k].action)
+      play((cues[i + 1]?.[0] ?? ms) - ms, active)
+    }
+    assert.ok(car.closed())
+    assert.equal(car.clips.Beacons.t, 0)
+    assert.equal(car.clips.Warning.t, 0)
+  }
+})
