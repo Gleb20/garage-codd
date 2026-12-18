@@ -113,9 +113,86 @@ try {
     await snap('resumed')
     return frames
   })
+  // После съёмки переключаем реальные обочины, не затрагивая контрольные ракурсы.
+  const layout = await page.evaluate(checkSites)
+  assert.deepEqual(layout, [0, 216, 432, 648, 864, 1080])
   writeFileSync(dir + 'poses.json', JSON.stringify({ startup, poses, errors }, null, 2))
   console.log({ startup, frames: poses.length, errors })
   assert.equal(errors.length, 0)
 } finally {
   await browser.close()
+}
+
+// Метры относительно машины. Проверяем каждый экземпляр отдельно, иначе
+// общий габарит целого ряда ограждений или деревьев закроет свободный проход.
+function checkSites() {
+  const { world, update } = inspectPoer.roadScene
+  const tiles = world.children.filter((o) => o.userData.sector)
+  const [{ prismatron }, { station }, { bridge }] = [1, 2, 5].map((i) => tiles[i].userData.sector)
+  function inspect(s, target, check) {
+    // Сбросить удержанный съезд после манёвра из последнего снимка.
+    update(s + 648, 0)
+    update(s, 0, 0, target)
+    world.updateMatrixWorld(true)
+    let nearby = 0
+    const matrix = world.matrix.clone()
+    world.traverseVisible((mesh) => {
+      if (mesh.name === 'Depot_Markings' && Math.abs(mesh.matrixWorld.elements[14]) < 120) {
+        nearby++
+        if (mesh.matrixWorld.elements[14] !== s - (target ?? station.s))
+          throw Error('Смещена стоянка')
+      }
+      if (!mesh.isInstancedMesh) return
+      const geometry = mesh.geometry
+      if (!geometry.boundingBox) geometry.computeBoundingBox()
+      const box = geometry.boundingBox.clone()
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix)
+        box.copy(geometry.boundingBox).applyMatrix4(matrix.premultiply(mesh.matrixWorld))
+        if (!check(box.min, box.max))
+          throw Error('Занятый резерв s=' + s + ' цель ' + target + ' ' + JSON.stringify(box))
+      }
+    })
+    const expected = target != null || s === station.s ? 1 : 0
+    if (nearby !== expected) throw Error('Неверное число стоянок у s=' + s)
+  }
+  for (const [index, site] of [
+    [1, prismatron],
+    [5, bridge],
+  ]) {
+    const previous = tiles[index - 1].userData.sector
+    const next = tiles[index].userData.sector
+    // Сначала обычные обочины, затем предыдущий выезд и следующий съезд.
+    for (const target of [null, previous.stop, next.stop]) {
+      if (site === prismatron) {
+        const { x, y, width, height } = site
+        inspect(
+          site.s,
+          target,
+          (a, b) =>
+            a.z > 1 ||
+            b.z < -1 ||
+            a.x > x + width / 2 ||
+            b.x < x - width / 2 ||
+            a.y > y + height / 2 ||
+            b.y < 0,
+        )
+      } else {
+        // Портал и экраны внутри пролёта можно опереть на настил. Берега свободны.
+        inspect(
+          site.s,
+          target,
+          (a, b) =>
+            a.z > site.span / 2 || b.z < -site.span / 2 || (a.x >= site.minX && b.x <= site.maxX),
+        )
+      }
+    }
+  }
+  const { cycle, flight } = station
+  inspect(station.s, null, (a, b) => {
+    const landing = a.z > 4 || b.z < -4 || a.x > cycle.x + 2 || b.x < cycle.x - 2 || b.y <= 0
+    const overhead = a.z > 1 || b.z < -1 || a.x > cycle.x || b.x < station.x || b.y < flight.y - 1
+    return landing && overhead
+  })
+  return tiles.map((tile) => tile.userData.sector.crossing)
 }

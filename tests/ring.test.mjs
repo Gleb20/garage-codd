@@ -1,7 +1,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { Group, BoxGeometry, CylinderGeometry, MeshStandardMaterial, Box3 } from 'three'
+import { interchange } from '../src/world/interchanges.js'
+import { edge } from '../src/world/roadbed.js'
 import { journey } from '../src/simulation/journey.ts'
-import { sectors, block, loop, ownsTile, relativeZ, serviceActive } from '../src/world/ring.ts'
+import {
+  sectors,
+  block,
+  loop,
+  approach,
+  ground,
+  ownsTile,
+  relativeZ,
+  serviceActive,
+} from '../src/world/ring.ts'
 
 test('За круг шесть разных плит, три развязки и по одному месту для каждого объекта', () => {
   assert.equal(block, 216)
@@ -99,4 +111,47 @@ test('Временная обочина удерживается до ухода
       assert.equal(serviceActive(sector, target + 216, 0, home), home)
     }
   }
+})
+
+test('Пролёты и подходы развязок остаются в пределах своих плит', () => {
+  const materials = {
+    solid: new MeshStandardMaterial(),
+    steel: new MeshStandardMaterial(),
+    box: new BoxGeometry(),
+    pole: new CylinderGeometry(0.7, 1, 1, 8),
+  }
+  for (const sector of sectors) {
+    const group = new Group()
+    const paths = interchange(group, materials, sector)
+    assert.equal(paths.length, [3, 0, 4, 0, 2, 0][sector.index])
+    const box = new Box3().setFromObject(group)
+    assert.equal(box.isEmpty(), !sector.interchange)
+    assert.ok(box.min.z > -block / 2 && box.max.z < block / 2)
+  }
+})
+
+test('Оба края каждого съезда проходят вне резерва моста и щита', () => {
+  const { bridge } = sectors[5]
+  const { prismatron } = sectors[1]
+  assert.equal(bridge.y, ground.roadY)
+  assert.ok(bridge.waterY < ground.y && ground.y < bridge.y)
+  assert.ok(bridge.channelWidth < bridge.span)
+  assert.ok(bridge.minX <= -37 && bridge.maxX >= 4)
+  // Замеряем смещение по нормали к кривой, в том числе у краёв асфальта.
+  let gap = Infinity
+  for (let i = 0; i <= approach * 40; i++) {
+    for (const width of [-3.18, 3.18]) {
+      const [x, z] = edge(i / 40, width)
+      for (const sector of sectors) {
+        for (const s of [sector.stop - z, sector.stop + z]) {
+          gap = Math.min(gap, Math.abs(relativeZ(s, bridge.s)) - bridge.span / 2)
+          assert.ok(
+            Math.abs(relativeZ(s, prismatron.s)) > 1 ||
+              Math.abs(x - prismatron.x) > prismatron.width / 2,
+          )
+        }
+      }
+    }
+  }
+  assert.equal(gap, 2)
 })
