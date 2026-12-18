@@ -1,4 +1,4 @@
-import { exchangeView } from './views.ts'
+import { frameView } from './views.ts'
 import { block } from '../world/ring.ts'
 import { Vector3, Euler, Spherical, MathUtils } from 'three'
 
@@ -8,6 +8,8 @@ export function cameraRig(ctrl, camera, size, cameras) {
   let driveRadius = 9,
     tracking = false,
     flight,
+    opening,
+    awaitingCard = false,
     current = 'home',
     scale = 1,
     raise = 0,
@@ -56,35 +58,22 @@ export function cameraRig(ctrl, camera, size, cameras) {
     leavingCabin = leaving
     const gaze = camera.quaternion.clone()
     seated = false
-    ctrl.enabled = !exchanging
+    ctrl.enabled = !exchanging && !leaving && name !== 'cabin'
     release()
     current = name
     tracking = false
     follow = false
     clock = 0
     const inside = name === 'cabin'
-    const narrow = size.width < 701 && size.width < size.height
-    const pair = name === 'exchange' || name === 'overtake'
-    const portrait = size.width < size.height
-    const to = pair ? exchangeView(name === 'exchange', portrait) : cameras[name] || cameras.home
-    const fov = inside ? (narrow ? 92 : 72) : pair ? (portrait ? 54 : 46) : narrow ? 54 : 35.8
-    const offset = narrow ? 0.055 : 0.051
+    awaitingCard = !opening && (inside || cameras[name]?.height > 0)
+    const to = frameView(name, cameras, size, scale, raise, opening)
+    const { radius, fov, offset, target: end } = to
     const from = orient(),
       start = ctrl.target.clone(),
       prevFov = camera.fov
     const prevShift = camera.view?.offsetY / camera.view?.fullHeight || 0
     const az = wrap(to.azimuth - from.theta)
-    const radius = inside
-      ? to.radius
-      : (pair ? 1 : scale) *
-        Math.max(
-          pair ? to.radius : (to.radius * 35.8) / fov,
-          to.width / ((2 * Math.tan(MathUtils.degToRad(fov / 2)) * size.width) / size.height),
-        )
-    const end = to.target.clone()
-    if (!to.local) end.y += raise
-    const duration =
-      seconds || (inside || leaving ? 1.66 : 0) || Math.min(1.75, 0.88 + Math.abs(az) * 0.3)
+    const duration = seconds ?? (inside || leaving ? 1.28 : 0.56 + 0.2 * Math.abs(az))
     const moving = ['merge', 'return', 'depart'].includes(name)
     ctrl.minDistance = 0.36
     const side = (leaving ? to.azimuth : from.theta) < 0 ? -1 : 1
@@ -144,11 +133,11 @@ export function cameraRig(ctrl, camera, size, cameras) {
         )
       if (u === 1 && inside) {
         seated = true
-        ctrl.enabled = false
         yaw = 0
         pitch = -0.372
       }
       if (u === 1) {
+        ctrl.enabled = !exchanging && !seated
         driveRadius = radius
         tracking = name === 'merge' || name === 'depart'
         flight = null
@@ -165,8 +154,9 @@ export function cameraRig(ctrl, camera, size, cameras) {
   ctrl.rotateSpeed = 0.64
   ctrl.zoomSpeed = 0.8
   const stop = () => {
-    if (exchanging) return
+    if (exchanging || !ctrl.enabled) return
     flight = null
+    awaitingCard = false
     follow = false
     tracking = false
   }
@@ -193,6 +183,11 @@ export function cameraRig(ctrl, camera, size, cameras) {
       if (views) cameras = views
       scale = Math.max(len / 5.31, h / 2.26, 0.84)
       raise = (h - 2.12) * 0.51
+    },
+    card(bounds, name) {
+      // После съезда уточняем резерв по фактической высоте карточки.
+      opening = bounds
+      if (bounds && awaitingCard && current === name && !exchanging) focus(name, false, 0.24)
     },
     resize(s) {
       size = s

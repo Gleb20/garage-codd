@@ -101,8 +101,8 @@ export const kamaz = {
   },
   views: {
     ...exterior,
-    lightbar: { ...cue([0, 3.07, -2.24], -2.68, 0.22, 2.3, 1.56), local: true },
-    hook: { ...cue([-0.025, 0.78, -3.46], -2.79, 0.14, 1.18, 0.95), local: true },
+    lightbar: { ...cue([0, 3.07, -2.24], -2.68, 0.22, 2.3, 1.56, 0.65), local: true },
+    hook: { ...cue([-0.025, 0.78, -3.46], -2.79, 0.14, 1.18, 0.95, 0.42), local: true },
   },
   clips: [],
 } as const satisfies VehicleDefinition

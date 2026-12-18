@@ -179,6 +179,17 @@ export default function Studio({
     return session?.fleet.vehicles[session.sim.current]
   }
   useLayoutEffect(() => {
+    const root = gl.domElement.closest('main')
+    const card = request.point && root?.querySelector('.equipment-card')
+    const bounds = card
+      ? {
+          top: root.querySelector('header').getBoundingClientRect().bottom,
+          bottom: card.getBoundingClientRect().top,
+        }
+      : undefined
+    state.current?.ctrl.card(bounds, request.name)
+  }, [gl, size, request, inspect])
+  useLayoutEffect(() => {
     state.current?.ctrl.resize(size)
   }, [size])
   useLayoutEffect(() => invalidate(), [request, hover, active, inspect])

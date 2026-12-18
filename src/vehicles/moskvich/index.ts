@@ -88,7 +88,7 @@ export const moskvich = {
   },
   views: {
     ...exterior,
-    lightbar: { ...cue([0, 1.7, 0.57], -2.55, 0.28, 2.45, 1.95), local: true },
+    lightbar: { ...cue([0, 1.7, 0.57], -2.55, 0.28, 2.45, 1.95, 0.7), local: true },
   },
   clips: [],
 } as const satisfies VehicleDefinition

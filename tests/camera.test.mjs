@@ -281,3 +281,61 @@ test('Из салона и от оборудования на обе машин�
     }
   }
 })
+
+test('Десять точек GLB и возврат назад с учётом шапки и карточки', async (t) => {
+  setMotion(t)
+  const cars = await loadCars()
+  const marker = new Vector3(),
+    matrix = new Matrix4(),
+    frustum = new Frustum()
+  for (const [width, height, top, bottom] of [
+    [1366, 820, 109, 631],
+    [390, 844, 121, 594],
+    [320, 568, 74, 332],
+  ]) {
+    const { rig, camera, orbit } = setup(cars, width, height)
+    for (const car of Object.values(cars)) {
+      car.root.visible = true
+      rig.vehicle(car.length, car.height, car.views)
+      rig.focus('home', true)
+      const home = camera.position.clone()
+      for (const [id, point] of Object.entries(car.definition.points)) {
+        const active = point.action ? { [id]: true } : {}
+        const label = [width, car.definition.id, id].join(' ')
+        for (const open of [true, false]) {
+          const name = open ? point.view : 'home'
+          rig.card(open ? { top, bottom } : undefined, name)
+          rig.focus(name)
+          for (let i = 0; i < 100; i++) {
+            car.step?.(1 / 60, active)
+            const flying = rig.frame(1 / 60)
+            camera.updateMatrixWorld()
+            if (i >= 78) assert.equal(flying, false, label)
+            if (!flying) continue
+            frustum.setFromProjectionMatrix(
+              matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+            )
+            assert.ok(inView(car, frustum), label + ' ' + i)
+          }
+          if (!open) {
+            assert.ok(camera.position.distanceTo(home) < 1e-6, label)
+            assert.ok(orbit.enabled)
+          } else if (name === 'cabin') {
+            assert.equal(orbit.enabled, false)
+          } else {
+            car.group
+              .getObjectByName(point.node)
+              .localToWorld(marker.fromArray(point.position))
+              .project(camera)
+            const y = (height * (1 - marker.y)) / 2
+            assert.ok(
+              Math.abs(marker.x) < 0.95 && y > top && y < bottom,
+              [label, marker.x, y].join(' '),
+            )
+          }
+        }
+        for (let i = 0; i < 42; i++) car.step?.(0.1, {})
+      }
+    }
+  }
+})

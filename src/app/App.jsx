@@ -88,7 +88,7 @@ export default function App() {
                 {...{
                   speedRef,
                   hotspotRef,
-                  inspect,
+                  inspect: controls.inspecting,
                   night: controls.night,
                   selectRef: controls.selectRef,
                   active,

@@ -1,12 +1,13 @@
-import { Vector3 } from 'three'
+import { MathUtils, Vector3 } from 'three'
 export function cue(
   target: [number, number, number],
   azimuth: number,
   elevation: number,
   radius: number,
   width: number,
+  height = 0,
 ) {
-  return { target: new Vector3(...target), azimuth, elevation, radius, width }
+  return { target: new Vector3(...target), azimuth, elevation, radius, width, height }
 }
 export type Views = Record<string, ReturnType<typeof cue> & { local?: boolean }>
 export const exterior = {
@@ -22,9 +23,51 @@ export const exterior = {
 
 // В середине обмена центры разнесены на 15,5 м. На широком экране
 // показываем пару в профиль, на узком разводим машины по глубине.
-export function exchangeView(parked: boolean, portrait: boolean) {
+function exchangeView(parked: boolean, portrait: boolean) {
   const side = parked ? -1 : 1
   return portrait
     ? cue([0, 1.1, -5], side * 2.93, 0.288, 19.5, 9.2)
     : cue([0, 1.1, 0], (side * Math.PI) / 2, parked ? 0.22 : 0.17, 15, 25.6)
+}
+
+type Viewport = { width: number; height: number }
+type Opening = { top: number; bottom: number }
+
+// Размеры кадра в метрах на плоскости цели. При запросе с дороги карточка
+// появится только после остановки, пока резервируем место под неё.
+export function frameView(
+  name: string,
+  cameras: Views,
+  { width, height }: Viewport,
+  scale: number,
+  raise: number,
+  opening?: Opening,
+) {
+  const portrait = width < height
+  const narrow = width < 701 && portrait
+  const pair = name === 'exchange' || name === 'overtake'
+  const inside = name === 'cabin'
+  const view: Views[string] = pair
+    ? exchangeView(name === 'exchange', portrait)
+    : cameras[name] || cameras.home
+  const target = view.target.clone()
+  if (!view.local) target.y += raise
+  let fov = narrow ? 54 : 35.8
+  if (pair) fov = portrait ? 54 : 46
+  if (inside) fov = narrow ? 92 : 72
+  const span = 2 * Math.tan(MathUtils.degToRad(fov / 2))
+  const top = opening?.top ?? height * 0.13
+  const bottom = opening?.bottom ?? height * (narrow ? 0.7 : 0.76)
+  const detail = inside || view.height > 0
+  const offset = detail ? 0.5 - (top + bottom) / (2 * height) : narrow ? 0.055 : 0.051
+  const available = Math.max(0.25, (bottom - top - 24) / height)
+  const radius = inside
+    ? view.radius
+    : (pair ? 1 : scale) *
+      Math.max(
+        pair ? view.radius : (view.radius * 35.8) / fov,
+        (view.width * height) / (span * width),
+        view.height / (span * available),
+      )
+  return { target, azimuth: view.azimuth, elevation: view.elevation, radius, offset, fov }
 }
