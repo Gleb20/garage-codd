@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Фикстура каталога</title>
+  <div id="root"></div>
+  <script type="module">
+    import { createElement, useState } from 'react'
+    import { createRoot } from 'react-dom/client'
+    import { Catalog } from '../src/ui/Catalog.tsx'
+    import { fleet } from '../src/vehicles/registry.ts'
+    import '../src/ui/style.css'
+
+    // Проверяем только раскладку. Четыре копии существуют лишь на этой странице.
+    const models = [
+      ...fleet,
+      ...Array.from({ length: 4 }, (_, i) => ({
+        ...fleet[i % fleet.length],
+        id: 'fixture-' + i,
+        title: 'Тестовая модель ' + (i + 4),
+      })),
+    ]
+    function Fixture() {
+      const [current, select] = useState(models[0].id)
+      return createElement(Catalog, {
+        models,
+        current,
+        select,
+        pending: null,
+        failed: {},
+        close() {},
+      })
+    }
+    createRoot(document.querySelector('#root')).render(createElement(Fixture))
+  </script>
+</html>

@@ -16,6 +16,7 @@
     "test:poer": "node tests/verify.mjs",
     "test:viewer": "node tests/viewer.mjs",
     "test:hotspots": "node tests/hotspots-viewer.mjs",
+    "test:hud": "node tests/hud-viewer.mjs",
     "test:crew": "node tests/crew-viewer.mjs",
     "test:route": "node tests/interchange.mjs",
     "benchmark": "node tests/benchmark.mjs",
