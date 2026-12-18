@@ -22,6 +22,7 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
         assert(++n < 1500)
         const { yaw, s, x, remaining, travel } = road
         const d = step(dt)
+        if (mode === 'park' && x < 0) assert(road.x - x < dt * 4.5, 'Резкая смена полосы')
         if (mode === 'drive' && road.mode === 'drive') {
           const extra = cruise * Math.max(0, dt - remaining)
           assert(Math.abs(road.s - stop - approach - laneLead - extra) < 1e-8)

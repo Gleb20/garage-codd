@@ -12,12 +12,12 @@ const shift = laneLead - 5
 // По обе стороны стоянки r отсчитывается от неё. До геометрии съезда
 // остаётся 5 м прямой по первой полосе. Наклон и кривизна на стыках нулевые.
 export function branch(r: number) {
-  const change = r > approach
+  const change = r > reach - shift
   const span = change ? shift : 28
   const width = change ? laneWidth : 4.2
   const u = clamp(((change ? reach : approach) - r) / span)
   const v = clamp((78 - r) / 54)
-  const x = (change ? -laneWidth : 0) + width * smooth(u) + (lane - 4.2) * smooth(v)
+  const x = change ? -laneWidth * smooth(1 - u) : width * smooth(u) + (lane - 4.2) * smooth(v)
   const slope =
     (width / span) * 30 * u * u * (1 - u) ** 2 + ((lane - 4.2) / 54) * 30 * v * v * (1 - v) ** 2
   const curve =
@@ -67,6 +67,21 @@ function point(t: number) {
 function clock(elapsed: number, duration: number, total: number) {
   const u = clamp(elapsed / duration)
   return u * duration + (total - duration) * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI))
+}
+
+// На подходе выбираем выигрыш времени в основном на прямой. Скорость
+// прокрутки плавно растёт и падает за 0,5 с, на пике не превышает 4,7×.
+// integral — интеграл smoothstep, разность двух таких функций даёт
+// добавку к времени с единичной скоростью по краям подхода.
+function approachClock(elapsed: number, duration: number, total: number) {
+  const rise = 0.5
+  const extra = total - duration
+  const span = Math.max(rise, extra / 3.7)
+  const integral = (t: number) => {
+    const u = clamp(t / rise)
+    return rise * u ** 3 * (1 - 0.5 * u) + Math.max(0, t - rise)
+  }
+  return elapsed + (extra * (integral(elapsed) - integral(elapsed - span))) / span
 }
 
 export function journey(start = 47) {
@@ -123,7 +138,7 @@ export function journey(start = 47) {
       const entering = road.mode === 'enter'
       const remaining = duration - elapsed
       let t
-      if (entering && elapsed < lead) t = rampTime + coast - clock(elapsed, lead, coast)
+      if (entering && elapsed < lead) t = rampTime + coast - approachClock(elapsed, lead, coast)
       // После перестроения point продолжает прямую на остаток кадра.
       else if (!entering && elapsed >= rampSeconds) t = times[samples] + (next - duration)
       else t = clock(entering ? remaining : elapsed, rampSeconds, rampTime)
