@@ -1,3 +1,4 @@
+import type { Indicator } from '../vehicles/types.ts'
 import { approach, lane, laneLead, laneWidth, nextStop } from '../world/ring.ts'
 
 export type RoadMode = 'drive' | 'enter' | 'leave' | 'park'
@@ -77,6 +78,7 @@ export function journey(start = 47) {
     previous: number
   const road = {
     approach: 0,
+    indicator: null as Indicator | null,
     station: null as number | null,
     elapsed: 0,
     mode: 'drive' as RoadMode,
@@ -106,6 +108,7 @@ export function journey(start = 47) {
     road.elapsed = 0
     elapsed = road.progress = 0
     road.remaining = duration
+    road.indicator = entering ? 'right' : 'left'
     road.mode = entering ? 'enter' : 'leave'
     return duration
   }
@@ -134,8 +137,11 @@ export function journey(start = 47) {
       road.remaining = remaining
       distance = Math.abs(d - previous)
       previous = d
-      if (!entering && elapsed === duration) road.station = null
-      if (elapsed === duration) road.mode = entering ? 'park' : 'drive'
+      if (elapsed === duration) {
+        if (!entering) road.station = null
+        road.indicator = null
+        road.mode = entering ? 'park' : 'drive'
+      }
     }
     road.travel += distance
     return distance

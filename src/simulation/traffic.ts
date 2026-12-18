@@ -132,6 +132,8 @@ export function traffic(
         focused = req
       }
     }
+    // Обе лампы мигают по времени манёвра, включая прямые и контрруление.
+    car.indicate?.(Math.floor(road.elapsed / 0.36) % 2 === 0 ? road.indicator : null)
     car.root.rotation.y = road.yaw
     if (!parked) car.steer?.(road.turn)
     if (!swap && car === cars[current] && delta > 0) car.roll(delta)

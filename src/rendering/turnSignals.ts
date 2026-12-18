@@ -1,0 +1,57 @@
+import { Mesh, PlaneGeometry, ShaderMaterial, type Group } from 'three'
+import type { Indicator, Indicators } from '../vehicles/types.ts'
+
+// Светящаяся зона и ореол на плоскости рассеивателя. Кузов перекрывает
+// дальнюю пару за счёт обычной проверки глубины. Источники света не нужны.
+export function turnSignals(root: Group, anchors: Indicators) {
+  const geometry = new PlaneGeometry(3, 5)
+  const material = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    vertexShader: `
+      varying vec2 offset;
+      void main() {
+        offset = position.xy * 2.;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      varying vec2 offset;
+      void main() {
+        vec2 p = abs(offset);
+        float edge = length(max(p - vec2(.78, .54), 0.) * vec2(2., 1.));
+        float lens = 1. - smoothstep(.28, .54, edge);
+        float halo = .73 * exp(-dot(p * vec2(.8, .49), p * vec2(.8, .49)));
+        vec3 amber = mix(vec3(1., .16, .002), vec3(1., .49, .014), lens);
+        gl_FragColor = vec4(amber, max(lens, halo));
+        #include <colorspace_fragment>
+      }`,
+  })
+  const lamps: { lamp: Mesh; side: Indicator }[] = []
+  for (const end of ['front', 'rear'] as const) {
+    const pair = anchors[end]
+    for (const side of ['left', 'right'] as const) {
+      const lamp = new Mesh(geometry, material)
+      const yaw = end === 'front' ? Math.PI - pair.outward : pair.outward
+      lamp.name = 'Indicator_' + end + '_' + side
+      lamp.position.fromArray(pair[side])
+      lamp.rotation.set(-pair.tilt, side === 'right' ? yaw : -yaw, 0, 'YXZ')
+      lamp.scale.set(pair.width, pair.height, 1)
+      lamp.renderOrder = 2
+      lamp.visible = false
+      lamp.raycast = () => {}
+      root.add(lamp)
+      lamps.push({ lamp, side })
+    }
+  }
+  return {
+    indicate(active: Indicator | null) {
+      for (const { lamp, side } of lamps) lamp.visible = side === active
+    },
+    dispose() {
+      for (const { lamp } of lamps) lamp.removeFromParent()
+      geometry.dispose()
+      material.dispose()
+    },
+  }
+}

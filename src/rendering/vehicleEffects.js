@@ -1,3 +1,4 @@
+import { turnSignals } from './turnSignals.ts'
 import * as T from 'three'
 export function shadeFloor() {
   const c = document.createElement('canvas')
@@ -138,6 +139,8 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
   }
   try {
     if (car.mount) undo.push(car.mount(floor.root))
+    const lamps = definition.indicators && turnSignals(floor.root, definition.indicators)
+    if (lamps) undo.push(lamps.dispose)
     undo.push(localDepth(group))
     if (definition.reflections) undo.push(mirror.apply(group))
     undo.push(road.apply(group))
@@ -146,6 +149,7 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
     return {
       ...car,
       root: floor.root,
+      indicate: lamps?.indicate,
       hover(id) {
         clear?.()
         clear = id && definition.actionFor ? highlight(group, id, definition) : undefined
