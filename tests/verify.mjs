@@ -1,3 +1,4 @@
+import { checkPoerFinish } from './finish.mjs'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { fileURLToPath } from 'node:url'
@@ -27,10 +28,8 @@ const clips = root.listAnimations().map((a) => a.getName())
 assert.equal(triangles, 79074, 'Unexpected Poer topology. Review changes to the triangle count.')
 assert(triangles <= 80000)
 assert.equal(clips.length, 11)
+await checkPoerFinish(root)
 for (const image of root.listTextures()) assert(image.getImage()?.byteLength > 0)
-for (const mesh of root.listMeshes())
-  for (const p of mesh.listPrimitives())
-    if (p.getMaterial().getNormalTexture()) assert(p.getAttribute('TANGENT'))
 // Use actual geometry and raw animation data, skip texture decoding only in this Node process.
 for (const m of root.listMaterials()) m.dispose()
 for (const image of root.listTextures()) image.dispose()

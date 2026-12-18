@@ -129,43 +129,10 @@ class Front:
         m=self.api.mat('Bumper • patrol wrap','ffffff',1,1)
         self.api.texture(m,Image.fromarray(albedo.astype('uint8')),'baseColorTexture')
         self.api.texture(m,Image.fromarray(orm.astype('uint8')),'metallicRoughnessTexture')
+        mat=self.api.g['materials'][m]
+        mat['occlusionTexture']=mat['pbrMetallicRoughness']['metallicRoughnessTexture'].copy()
         if self.api.g['materials'][0].get('extensions'):
             self.api.g['materials'][m]['extensions']=self.api.g['materials'][0]['extensions'].copy()
-        return m
-
-    def registration(self,m):
-        # Front plate in IMG_2709. The original, smaller atlas lettering
-        # left the right-hand fastener directly on top of the last digit.
-        if not self.api.g['materials'][m]['name'].startswith('Plate'):
-            m=self.api.mat('Plate • reflective front','ffffff',.05,.34)
-        k=6
-        img=Image.new('RGB',(333*k,67*k),'#e8e7e2')
-        ink='#161619'
-        draw=ImageDraw.Draw(img)
-        for box in [(1,1,234,66),(234,1,332,66)]:
-            draw.rounded_rectangle(tuple(q*k for q in box),radius=5*k,outline=ink,width=k*2)
-        def stroke(coords,w):
-            pts=[(x*k,y*k) for x,y in coords]
-            draw.line(pts,ink,int(w*k),joint='curve')
-            r=int(w*k/2)-1
-            for x,y in pts:
-                draw.ellipse((x-r,y-r,x+r,y+r),fill=ink)
-        stroke([(23,55),(23,24),(39,24),(44,28),(44,35),(39,39),(23,39)],5.8)
-        stroke([(61,20),(72,12),(72,55)],6.8)
-        stroke([(94,12),(115,12),(101,30),(109,30),(116,37),(116,48),(109,55),(99,55),(93,49)],6.8)
-        stroke([(145,12),(131,39),(156,39)],6.8)
-        stroke([(151,31),(151,55)],6.8)
-        for x in (165,199):
-            stroke([(x,55),(x,24),(x+12,44),(x+24,24),(x+24,55)],5.8)
-        stroke([(247,39),(260,21),(260,15),(255,10),(247,10),(242,15),
-                (242,22),(247,26),(255,26)],5.8)
-        for x in (271,300):
-            stroke([(x,10),(x+18,10),(x+5,39)],5.8)
-        draw.text((257*k,52*k),'RUS',font=ImageFont.load_default(size=15*k),fill=ink,anchor='mm')
-        for j,c in enumerate(('#f8f6f1','#253974','#b91d2a')):
-            draw.rectangle((293*k,(46+4*j)*k,321*k,(50+4*j)*k),fill=c)
-        draw.rectangle((293*k,46*k,321*k,58*k),outline=ink,width=4)
-        self.api.texture(m,img.resize((1024,256),Image.Resampling.LANCZOS))
         return m
 
     def optical_textures(self):
@@ -222,11 +189,6 @@ class Front:
         else:
             mats[2896:3130]=self.chrome
             pick=(ids>=2714)&(ids<2734)
-            plate=slice(2874,2896)
-            points=np.unique(f[plate])
-            xy=v[points,:2]
-            uv[points]=.001+.998*(xy.max(0)-xy)/np.ptp(xy,axis=0)
-            mats[plate]=self.registration(int(mats[plate.start]))
         chart=np.empty_like(uv)
         x=v[:,0]-X
         chart[:,0]=.5+(x+np.sign(x)*np.clip(v[:,2]+2.50,0,.47)*.76)/2.68

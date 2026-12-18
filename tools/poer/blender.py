@@ -238,6 +238,13 @@ def workspace(scene):
             obj.empty_display_size = .08
     bpy.context.view_layer.objects.active = bpy.data.objects['Body']
     for screen in bpy.data.screens:
+        # Даже скрытый файловый браузер сохраняет домашний каталог в .blend.
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'FILE_BROWSER' and space.params:
+                    # RNA оставляет хвост старой строки после нулевого байта.
+                    space.params.directory = b'/' * len(space.params.directory)
+                    space.params.directory = b'//'
         if not screen.name.startswith('Layout'):
             continue
         for area in screen.areas:

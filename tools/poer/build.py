@@ -8,6 +8,7 @@ parser.add_argument('--bare', action='store_true', help='Draft without equipment
 args = parser.parse_args()
 CACHE.mkdir(parents=True, exist_ok=True)
 subprocess.run([NODE, TOOLS/'paint.mjs'], check=True)
+patrol=json.loads((TOOLS.parent/'materials/patrol.json').read_text())
 a=API()
 g=a.g
 def material(i):return g['materials'][i]
@@ -28,16 +29,18 @@ def simple_tex(name,idx,metal=0,rough=.4):
     material(i)['pbrMetallicRoughness']['baseColorTexture']=dict(index=idx)
     return i
 paint=a.mat('Patrol • gloss vinyl','ffffff',1,1)
-a.texture(paint,Image.open(SRC/'textures/Pickup_Atlas1_Normal.png'),'normalTexture')
+a.texture(paint,Image.open(CACHE/'normal.png'),'normalTexture')
 a.texture(paint,Image.open(CACHE/'livery.png'))
 a.texture(paint,Image.open(CACHE/'orm.png'),'metallicRoughnessTexture')
-material(paint)['extensions']={'KHR_materials_clearcoat':dict(clearcoatFactor=.92,clearcoatRoughnessFactor=.095)}
+material(paint)['extensions']={'KHR_materials_clearcoat':patrol['clearcoat']}
 trim=atlas_mat('Trim • graphite & chrome',.93,1)
+for material_id in (paint,trim):
+    material(material_id)['occlusionTexture']=dict(index=2)
 windows=a.mat('Solar glass','344754',.08,.115,True);glaze(windows,.45)
 lens=a.mat('Optical polycarbonate','c0d8e6',.06,.12,True);glaze(lens,.145)
 mirror=a.mat('Mirror silver','bdcbd0',.98,.08)
 letter=a.mat('Windscreen • patrol','ffffff',0,.52)
-a.texture(letter,Image.open(SRC/'textures/Transparent_png.png'),alpha=True)
+a.texture(letter,Image.open(CACHE/'markings.png'),alpha=True)
 rear=simple_tex('Rear lens',1,.15,.19)
 head=a.mat('Reflector • cold chrome','65727c',.85,.245)
 beam=a.mat('Lamp • 5100K','f4fcff',.1,.22);emit(beam,[.79,.925,1],11)
@@ -98,15 +101,18 @@ for i in range(16):
         mats[:]=rear if i==8 else head;nodes[:]=rearOpt if i==8 else optics
         off=np.array([0,0,.0018 if i==8 else -.0018])
         a.geo(lights,tail if i==8 else beam,v+off,f,n,uv if i==8 else None)
-    # Remap only the two plate fronts to the registration supplied on the same atlas.
+    # Одна карта с полями. Спереди ось X направлена влево от зрителя.
     if i in (0,9):
         rng=slice(750,752) if i==0 else slice(2874,2896)
-        ip=np.unique(f[rng].ravel())
-        x,y=v[ip,:2].T
-        u=(x-x.min())/np.ptp(x)
-        uv[ip,0]=(385+(u if i==0 else 1-u)*179)/768
-        uv[ip,1]=(436-39*(y-y.min())/np.ptp(y))/768
-        mats[rng]=simple_tex('Plate • '+str(i),1,.1,.31)
+        ip=np.unique(f[rng])
+        xy=v[ip,:2]
+        uv[ip]=.001+.998*(xy.max(0)-xy)/np.ptp(xy,axis=0)
+        if i==0:uv[ip,0]=1-uv[ip,0]
+        plate=patrol['plate']
+        m=a.mat('Plate • '+('rear' if i==0 else 'front'),'ffffff',
+                plate['metallicFactor'],plate['roughnessFactor'])
+        a.texture(m,Image.open(CACHE/'plate.png'))
+        mats[rng]=m
     if i==10:mats[:]=mirror
     if i==11:mats[:]=letter
     front.adjust(i,v,n,uv,f,nodes,mats)
