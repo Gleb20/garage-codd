@@ -4,17 +4,21 @@ import * as T from 'three'
 export function batches(parent, materials) {
   const groups = new Map(),
     tmp = new T.Object3D()
-  function place(shape, mat, x, y, z, w, h, d, c, ry = 0, rz = 0) {
+  function place(shape, mat, x, y, z, w, h, d, c, ry = 0, rz = 0, night, lamp) {
     tmp.position.set(x, y, z)
     tmp.scale.set(w, h, d)
     tmp.rotation.set(0, ry, rz, 'YXZ')
     tmp.updateMatrix()
     if (!groups.has(mat)) groups.set(mat, { shape, list: [] })
-    groups.get(mat).list.push([tmp.matrix.clone(), new T.Color(c)])
+    groups.get(mat).list.push([tmp.matrix.clone(), new T.Color(c), night, lamp])
   }
   return {
     box: (x, y, z, w, h, d, c, ry = 0, rz = 0) =>
       place('box', materials.solid, x, y, z, w, h, d, c, ry, rz),
+    lamp: (x, y, z, w, h, d, c, ry = 0) =>
+      place('box', materials.solid, x, y, z, w, h, d, c, ry, 0, [24, 16, 8], true),
+    lit: (x, y, z, w, h, d, c, night) =>
+      place('box', materials.solid, x, y, z, w, h, d, c, 0, 0, night),
     rail: (x, y, z, w, h, d, c, ry = 0) => place('box', materials.rail, x, y, z, w, h, d, c, ry),
     pole: (x, y, z, w, h, d, c, rz = 0) =>
       place('pole', materials.steel, x, y, z, w, h, d, c, 0, rz),
@@ -23,9 +27,10 @@ export function batches(parent, materials) {
     end() {
       for (const [m, { list, shape }] of groups) {
         const mesh = new T.InstancedMesh(materials[shape], m, list.length)
-        list.forEach(([matrix, col], i) => {
+        list.forEach(([matrix, col, night, lamp], i) => {
           mesh.setMatrixAt(i, matrix)
           mesh.setColorAt(i, col)
+          if (night) materials.lights.add(parent, mesh, i, matrix, col, night, lamp)
         })
         mesh.receiveShadow = m === materials.solid
         mesh.castShadow = false

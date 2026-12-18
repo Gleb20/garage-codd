@@ -31,14 +31,14 @@ function rail({ rail: box }, path, side = 1) {
   }
 }
 
-function lightPole({ pole, box }, x, z, h, double) {
+function lightPole({ pole, box, lamp }, x, z, h, double) {
   pole(x, h * 0.5, z, 0.115, h, 0.115, steel)
   pole(x, 0.88, z, 0.156, 1.76, 0.156, dark)
   box(x + 0.146, 0.68, z, 0.02, 0.4, 0.12, dark)
   for (const d of double ? [-1, 1] : [-1]) {
     pole(x + d * 1.04, h + 0.32, z, 0.046, 2.28, 0.046, steel, -d * 1.24)
     box(x + d * 2.35, h + 0.64, z, 0.94, 0.13, 0.41, dark)
-    box(x + d * 2.35, h + 0.56, z, 0.79, 0.041, 0.37, white)
+    lamp(x + d * 2.35, h + 0.56, z, 0.79, 0.041, 0.37, white)
   }
 }
 

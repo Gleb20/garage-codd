@@ -311,7 +311,14 @@ function lamp(batch, p, side) {
   batch.pole(x, y + 0.9, z, 0.121, 1.8, 0.121, steel)
   placed(batch, p, u - side * 0.88, 7.34, 0.075, 0.079, 1.8, zinc)
   placed(batch, p, u - side * 1.72, 7.32, 0.37, 0.13, 0.93, coal)
-  placed(batch, p, u - side * 1.72, 7.234, 0.29, 0.051, 0.77, '#fff6de')
+  batch.lamp(
+    ...point(p, u - side * 1.72, 7.234),
+    0.29,
+    0.051,
+    0.77,
+    '#fff6de',
+    -Math.atan2(p.tz, p.tx),
+  )
 }
 
 function arch(shape, batch, path) {

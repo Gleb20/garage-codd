@@ -67,6 +67,7 @@ export default function App() {
               <Studio
                 {...{
                   speedRef,
+                  night: controls.night,
                   selectRef: controls.selectRef,
                   active,
                   request,

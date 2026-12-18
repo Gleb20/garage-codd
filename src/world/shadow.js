@@ -82,7 +82,7 @@ export function sideLight(group, m) {
 
 // Project each shaded point on the moving model to the same position in
 // the bridge shadow as its sun ray on the pavement, including roof equipment.
-export function underpass() {
+export function underpass(night = { value: false }, street = { value: 0 }) {
   const crossing = { value: new T.Vector2() },
     lightMap = { value: null }
   const hooks = materialHooks()
@@ -97,22 +97,37 @@ export function underpass() {
         mat.customProgramCacheKey = () => key + '-underpass'
         mat.onBeforeCompile = function (shader, gl) {
           before.call(this, shader, gl)
-          Object.assign(shader.uniforms, { crossing, bridgeMap: lightMap })
+          Object.assign(shader.uniforms, { crossing, bridgeMap: lightMap, night, street })
           const hit = 'getDirectionalLightInfo( directionalLight, directLight );'
           const lighting = T.ShaderChunk.lights_fragment_begin.replace(
             hit,
             hit + '\n directLight.color*=skyVisibility;',
           )
           shader.fragmentShader =
-            'uniform sampler2D bridgeMap;uniform vec2 crossing;\n' +
-            shader.fragmentShader.replace(
-              '#include <lights_fragment_begin>',
-              `
+            'uniform sampler2D bridgeMap;uniform vec2 crossing;uniform bool night;uniform float street;\n' +
+            shader.fragmentShader
+              .replace(
+                '#include <lights_fragment_begin>',
+                `
             vec3 worldPos=cameraPosition-vec3(vec4(vViewPosition,0.)*viewMatrix);
             vec2 spot=worldPos.xz+worldPos.y*vec2(-.746,.505)+crossing;
             float skyVisibility=smoothstep(.48,.92,texture2D(bridgeMap,spot/216.).r);
+            if(night) skyVisibility=mix(1.,skyVisibility,.12);
             ` + lighting,
-            )
+              )
+              .replace(
+                '#include <lights_fragment_end>',
+                `
+              if(night) {
+                vec3 n = inverseTransformDirection(normal, viewMatrix);
+                float overhead = .67 + .33*n.y;
+                irradiance += overhead * (vec3(.43,.50,.62) + street * vec3(.69,.50,.31));
+                iblIrradiance *= 1.65;
+                radiance *= 1.45;
+              }
+              #include <lights_fragment_end>
+            `,
+              )
         }
       })
     })

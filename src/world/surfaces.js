@@ -21,9 +21,11 @@ function fade(ctx, x, y, w, h, top, bottom) {
   ctx.fillRect(x, y, w, h)
 }
 
-export function facade(type) {
+export function facade(type, night = false) {
   const r = random(type * 954 + 1)
-  return canvas(1024, 1024, (ctx, w, h) => {
+  const sizePx = night ? 512 : 1024
+  return canvas(sizePx, sizePx, (ctx, w, h) => {
+    if (night) ctx.scale(0.5, 0.5)
     const paints = ['#c2b9a7', '#bbc4c9', '#ad998b', '#7a8188']
     const balconies = ['#907866', '#697788', '#8f5543', '#545c62']
     const size = 128
@@ -32,7 +34,13 @@ export function facade(type) {
         const x = i * size,
           y = j * size,
           balcony = i % 4 === 0 || type === 3
-        ctx.fillStyle = balcony ? balconies[type] : paints[type]
+        ctx.fillStyle = night
+          ? balcony
+            ? '#192131'
+            : '#253044'
+          : balcony
+            ? balconies[type]
+            : paints[type]
         ctx.fillRect(x, y, size, size)
         ctx.fillStyle = 'rgba(0,0,0,' + r() * 0.085 + ')'
         ctx.fillRect(x, y, size, size)
@@ -49,6 +57,29 @@ export function facade(type) {
         ctx.fillRect(u, v, wide, 64)
         const n = balcony ? 4 : 3,
           s = (wide - 3) / n
+        if (night) {
+          ctx.fillStyle = '#111927'
+          ctx.fillRect(u - 2, v - 2, wide + 4, 68)
+          const lit = r() < 0.39,
+            warm = r() < 0.74
+          for (let k = 0; k < n; k++) {
+            const light = lit && r() < 0.87
+            fade(
+              ctx,
+              u + 3 + k * s,
+              v + 3,
+              s - 3,
+              58,
+              light ? (warm ? '#ffda91' : '#c6def2') : '#26344f',
+              light ? (warm ? '#ad6634' : '#56768a') : '#121927',
+            )
+            if (light && r() < 0.65) {
+              ctx.fillStyle = '#26243290'
+              ctx.fillRect(u + 3 + k * s, v + 3, s - 3, 9 + r() * 26)
+            }
+          }
+          continue
+        }
         const color = ['#344350', '#607783', '#273641', '#83919b', '#455768'][Math.floor(r() * 5)]
         for (let k = 0; k < n; k++) {
           const a = u + 3 + k * s
@@ -75,6 +106,7 @@ export function facade(type) {
         }
         if (balcony) fade(ctx, x, y, 128, 19, '#0006', '#0000')
       }
+    if (night) return
     for (let i = 0; i < 18000; i++) {
       ctx.fillStyle = r() < 0.5 ? '#00000009' : '#ffffff09'
       ctx.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 7)

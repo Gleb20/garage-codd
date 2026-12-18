@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { beamShader, pavementLights } from './night.js'
 import { bakeVerge, intensity } from './shadow.js'
 import { block, lane, laneWidth, ground } from './ring.ts'
 import { branch } from '../simulation/journey.ts'
@@ -174,6 +175,7 @@ export function bridgeLight(paths, parent, m) {
 }
 
 export function roadbed(m, diff, normal, arm, owned) {
+  const lights = pavementLights()
   const plain = pavement(false),
     junction = pavement(true)
   owned.push(plain, junction)
@@ -194,12 +196,17 @@ export function roadbed(m, diff, normal, arm, owned) {
     const mat = base.clone(),
       shade = baked ?? bridgeLight(paths, parent, m)
     owned.push(shade)
+    const pools = { value: null },
+      services = { value: new T.Vector2() }
     const right = { value: null },
       left = { value: null }
     const front = { value: plain },
       back = { value: plain }
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
+        ...lights.uniforms,
+        pools,
+        services,
         travelBlur,
         front,
         back,
@@ -214,6 +221,7 @@ export function roadbed(m, diff, normal, arm, owned) {
           '#include <uv_vertex>\n vRoad=vec2(uv.x*216.-130.,108.-uv.y*216.);',
         )
       shader.fragmentShader =
+        beamShader +
         'varying vec2 vRoad;uniform sampler2D front,back,shade,right,left;uniform float travelBlur;\n' +
         shader.fragmentShader.replace(
           '#include <map_fragment>',
@@ -241,7 +249,20 @@ export function roadbed(m, diff, normal, arm, owned) {
         float shadow=texture2D(shade,(vRoad+vec2(130.,108.))/216.).r;
         vec2 edgeUV=vec2((vRoad.x+15.)/108.,.5+vRoad.y/216.-.5*sign(vRoad.y));
         float nearby=vRoad.y<0.?texture2D(right,edgeUV).r:texture2D(left,edgeUV).r;
-        diffuseColor.rgb=mix(grass,paved,mask.a)*min(nearby,shadow);
+        float visibility = min(nearby,shadow);
+        diffuseColor.rgb=mix(grass,paved,mask.a)*(night ? mix(1.,visibility,.12) : visibility);
+        if(night) {
+          vec2 uv = (vRoad+vec2(44.,108.))/vec2(128.,216.);
+          vec2 street = texture2D(pools,uv).rg;
+          float strength = mix(street.r, street.g, vRoad.y<0. ? services.x : services.y);
+          vec3 spill = vec3(.87,.64,.41) * strength * (.28+.72*mask.a);
+          vec2 p = (cameraPosition-vec3(vec4(vViewPosition,0.)*viewMatrix)).xz;
+          if(abs(p.x)<36. && abs(p.y)<64.) {
+            spill += lamps(p,beams[0],spread.x);
+            if(beams[1].w>0.) spill += lamps(p,beams[1],spread.y);
+          }
+          totalEmissiveRadiance += diffuseColor.rgb * spill;
+        }
       `,
         )
     }
@@ -253,6 +274,11 @@ export function roadbed(m, diff, normal, arm, owned) {
     return {
       shade,
       mark(next, prior) {
+        if (lights.uniforms.night.value && !pools.value) {
+          pools.value = m.lights.pools(next, prior)
+          owned.push(pools.value)
+        }
+        services.value.set(Number(next.enabled), Number(prior.enabled))
         front.value = next.enabled ? junction : plain
         back.value = prior.enabled ? junction : plain
         right.value = next.light[next.enabled ? 1 : 0]
@@ -260,5 +286,5 @@ export function roadbed(m, diff, normal, arm, owned) {
       },
     }
   }
-  return { travelBlur, add }
+  return { travelBlur, add, lights }
 }

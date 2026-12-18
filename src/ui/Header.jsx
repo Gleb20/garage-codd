@@ -1,7 +1,17 @@
 import React from 'react'
 import { asset } from '../shared/assets.ts'
 import { fleet } from '../vehicles/registry.ts'
-import { Maximize, Minimize, Scan, RotateCcw, ArrowDownToLine, Play, Square } from 'lucide-react'
+import {
+  Maximize,
+  Minimize,
+  Scan,
+  RotateCcw,
+  ArrowDownToLine,
+  Play,
+  Square,
+  Moon,
+  Sun,
+} from 'lucide-react'
 export function Header({ controls }) {
   const { current, pending, failed, change, switching, model, tour, ok, handle, full } = controls
   return (
@@ -53,6 +63,17 @@ export function Header({ controls }) {
         </div>
       </div>
       <div className="actions">
+        <button
+          data-id="night"
+          disabled={!ok}
+          title={controls.night ? 'Включить день' : 'Включить ночь'}
+          aria-label="Ночной режим"
+          aria-pressed={controls.night}
+          onClick={controls.toggleNight}
+        >
+          {controls.night ? <Sun /> : <Moon />}
+          <span>{controls.night ? 'День' : 'Ночь'}</span>
+        </button>
         {model.tour && (
           <button
             className="tour"

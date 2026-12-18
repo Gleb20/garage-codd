@@ -1,3 +1,4 @@
+import { streetLights } from '../src/world/night.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -136,7 +137,14 @@ test('Пролёты и подходы остаются в пределах пл
   }
   for (const sector of sectors) {
     const group = new Group()
-    const paths = interchange(group, materials, sector)
+    const lights = streetLights()
+    const paths = interchange(group, { ...materials, lights }, sector)
+    lights.finish()
+    lights.toggle(true)
+    assert.equal(!!group.getObjectByName('Street_glow')?.visible, !!sector.interchange)
+    lights.toggle(false)
+    assert.ok(!group.getObjectByName('Street_glow')?.visible)
+    lights.dispose()
     assert.equal(paths.length, [3, 0, 4, 0, 2, 0][sector.index])
     const box = new Box3().setFromObject(group)
     assert.equal(box.isEmpty(), !sector.interchange)

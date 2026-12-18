@@ -191,16 +191,23 @@ export function parkingLot(parent, m, k) {
   }
   const { lines, signs, plane } = shared.get(m)
   const paint = new T.Mesh(plane, lines)
+  m.lines = lines
   paint.name = 'Depot_Markings'
   paint.rotation.x = left
   paint.position.set(0.5, -0.004, 0)
   paint.renderOrder = -1
   parent.add(paint)
-  const { box, face, pole, end } = batches(parent, m)
+  const { box, face, pole, end, lit, lamp: bulb } = batches(parent, m)
   const { panel, finish } = labels(parent, signs)
   const dir = k % 2 ? -1 : 1
   const skin = ['#b6beba', '#9baab3', '#c8c4ba'][k % 3]
   const door = ['#7b8b94', '#677984', '#96a1a1'][k % 3]
+  const officeLight = [
+    [3.1, 3.04, 2.86],
+    [8.6, 5.16, 1.83],
+    [1.35, 2.0, 3.05],
+    [0.098, 0.15, 0.22],
+  ]
   const glass = ['#3c505d', '#425b6a', '#354b59', '#66818d']
   const unit = (x, y, z, a, w) => panel(x, y, z, w, w, a, k * 128, 134, 128, 128)
 
@@ -215,7 +222,7 @@ export function parkingLot(parent, m, k) {
     pole(x, 0.88, z, 0.146, 1, 0.146, trim)
     pole(x + d * 0.58, 6.67, z, 0.048, 1.33, 0.048, metal, -d * 1.32)
     box(x + d * 1.36, 6.84, z, 0.95, 0.13, 0.42, trim)
-    box(x + d * 1.36, 6.765, z, 0.82, 0.035, 0.37, white)
+    bulb(x + d * 1.36, 6.765, z, 0.82, 0.035, 0.37, white)
   }
 
   // Concrete walk and wheel stops. Split the kerb into standard precast lengths.
@@ -278,7 +285,7 @@ export function parkingLot(parent, m, k) {
   box(19.68, 3.13, bayZ, 9.96, 6.6, 17.4, skin)
   box(19.62, 6.52, bayZ, 10.36, 0.22, 17.72, trim)
   box(14.55, 5.63, bayZ, 0.34, 0.97, 17.42, trim)
-  box(14.34, 6.14, bayZ, 0.25, 0.16, 17.45, lime)
+  lit(14.34, 6.14, bayZ, 0.25, 0.16, 17.45, lime, [0.76, 3.8, 0.22])
   box(14.41, 0.016, bayZ, 0.82, 0.055, 17.4, '#8e928e')
   for (let i = 0; i < 4; i++) {
     const z = dir * (-14.04 + i * 5.76)
@@ -295,9 +302,9 @@ export function parkingLot(parent, m, k) {
     for (let j = 1; j < 11; j++) box(14.305, j * 0.416 + 0.076, z, 0.03, 0.021, 4.54, metal)
     box(14.28, 2.79, z, 0.077, 0.63, 4.54, trim)
     for (let j = -2; j < 3; j++)
-      box(14.23, 2.79, z + j * 0.875, 0.046, 0.45, 0.78, glass[(j + 3) % 3])
+      lit(14.23, 2.79, z + j * 0.875, 0.046, 0.45, 0.78, glass[(j + 3) % 3], [4.9, 3.33, 1.81])
     box(14.31, 4.96, z, 0.45, 0.085, 1.22, trim)
-    box(14.25, 4.904, z, 0.32, 0.052, 1.09, white)
+    bulb(14.25, 4.904, z, 0.32, 0.052, 1.09, white)
     panel(14.363, 5.63, z, 0.86, 0.86, left, i * 128, 134, 128, 128)
   }
   // Metal panel seams on the street-facing gable and a packaged rooftop unit.
@@ -318,7 +325,7 @@ export function parkingLot(parent, m, k) {
   box(13.13, 0.052, office, 2.1, 0.149, 10.7, '#b3b0a7')
   box(12.12, 0.08, office, 0.17, 0.174, 10.73, '#cdcac1')
   box(14.021, 6.81, office, 0.32, 1.26, 10.77, trim)
-  box(13.84, 6.16, office, 0.32, 0.18, 10.78, lime)
+  lit(13.84, 6.16, office, 0.32, 0.18, 10.78, lime, [0.76, 3.8, 0.22])
   panel(13.84, 6.82, office, 9.98, 1.22, left, 0, 0, 1024, 128)
   for (let i = 0; i < 2; i++) {
     const y = 1.84 + i * 2.99
@@ -328,25 +335,34 @@ export function parkingLot(parent, m, k) {
     box(13.968, y - 0.975, middle, 0.318, 0.083, n * 1.16 + 0.26, white)
     for (let j = 0; j < n; j++) {
       const z = middle + dir * (j - (n - 1) / 2) * 1.16
-      box(13.924, y, z, 0.042, 1.71, 1.084, glass[(k + i + j) % 4])
+      lit(13.924, y, z, 0.042, 1.71, 1.084, glass[(k + i + j) % 4], officeLight[(k + i + j) % 4])
       box(13.876, y + 0.456, z, 0.09, 0.062, 1.11, trim)
       if ((j + 2 * i + k) % 3 === 1) box(13.892, y + 0.715, z, 0.03, 0.34, 1.05, '#879599')
     }
     const edgeZ = 14.136 * dir
     box(19.3, y, edgeZ, 7.58, 1.91, 0.132, trim)
     for (let j = 0; j < 6; j++)
-      box(16.2 + j * 1.24, y, edgeZ + 0.076 * dir, 1.16, 1.7, 0.053, glass[(k + j + i) % 4])
+      lit(
+        16.2 + j * 1.24,
+        y,
+        edgeZ + 0.076 * dir,
+        1.16,
+        1.7,
+        0.053,
+        glass[(k + j + i) % 4],
+        officeLight[(k + j + i) % 4],
+      )
     box(19.3, y - 0.974, edgeZ, 7.65, 0.083, 0.32, white)
   }
   const doorZ = 5.56 * dir
   box(13.877, 1.47, doorZ, 0.28, 2.77, 2.56, trim)
   for (const s of [-1, 1]) {
-    box(13.715, 1.456, doorZ + s * 0.592, 0.061, 2.44, 1.1, '#344c57')
+    lit(13.715, 1.456, doorZ + s * 0.592, 0.061, 2.44, 1.1, '#344c57', [2.2, 1.65, 1.02])
     box(13.642, 1.26, doorZ + s * 0.144, 0.11, 0.68, 0.054, white)
     box(13.666, 1.71, doorZ + s * 0.592, 0.052, 0.09, 1.1, lime)
   }
   box(13.03, 3.08, doorZ, 2.29, 0.35, 3.94, trim)
-  box(13.04, 3.3, doorZ, 2.31, 0.11, 3.96, lime)
+  lit(13.04, 3.3, doorZ, 2.31, 0.11, 3.96, lime, [0.76, 3.8, 0.22])
   panel(11.873, 3.08, doorZ, 3.43, 0.3, left, 288, 452, 736, 60)
   pole(21.3, 9.12, office, 0.048, 2.86, 0.048, metal)
   box(21.3, 10.07, office, 0.14, 0.67, 0.34, white)

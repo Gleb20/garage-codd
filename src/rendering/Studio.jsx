@@ -6,7 +6,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import * as T from 'three'
 import { reflections } from './reflections'
 import { traffic } from '../simulation/traffic.ts'
-import { route, haze } from '../world/route'
+import { route } from '../world/route'
+import { lighting } from './lighting.js'
 import { primary } from '../vehicles/registry.ts'
 import { fleetSession } from '../vehicles/session.ts'
 import { asset } from '../shared/assets.ts'
@@ -65,6 +66,7 @@ function startup(start, fail) {
 
 export default function Studio({
   speedRef,
+  night,
   selectRef,
   active,
   request,
@@ -79,6 +81,8 @@ export default function Studio({
   const movie = debug && new URLSearchParams(location.search).has('movie')
   const { scene, camera, gl, size, invalidate, get } = useThree()
   const group = useRef(),
+    fill = useRef(),
+    key = useRef(),
     last = useRef(),
     state = useRef(),
     speed = useRef()
@@ -94,13 +98,6 @@ export default function Studio({
     for (let i = 0; i < sky.image.data.length; i++)
       sky.image.data[i] = Math.min(cap, sky.image.data[i])
     sky.needsUpdate = true
-    scene.background = sky
-    scene.backgroundIntensity = 1.71
-    scene.backgroundRotation.y = 1.19
-    scene.fog = new T.FogExp2(haze, 0.00835)
-    scene.environment = sky
-    scene.environmentIntensity = 0.78
-    scene.environmentRotation.y = 1.19
     const orbit = new OrbitControls(camera, gl.domElement)
     const refresh = () => invalidate()
     orbit.addEventListener('change', refresh)
@@ -114,15 +111,21 @@ export default function Studio({
     })
     const { vehicles } = fleet
     const sim = traffic(vehicles, primary.id, ctrl, notify)
-    const cube = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType })
+    const light = lighting(gl, scene, parent, sky, fill.current, key.current)
+    function setNight(on) {
+      roadScene.setNight(on)
+      for (const car of Object.values(vehicles)) car.setNight?.(on)
+      roadScene.lightCars(vehicles)
+      light.apply(on)
+      mirror.update(sim.road.mode === 'park', true, reflective(vehicles))
+      invalidate()
+    }
     function dispose() {
       state.current = undefined
       selectRef.current = null
       if (debug) delete window.inspectPoer
       fleet.dispose()
-      scene.environment = null
-      scene.background = null
-      cube.dispose()
+      light.dispose()
       mirror.dispose()
       shadow.dispose()
       ctrl.dispose()
@@ -134,16 +137,9 @@ export default function Studio({
       fleet.install(primary.id, initial)
       vehicles[primary.id].root.visible = true
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
-      const probe = new T.CubeCamera(0.11, 295, cube)
-      parent.visible = false
-      probe.position.set(0, 1.36, 0)
-      probe.update(gl, scene)
-      parent.visible = true
-      scene.environment = cube.texture
-      scene.environmentRotation.set(0, 0, 0)
-      scene.environmentIntensity = 1.15
+      light.apply(false)
       mirror.update(false, true)
-      state.current = { sim, fleet, ctrl, mirror, roadScene }
+      state.current = { sim, fleet, ctrl, mirror, roadScene, setNight }
       selectRef.current = fleet.select
       if (debug)
         window.inspectPoer = {
@@ -170,6 +166,11 @@ export default function Studio({
     }
   }
 
+  useLayoutEffect(() => state.current?.setNight(night), [night])
+
+  function reflective(vehicles) {
+    return Object.values(vehicles).some((car) => car.definition.reflections && car.root.visible)
+  }
   function currentCar() {
     const session = state.current
     return session?.fleet.vehicles[session.sim.current]
@@ -194,10 +195,8 @@ export default function Studio({
     }
     const { s, x, speed: velocity } = sim.road
     roadScene.update(s, x, velocity, sim.road.station)
-    const reflective = Object.values(fleet.vehicles).some(
-      (car) => car.definition.reflections && car.root.visible,
-    )
-    mirror.update(sim.road.mode === 'park', movie, reflective)
+    if (roadScene.night) roadScene.lightCars(fleet.vehicles)
+    mirror.update(sim.road.mode === 'park', movie, reflective(fleet.vehicles))
     const kmh = Math.round(velocity * 3.6)
     if (speed.current !== kmh) {
       speed.current = kmh
@@ -217,8 +216,9 @@ export default function Studio({
   }
   return (
     <>
-      <hemisphereLight args={['#e1efff', '#b1a99a', 0.52]} />
+      <hemisphereLight ref={fill} args={['#e1efff', '#b1a99a', 0.52]} />
       <directionalLight
+        ref={key}
         color="#fff1d9"
         position={[5.55, 7.44, -3.76]}
         intensity={2.68}

@@ -125,7 +125,8 @@ h1 {
   background: #141a214d;
   border-radius: 50px;
 }
-.actions button:first-child {
+.actions .tour,
+.actions [data-id='night'] {
   padding: 0 16px;
 }
 .actions svg,
@@ -236,14 +237,15 @@ nav [aria-pressed='true'].linked {
     transform: rotate(360deg);
   }
 }
-@media (max-width: 850px) {
+@media (max-width: 970px) {
   :root {
     --pad: 20px;
   }
   .actions span {
     display: none;
   }
-  .actions button:first-child {
+  .actions .tour,
+  .actions [data-id='night'] {
     padding: 0;
   }
   .actions > * {
@@ -425,30 +427,16 @@ main:after {
 .actions [title='Общий вид'] {
   padding: 0 16px;
 }
+.actions [data-id='night'][aria-pressed='true'] {
+  color: #ffe4a6;
+  border-color: #ffe4a659;
+}
 .actions .tour:hover {
   background: #d3fbad;
 }
-@media (max-width: 850px) {
+@media (max-width: 970px) {
   .actions [title='Общий вид'] {
     padding: 0;
-  }
-}
-@media (max-width: 450px) and (orientation: portrait) {
-  .actions {
-    display: grid;
-    grid-template-columns: repeat(3, 36px);
-    place-items: end;
-    gap: 6px;
-  }
-  .actions .tour {
-    grid-column: span 2;
-    width: 100%;
-  }
-  .actions .tour span {
-    display: inline;
-  }
-  .actions > * {
-    background: #1b2229b8;
   }
 }
 main:after {
@@ -658,5 +646,17 @@ nav button {
   }
   .hint {
     display: none;
+  }
+}
+
+@media (max-width: 360px) and (orientation: portrait) {
+  h1 {
+    font-size: 19px;
+  }
+  .fleet button {
+    padding: 0 7px;
+  }
+  .actions {
+    gap: 3px;
   }
 }

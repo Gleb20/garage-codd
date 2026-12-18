@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { Group } from 'three'
+import { runningLights, turnSignals } from '../src/rendering/turnSignals.ts'
+import { pavementLights } from '../src/world/night.js'
 import { fleet, primary } from '../src/vehicles/registry.ts'
 import { geometry } from './vehicle.mjs'
 import { traffic } from '../src/simulation/traffic.ts'
@@ -52,4 +55,47 @@ test('Ночью стоянка засыпает, выезд и смена жд�
   assert.equal(sim.current, next.id)
   car.setNight(false)
   assert.equal(lamps.visible, false)
+})
+
+test('Габариты и фары не меняют указатели, обе пары снимаются при обмене', () => {
+  for (const { runningLights: layout, indicators } of fleet) {
+    if (!layout) continue
+    const root = new Group()
+    const blink = turnSignals(root, indicators)
+    const lights = runningLights(root, layout)
+    const count = (prefix) =>
+      root.children.filter((m) => m.name.startsWith(prefix) && m.visible).length
+    blink.indicate('right')
+    for (const on of [false, true, true, false]) {
+      lights.setNight(on)
+      assert.equal(count('Running_'), on ? 4 : 0)
+      assert.equal(count('Indicator_'), 2)
+    }
+    lights.dispose()
+    assert.equal(root.children.length, 4)
+    blink.dispose()
+    assert.equal(root.children.length, 0)
+  }
+})
+
+test('Луч следует за кузовом, при обмене учитываются только видимые машины', () => {
+  const { update, uniforms } = pavementLights()
+  const [a, b] = uniforms.beams.value
+  const cars = Object.fromEntries(
+    fleet.slice(0, 2).map(({ id, dimensions }) => [id, { root: new Group(), ...dimensions }]),
+  )
+  cars.poer.root.position.z = -8
+  cars.moskvich.root.position.z = 12
+  cars.moskvich.root.visible = false
+  cars.poer.root.rotation.y = 0.72
+  update(cars)
+  assert.deepEqual(a.toArray(), [Math.cos(0.72), Math.sin(0.72), -8, cars.poer.length * 0.5])
+  assert.equal(b.w, 0)
+  cars.moskvich.root.visible = true
+  update(cars)
+  assert.deepEqual(b.toArray(), [1, 0, 12, cars.moskvich.length * 0.5])
+  cars.poer.root.visible = false
+  update(cars)
+  assert.equal(b.w, 0)
+  assert.equal(a.z, 12)
 })

@@ -7,6 +7,7 @@ import { mainline, roadside } from './furniture'
 import { parkingLot } from './parking'
 import { verges } from './verges'
 import { sideLight, underpass } from './shadow'
+import { streetLights } from './night.js'
 import { roadbed } from './roadbed'
 
 export const haze = '#c8d5de'
@@ -74,6 +75,7 @@ export function route([diff, normal, arm], atlas) {
     return new T.MeshBasicMaterial({ map, ...opts })
   }
   const m = {
+    lights: streetLights(),
     box: new T.BoxGeometry(),
     pole: new T.CylinderGeometry(0.7, 1, 1, 8),
     plane: new T.PlaneGeometry(),
@@ -134,8 +136,9 @@ export function route([diff, normal, arm], atlas) {
     `,
     )
   }
-  const sun = underpass()
   const bed = roadbed(m, diff, normal, arm, owned)
+  const { night } = bed.lights.uniforms
+  const sun = underpass(night, m.lights.irradiance)
   const sections = sectors.map((sector) => {
     const k = sector.index
     const part = new T.Group(),
@@ -155,8 +158,9 @@ export function route([diff, normal, arm], atlas) {
     world.add(part, service, straight)
     const light = baked?.[k].sides ?? [sideLight(straight, m), sideLight(service, m)]
     owned.push(...light)
-    return { sector, part, service, straight, ...mark, light, enabled: !!sector.station }
+    return { sector, part, service, straight, lot, ...mark, light, enabled: !!sector.station }
   })
+  m.lights.finish()
   const land = new T.Mesh(
     new T.PlaneGeometry(ground.size, ground.size),
     new T.MeshStandardMaterial({ color: '#636e4a' }),
@@ -179,10 +183,44 @@ export function route([diff, normal, arm], atlas) {
       v.service.visible = v.enabled && Math.abs(dz) < 355
       v.straight.visible = !v.enabled && Math.abs(dz) < 355
     })
+    updateLightMaps()
+  }
+  function updateLightMaps() {
     sections.forEach((v, i) => v.mark(v, sections.at(i - 1)))
+    if (night.value) m.lights.update(sections, -world.position.x)
+  }
+  const walls = new Map()
+  world.traverse((obj) => {
+    const day = obj.material?.map
+    if (day && m.walls.some((mat) => mat.map === day)) walls.set(obj.material, day)
+  })
+  const windows = new Map()
+  function setNight(on) {
+    night.value = on
+    m.lights.toggle(on)
+    for (const mat of m.trees) mat.color.set(on ? '#435471' : '#ffffff')
+    for (const mat of [...m.signs, ...m.km, m.nose, m.bend, m.reverse, m.park])
+      mat.color.set(on ? '#b3c2d5' : '#ffffff')
+    m.lines.color.set(on ? '#8e9ba8' : '#ffffff')
+    for (const [mat, day] of walls) {
+      if (on && !windows.has(day)) {
+        const index = m.walls.findIndex((m) => m.map === day)
+        const map = facade(index, true)
+        map.repeat.copy(day.repeat)
+        windows.set(day, map)
+        owned.push(map)
+      }
+      mat.map = on ? windows.get(day) : day
+    }
+    updateLightMaps()
   }
   return {
     world,
+    setNight,
+    get night() {
+      return night.value
+    },
+    lightCars: bed.lights.update,
     masks: sections.flatMap((v) => [v.shade, ...v.light]),
     update,
     apply: sun.apply,
@@ -191,6 +229,7 @@ export function route([diff, normal, arm], atlas) {
     },
     dispose() {
       sun.dispose()
+      m.lights.dispose()
       const resources = new Set(owned)
       world.traverse((o) => {
         if (o.isMesh) {

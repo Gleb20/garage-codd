@@ -1,0 +1,168 @@
+import * as T from 'three'
+import { halfBlock, block } from './ring.ts'
+
+// Вся подсветка опор одной группы — один проход по точкам. На дороге
+// остаются прежние экземпляры светильников с прежними габаритами.
+export function streetLights() {
+  const fixtures = new Map()
+  const tints = []
+  const halos = []
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    vertexShader: `
+      varying float visibility;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(position,1.);
+        gl_Position = projectionMatrix * p;
+        gl_PointSize = clamp(1150. * projectionMatrix[1].y / -p.z, 3., 180.);
+        visibility = (1. - smoothstep(82.,220.,-p.z)) * smoothstep(2.,6.,-p.z);
+      }`,
+    fragmentShader: `
+      varying float visibility;
+      void main() {
+        float r = length(gl_PointCoord - .5) * 2.;
+        float glow = .48 * exp(-5.3*r) + .92 * exp(-128.*r*r);
+        gl_FragColor = vec4(1.,.79,.50, glow * visibility * (1.-smoothstep(.72,1.,r)));
+      }`,
+  })
+  function add(parent, mesh, index, matrix, day, color, lamp) {
+    tints.push({ mesh, index, day, night: new T.Color(...color) })
+    if (!lamp) return
+    if (!fixtures.has(parent)) fixtures.set(parent, [])
+    const p = new T.Vector3().setFromMatrixPosition(matrix)
+    p.y -= 0.065
+    fixtures.get(parent).push(p)
+  }
+  function finish() {
+    for (const [parent, points] of fixtures) {
+      const glow = new T.Points(new T.BufferGeometry().setFromPoints(points), material)
+      glow.name = 'Street_glow'
+      glow.visible = false
+      parent.add(glow)
+      halos.push(glow)
+    }
+  }
+  // Мягкая подсветка кузова от ближайших опор. Суммируем на CPU один
+  // раз за кадр, учитывая выбранную обочину и стык двух соседних плит.
+  const irradiance = { value: 0 }
+  function update(sections, x) {
+    let light = 0
+    function gather(group, dx, dz) {
+      for (const p of fixtures.get(group) ?? []) {
+        const d2 = ((p.x + dx - x) ** 2 + (p.z + dz) ** 2) / (p.y * p.y)
+        if (d2 < 6.25) light += (1 - d2 / 6.25) ** 3
+      }
+    }
+    for (const { part, straight, service, enabled, lot } of sections) {
+      if (part.visible) gather(part, 0, part.position.z)
+      const side = enabled ? service : straight
+      if (!side.visible) continue
+      gather(side, 0, side.position.z)
+      if (enabled) gather(lot, lot.position.x, side.position.z)
+    }
+    irradiance.value = Math.min(1.6, light)
+  }
+  function toggle(on) {
+    const changed = new Set()
+    for (const { mesh, index, day, night } of tints) {
+      mesh.setColorAt(index, on ? night : day)
+      changed.add(mesh)
+    }
+    for (const mesh of changed) mesh.instanceColor.needsUpdate = true
+    for (const glow of halos) glow.visible = on
+  }
+
+  // Два канала одной карты на плиту: обычная обочина и съезд. Положение
+  // каждого пятна берём из тех же матриц, что и сами светильники.
+  function pools(tile, previous) {
+    const w = 128,
+      h = block
+    const pixels = new Uint8Array(w * h * 2)
+    function paint(group, dz, channel) {
+      group.traverse((part) => {
+        if (group === tile.part && part !== group) return
+        for (const p of fixtures.get(part) ?? []) {
+          const x = p.x + (part === group ? 0 : part.position.x) + 44
+          const z = p.z + dz + halfBlock
+          const rx = p.y * 1.65,
+            rz = p.y * 2.3
+          for (let j = Math.max(0, Math.floor(z - rz)); j < Math.min(h, z + rz); j++) {
+            for (let i = Math.max(0, Math.floor(x - rx)); i < Math.min(w, x + rx); i++) {
+              const r2 = ((i + 0.5 - x) / rx) ** 2 + ((j + 0.5 - z) / rz) ** 2
+              if (r2 >= 1) continue
+              const k = 2 * (j * w + i) + channel
+              pixels[k] = Math.min(255, pixels[k] + 175 * (1 - r2) ** 3)
+            }
+          }
+        }
+      })
+    }
+    for (const [i, side] of ['straight', 'service'].entries()) {
+      paint(tile.part, 0, i)
+      paint(tile[side], -halfBlock, i)
+      paint(previous[side], halfBlock, i)
+    }
+    const map = new T.DataTexture(pixels, w, h, T.RGFormat)
+    map.magFilter = map.minFilter = T.LinearFilter
+    map.needsUpdate = true
+    return map
+  }
+  return {
+    add,
+    finish,
+    toggle,
+    update,
+    irradiance,
+    pools,
+    dispose() {
+      for (const halo of halos) halo.geometry.dispose()
+      material.dispose()
+    },
+  }
+}
+
+// Координаты света в системе кузова. На обмене обе машины перемещаются
+// вдоль Z относительно камеры. За пределами обмена второй луч выключен.
+export function pavementLights() {
+  const beams = [new T.Vector4(0, 0, 0, 0), new T.Vector4(0, 0, 0, 0)]
+  const uniforms = {
+    night: { value: false },
+    beams: { value: beams },
+    spread: { value: new T.Vector2() },
+  }
+  function update(cars) {
+    let count = 0
+    for (const id in cars) {
+      const { root, width, length } = cars[id]
+      if (!root.visible) continue
+      const yaw = root.rotation.y
+      beams[count].set(Math.cos(yaw), Math.sin(yaw), root.position.z, length * 0.5)
+      uniforms.spread.value.setComponent(count, width * 0.32)
+      count++
+    }
+    if (count < 2) beams[1].w = 0
+  }
+  return { uniforms, update }
+}
+
+export const beamShader = `
+uniform bool night;
+uniform vec4 beams[2];
+uniform vec2 spread;
+uniform sampler2D pools;
+uniform vec2 services;
+vec3 lamps(vec2 p,vec4 pose,float width) {
+  p.y -= pose.z;
+  vec2 local = mat2(pose.x,pose.y,-pose.y,pose.x) * p;
+  float forward = -local.y-pose.w;
+  float behind = local.y-pose.w;
+  float x = abs(local.x)-width;
+  float falloff = smoothstep(-.15,2.4,forward) * (1.-smoothstep(5.,29.,forward));
+  float cone = x / (.48 + .18 * max(forward,0.));
+  float rear = smoothstep(-.24,.35,behind) * exp(-x*x*1.6-max(behind,0.)*1.14);
+  return vec3(1.37,1.58,1.91) * exp(-cone*cone) * falloff
+      + vec3(.51,.012,.003) * rear;
+}
+`

@@ -12,7 +12,7 @@ type LampPair = Record<Indicator, Position> & {
   outward: number
   tilt: number
 }
-export type Indicators = { front: LampPair; rear: LampPair }
+export type LampLayout = { front: LampPair; rear: LampPair }
 type Point = { position: Position; view: string; action?: string }
 type Seat = { seat: Position; leftHand: Position; rightHand: Position }
 export type Chassis = {
@@ -36,7 +36,8 @@ export interface VehicleDefinition {
   route: 'road' | 'cycle' | 'water'
   dimensions: { length: number; width: number; height: number }
   chassis: Chassis
-  indicators?: Indicators
+  indicators?: LampLayout
+  runningLights?: LampLayout
   views: Views
   actions: readonly VehicleAction[]
   actionFor?: (part: Object3D) => string | undefined
