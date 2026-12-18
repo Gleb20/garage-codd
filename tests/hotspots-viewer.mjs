@@ -70,6 +70,8 @@ async function run(mobile) {
     if (m.type() === 'error' || /WebGL: INVALID|GL_INVALID_/.test(m.text())) errors.push(m.text())
   })
   const hit = async (selector) => {
+    if (selector.startsWith('button[data-car')) await hit('[data-id=catalog]')
+    if (selector.startsWith('nav ')) await hit('[data-id=equipment]')
     const target = page.locator(selector)
     if (mobile) await target.tap()
     else {
@@ -110,7 +112,10 @@ async function run(mobile) {
   await page.locator('main.ready').waitFor()
   await noPoints()
   if (mobile) await hit(list('winch'))
-  else await page.locator(list('winch')).press('Enter')
+  else {
+    await page.locator('[data-id=equipment]').press('Enter')
+    await page.locator(list('winch')).press('Enter')
+  }
   await waitMode('enter')
   await noPoints()
   await waitMode('park')
@@ -119,7 +124,7 @@ async function run(mobile) {
   assert.equal(await card.locator('.toggle-point').count(), 0)
   assert.equal(await focus(), 'equipment-card')
   await page.keyboard.press('Escape')
-  assert.equal(await focus(), 'winch')
+  assert.equal(await focus(), 'equipment')
   await page.locator(marker('left')).waitFor()
   const home = await shot('home')
   assert.ok(home.markers.left && home.markers.winch && !home.markers.right && !home.markers.cargo)
@@ -133,7 +138,8 @@ async function run(mobile) {
     assert.equal(await card.count(), 0)
     const rotated = await shot('orbit')
     assert.ok(rotated.markers.right && !rotated.markers.left)
-    await hit('[aria-label="Общий вид"]')
+    await hit('[data-id=options]')
+    await hit('dialog button:has-text("Общий вид")')
     await page.locator(marker('left')).waitFor()
   }
   const [x, y] = home.markers.left
@@ -179,7 +185,7 @@ async function run(mobile) {
   await hit(marker('winch'))
   assert.equal((await shot('winch-repeat')).title, 'Лебёдка')
   await hit('.close-point')
-  assert.equal(await focus(), 'winch')
+  assert.equal(await focus(), 'equipment')
   await hit(marker('cabin'))
   assert.equal((await shot('cabin')).title, 'Салон')
   assert.equal(await page.locator('.hotspots').count(), 0)
@@ -187,7 +193,7 @@ async function run(mobile) {
   else await page.mouse.click(610, 380)
   assert.equal(await page.locator('#point-title').textContent(), 'Салон')
   await hit('.close-point')
-  assert.equal(await focus(), 'cabin')
+  assert.equal(await focus(), 'equipment')
   if (!mobile) {
     await page.locator(marker('display')).press('Space')
     await page.waitForFunction(
@@ -219,11 +225,13 @@ async function run(mobile) {
     { times: 1 },
   )
   await hit('button[data-car=moskvich]')
-  await page.locator('button[data-car=moskvich][aria-busy=true]').waitFor()
+  await page.locator('.notice [role=status]').waitFor()
   await noPoints()
   await hit(list('winch'))
   assert.equal(await page.locator('#point-title').textContent(), 'Лебёдка')
+  await hit('[data-id=equipment]')
   assert.equal(await page.locator(list('cargo')).getAttribute('aria-pressed'), 'true')
+  await page.keyboard.press('Escape')
   await hit('button[data-car=moskvich]')
   resume()
   await waitMode('closing')
@@ -259,8 +267,12 @@ async function checkPress() {
       () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))),
     )
   }
-  const left = page.locator('nav [data-id=left]')
-  const right = page.locator('nav [data-id=right]')
+  const pressed = async (side) => {
+    await page.locator('[data-id=equipment]').click()
+    const value = await page.locator('nav [data-id=' + side + ']').getAttribute('aria-pressed')
+    await page.keyboard.press('Escape')
+    return value
+  }
   const trip = page.locator('[data-id=trip]')
   const x = 683,
     y = 365
@@ -269,9 +281,10 @@ async function checkPress() {
   )
   await view('left')
   await page.mouse.click(x, y)
-  assert.equal(await left.getAttribute('aria-pressed'), 'true', 'Прямой выбор на ходу')
+  assert.equal(await pressed('left'), 'true', 'Прямой выбор на ходу')
   assert.equal(await trip.textContent(), 'На МКАД')
-  await page.locator('[aria-label="Сбросить всё"]').click()
+  await page.locator('[data-id=options]').click()
+  await page.getByRole('button', { name: 'Сбросить всё' }).click()
   await page.evaluate(() => {
     const { advance, sim } = inspectPoer
     const req = { id: 'poer', park: true, name: 'home' }
@@ -286,13 +299,14 @@ async function checkPress() {
   await page.locator('main[data-mode=park]').waitFor()
   await view('left')
   await page.mouse.up()
-  assert.equal(await left.getAttribute('aria-pressed'), 'false', 'Удержание от съезда до стоянки')
+  assert.equal(await pressed('left'), 'false', 'Удержание от съезда до стоянки')
+  await page.mouse.move(x, y)
   await page.mouse.down()
   await view('right')
   await page.mouse.up()
-  assert.equal(await right.getAttribute('aria-pressed'), 'false', 'Другая деталь под указателем')
+  assert.equal(await pressed('right'), 'false', 'Другая деталь под указателем')
   await page.mouse.click(x, y)
-  assert.equal(await right.getAttribute('aria-pressed'), 'true', 'Обычный клик по правому люку')
+  assert.equal(await pressed('right'), 'true', 'Обычный клик по правому люку')
   await page.close()
   console.log('Проверены клик на ходу, смена фазы и детали, клик после остановки')
 }

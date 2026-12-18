@@ -7,6 +7,7 @@ import { primary, vehicleById, type VehicleId } from '../vehicles/registry.ts'
 type Intent = Request & { point?: string }
 
 export function useGarage() {
+  const [panel, setPanel] = useState<'catalog' | 'options' | 'equipment' | null>(null)
   const [active, toggle] = useState<EquipmentState>({})
   const [hover, setHover] = useState<string | null>(null)
   const [request, dispatch] = useState<Intent>({ name: 'drive', park: false, id: primary.id })
@@ -14,6 +15,7 @@ export function useGarage() {
   const [current, show] = useState<VehicleId>(primary.id)
   const [mode, setMode] = useState<Mode>('drive')
   const [pending, setPending] = useState<VehicleId | null>(null)
+  const [failure, setFailure] = useState<VehicleId | null>(null)
   const [failed, setFailed] = useState<Partial<Record<VehicleId, boolean>>>({})
   const selectRef = useRef<((id?: VehicleId) => void) | null>(null)
   const [ok, ready] = useState(false)
@@ -33,6 +35,7 @@ export function useGarage() {
     show(id)
   }
   const cancel = () => {
+    setFailure(null)
     selectRef.current?.()
     setPending(null)
   }
@@ -48,6 +51,7 @@ export function useGarage() {
     if (!ok || switching || pending === id) return
     if (current === id) return cancel()
     setFailed((old) => ({ ...old, [id]: false }))
+    setFailure(null)
     setPending(id)
     selectRef.current?.(id)
   }
@@ -56,9 +60,11 @@ export function useGarage() {
   const selected = (id: VehicleId, success: boolean) => {
     setPending(null)
     if (!success) {
+      setFailure(id)
       setFailed((old) => ({ ...old, [id]: true }))
       return
     }
+    setPanel(null)
     play(false)
     toggle({})
     setHover(null)
@@ -90,11 +96,11 @@ export function useGarage() {
     const target =
       button?.isConnected && !button.hidden
         ? button
-        : document.querySelector<HTMLButtonElement>(`.equipment-list [data-id="${request.point}"]`)
+        : document.querySelector<HTMLButtonElement>('[data-id=equipment]')
     target?.focus({ preventScroll: true })
     origin.current = null
   }
-  const escape = useEffectEvent(closeInspection)
+  const escape = useEffectEvent(() => (pending || failure ? cancel() : closeInspection()))
   const handle = (id: string, button?: HTMLButtonElement) => {
     setHover(null)
     if (!ok || switching) return
@@ -138,6 +144,8 @@ export function useGarage() {
 
   return {
     current,
+    panel,
+    setPanel,
     inspecting,
     closeInspection,
     night,
@@ -149,6 +157,7 @@ export function useGarage() {
     setHover,
     pending,
     failed,
+    failure,
     selectRef,
     change,
     drive,

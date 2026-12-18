@@ -8,6 +8,7 @@ export async function checkManeuvers(page) {
     ['kamaz', [756, 972]],
   ]) {
     if (id !== 'poer') {
+      await page.locator('[data-id=catalog]').click()
       await page.locator('button[data-car="' + id + '"]').click()
       await page.waitForFunction((id) => !!inspectPoer.vehicles[id], id)
     }

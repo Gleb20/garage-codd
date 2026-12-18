@@ -141,11 +141,6 @@ async function scenario() {
   const debug = context.getExtension('WEBGL_debug_renderer_info')
   const gpu = debug && context.getParameter(debug.UNMASKED_RENDERER_WEBGL)
   const frame = () => new Promise(requestAnimationFrame)
-  const click = (selector) => {
-    const button = document.querySelector('button[' + selector + ']')
-    if (!button || button.disabled) throw Error('Unavailable control ' + selector)
-    button.click()
-  }
   // Seek only during warm-up. Touch every section, then approach the same
   // junction at normal speed. All recorded frames use the real viewer clock.
   const start = Math.ceil(sim.road.s / 1296) * 1296
@@ -158,8 +153,9 @@ async function scenario() {
   let last = await frame(),
     passes = gl.info.render.frame
   gl.info.reset()
-  const sample = async (name) => {
+  const sample = async (name, selecting = false) => {
     const now = await frame()
+    if (selecting && !window.selectionTime) name = undefined
     const { calls, triangles, frame: n } = gl.info.render
     if (name) (readings[name] ??= []).push([now - last, calls, triangles, n - passes])
     gl.info.reset()
@@ -167,6 +163,17 @@ async function scenario() {
     last = now
     if (now > 120000 || context.isContextLost())
       throw Error('Timeout or context lost during ' + name)
+  }
+  // Пока пользователь открывает панель, продолжаем обнулять покадровые счётчики.
+  const pick = async (trigger, item, phase) => {
+    window.selectionTime = null
+    const press = window.pick(trigger, item)
+    let error
+    press.catch((e) => {
+      error = e
+    })
+    while (!window.selectionTime && !error) await sample(phase, true)
+    await press
   }
   while (sim.road.s < start + 315) await sample()
   while (sim.road.s < start + 480) await sample('drivePoer')
@@ -179,14 +186,14 @@ async function scenario() {
     throw Error('Unexpected request before selection')
   for (const [i, car] of ['moskvich', 'kamaz', 'poer', 'moskvich', 'poer'].entries()) {
     const key = car + (i >= 3 ? '_repeat' : '')
-    const from = sim.current,
-      clickTime = performance.now()
-    click('data-car=' + car)
+    const from = sim.current
+    await pick('[data-id=catalog]', '[data-car=' + car + ']', 'swapTo_' + key)
+    const clickTime = window.selectionTime
     while (!vehicles[car]) {
       if (
         !vehicles[from]?.root.visible ||
         sim.current !== from ||
-        document.querySelector('[data-retry=true]')
+        document.querySelector('.notice [role=alert]')
       )
         throw Error('Lost vehicle while loading ' + car)
       await sample('swapTo_' + key)
@@ -210,11 +217,11 @@ async function scenario() {
       ...window.bench.memory(),
     })
   }
-  click('data-id=cargo')
+  await pick('[data-id=equipment]', '[data-id=cargo]', 'enterParking')
   while (sim.mode !== 'park') await sample('enterParking')
   const parked = last
   while (last - parked < 4000) await sample('parkCargo')
-  if (!document.querySelector('button[data-id=cargo][aria-pressed=true]'))
+  if (!document.querySelector('.equipment-card .tools') || !vehicles.poer.clips.Tray.t)
     throw Error('Cargo was not activated')
   return {
     gpu,
@@ -295,7 +302,25 @@ async function run(dpr) {
       await page.locator('[data-id=night]').click()
       await page.waitForFunction(() => inspectPoer.roadScene.night)
     }
+    // Время выбора считаем от клика по модели или детали, без открытия панели.
+    await page.exposeFunction('pick', async (trigger, item) => {
+      const press = async (target) => (portrait ? target.tap() : target.click())
+      await press(page.locator(trigger))
+      const target = page.locator('dialog button' + item)
+      await target.evaluate((button) =>
+        button.addEventListener(
+          'click',
+          () => {
+            window.selectionTime = performance.now()
+          },
+          { once: true, capture: true },
+        ),
+      )
+      await press(target)
+    })
     const { readings, ...metrics } = await page.evaluate(scenario)
+    await page.locator('[data-id=equipment]').click()
+    await page.locator('button[data-id=cargo][aria-pressed=true]').waitFor()
     assert.deepEqual(errors, [])
     const phases = Object.fromEntries(Object.entries(readings).map(([k, v]) => [k, summarize(v)]))
     console.error('DPR', dpr, metrics.gpu, 'route p95, ms', phases.drivePoer.p95Ms)

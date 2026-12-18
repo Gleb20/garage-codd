@@ -32,7 +32,11 @@ const shot = async (n) => {
   console.log(n, mode)
   checks.events.push([n, mode])
 }
+const list = () => page.locator('[data-id=equipment]').click()
+const dismiss = () => page.keyboard.press('Escape')
 async function hit(k) {
+  if (k.startsWith('@')) await page.locator('[data-id=catalog]').click()
+  else if (!['night', 'trip'].includes(k)) await list()
   await page
     .locator('button[data-' + (k[0] === '@' ? 'car' : 'id') + '="' + k.replace('@', '') + '"]')
     .click({ timeout: remote ? 75000 : 6000 })
@@ -94,7 +98,9 @@ async function sleepCheck() {
 try {
   await start()
   assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+  await list()
   assert.equal(await page.locator('nav button').count(), 7)
+  await dismiss()
   if (night) await toggle.press('Space')
   await wait(920)
   await shot('drive')
@@ -123,8 +129,10 @@ try {
   await wait(4050)
   await shot('cargo')
   await hit('night')
+  await list()
   for (const id of ['display', 'cargo', 'beacon'])
     assert.equal(await page.locator('[data-id=' + id + ']').getAttribute('aria-pressed'), 'true')
+  await dismiss()
   await hit('night')
   await page.locator('.tools').click()
   await wait(1440)
@@ -139,7 +147,9 @@ try {
   await shot('moskvich')
   assert.equal(await toggle.getAttribute('aria-pressed'), String(night))
   assert.equal(await page.locator('.tour').count(), 0)
+  await list()
   assert.deepEqual(await page.locator('nav button').allTextContents(), ['Сигнальная балка'])
+  await dismiss()
   await hit('trip')
   await mode('drive')
   await hit('@kamaz')
@@ -157,7 +167,9 @@ try {
   await mode('park')
   await wait(2100)
   await shot('mobileDisplay')
+  await list()
   assert((await page.locator('[data-id=display]').getAttribute('aria-pressed')) === 'true')
+  await dismiss()
   await page.setViewportSize({ width: 1366, height: 820 })
   await start('?qa')
   await wait(1300)
@@ -190,8 +202,10 @@ try {
   await page.locator('.tour').click()
   await mode('park', 'poer')
   for (const id of ['beacon', 'display', 'cargo', 'right']) {
+    await list()
     await page.locator('button[data-id=' + id + '][aria-pressed=true]').waitFor({ timeout: 10000 })
     assert.equal(await page.locator('.hotspots,.equipment-card').count(), 0)
+    await dismiss()
     if (id === 'cargo') {
       await hit('night')
       await checkNight(!night)

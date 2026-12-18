@@ -1,23 +1,21 @@
+import React, { useRef } from 'react'
 import { EquipmentList } from './EquipmentList.tsx'
 import { EquipmentCard } from './EquipmentCard.tsx'
-import React from 'react'
-import { fleet, primary, vehicleById } from '../vehicles/registry.ts'
-import { Route, ParkingSquare, Mouse, Rotate3d, ArrowLeft, ArrowRight } from 'lucide-react'
+import { Panel } from './Panel.tsx'
+import { Route, List, Scan, Rotate3d } from 'lucide-react'
+
 const status = {
   drive: 'МКАД',
-  enter: 'Съезжаем на парковку',
-  park: 'На парковке',
+  enter: 'На стоянку',
   closing: 'Закрываем отсеки',
-  leave: 'Выезжаем на МКАД',
-  loading: 'Загружаем',
+  leave: 'Выезд',
+  loading: 'Загрузка',
   swap: 'Смена машины',
 }
 
 export function Hud({ controls, speedRef }) {
   const {
-    current,
     switching,
-    pending,
     mode,
     request,
     model,
@@ -29,32 +27,22 @@ export function Hud({ controls, speedRef }) {
     park,
     inspecting,
     closeInspection,
-    tour,
     setHover,
-    change,
-    rear,
   } = controls
+  const { panel, setPanel } = controls
+  const list = panel === 'equipment'
+  const trigger = useRef(null)
+  const close = () => {
+    setPanel(null)
+    setHover(null)
+  }
   const { points, detail } = model
   const point = inspecting && request.point && points[request.point]
-  const hasActions = Object.values(points).some((point) => point.action)
-  const other = fleet.find((v) => v !== primary && v.id !== current)
+  const stopped = mode === 'park'
+  const moving = mode === 'drive' || mode === 'enter' || mode === 'leave'
+  const hasList = Object.keys(points).length > 0
   return (
     <footer>
-      <div className="roadbar">
-        <div className="mode" aria-live="polite">
-          {pending ? 'Загружаем ' + vehicleById[pending].shortName : status[mode]}
-        </div>
-        <div className="speed" hidden={mode === 'park' || mode === 'swap' || mode === 'closing'}>
-          <b id="speed" ref={speedRef}>
-            80
-          </b>{' '}
-          км/ч
-        </div>
-        <button data-id="trip" disabled={!ok || switching} onClick={() => drive(!park)}>
-          {park ? <Route /> : <ParkingSquare />}
-          {park ? 'На МКАД' : 'На парковку'}
-        </button>
-      </div>
       {point ? (
         <EquipmentCard
           key={request.point}
@@ -72,47 +60,67 @@ export function Hud({ controls, speedRef }) {
           }
         />
       ) : (
-        !switching &&
-        Object.keys(points).length > 0 &&
-        !tour &&
-        (mode === 'drive' || mode === 'enter' || request.name === 'home') && (
+        inspecting && (
           <div className="hint">
-            <Mouse size={16} /> <span>Вращайте и приближайте модель</span>
-            <i />
-            {mode === 'drive'
-              ? 'Выберите деталь для остановки'
-              : mode === 'enter'
-                ? 'Осмотр начнётся после остановки'
-                : 'Выберите точку на машине или деталь в списке'}
+            <Rotate3d />
+            Вращайте и приближайте
           </div>
         )
       )}
-      <EquipmentList
-        points={points}
-        title={model.title}
-        active={active}
-        view={request.name}
-        disabled={!ok || switching}
-        hover={hover}
-        onHover={setHover}
-        onSelect={handle}
-      />
-      {!hasActions && (
-        <div className="other">
-          <button disabled={switching || pending === primary.id} onClick={() => change(primary.id)}>
-            <ArrowLeft />К пикапу
-          </button>
-          <button disabled={switching} onClick={rear}>
-            <Rotate3d />
-            {request.name === 'rear' ? 'Вид спереди' : 'Вид сзади'}
-          </button>
-          {other && (
-            <button disabled={switching || pending === other.id} onClick={() => change(other.id)}>
-              {other.shortName}
-              <ArrowRight />
-            </button>
-          )}
+      <div className="roadbar" hidden={!ok}>
+        <div className="mode" hidden={stopped}>
+          <span aria-live="polite">{status[mode]}</span>
+          <span className="speed" hidden={!moving}>
+            {' '}
+            ·{' '}
+            <b id="speed" ref={speedRef}>
+              80
+            </b>{' '}
+            км/ч
+          </span>
         </div>
+        {hasList && (
+          <button
+            ref={trigger}
+            className="equipment-trigger"
+            data-id="equipment"
+            title="Оснащение"
+            aria-label="Оснащение"
+            aria-haspopup="dialog"
+            aria-expanded={list}
+            disabled={switching}
+            onClick={() => setPanel('equipment')}
+          >
+            <List />
+            {stopped && 'Оснащение'}
+          </button>
+        )}
+        <button
+          className={park ? 'return' : 'inspect'}
+          data-id="trip"
+          disabled={switching}
+          onClick={() => drive(!park)}
+        >
+          {park ? <Route /> : <Scan />}
+          {park ? 'На МКАД' : 'Осмотреть'}
+        </button>
+      </div>
+      {list && (
+        <Panel kind="equipment" title="Оснащение" close={close}>
+          <EquipmentList
+            points={points}
+            title={model.title}
+            active={active}
+            view={request.name}
+            disabled={!ok || switching}
+            hover={hover}
+            onHover={setHover}
+            onSelect={(id) => {
+              close()
+              handle(id, trigger.current)
+            }}
+          />
+        </Panel>
       )}
     </footer>
   )

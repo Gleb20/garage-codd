@@ -7,7 +7,9 @@ type Projection = { id: string; x: number; y: number }
 
 function place(layer: HTMLDivElement, projected: readonly Projection[]) {
   // У шапки и подвала прозрачная середина, учитываем только занятые области.
-  const hud = layer.closest('main')!.querySelectorAll('header > *, footer > :not([hidden])')
+  const hud = layer
+    .closest('main')!
+    .querySelectorAll('header > :not(dialog), footer > :not(dialog, [hidden])')
   const rects = Array.from(hud, (el) => el.getBoundingClientRect())
   const half = hitSize / 2
   for (const button of layer.querySelectorAll('button')) {
@@ -22,9 +24,7 @@ function place(layer: HTMLDivElement, projected: readonly Projection[]) {
           point.y - half < r.bottom,
       )
     if (hidden && document.activeElement === button) {
-      const item = layer
-        .closest('main')!
-        .querySelector<HTMLButtonElement>(`.equipment-list [data-id="${button.dataset.hotspot}"]`)
+      const item = layer.closest('main')!.querySelector<HTMLButtonElement>('[data-id=equipment]')
       item?.focus({ preventScroll: true })
     }
     if (button.hidden !== hidden) button.hidden = hidden

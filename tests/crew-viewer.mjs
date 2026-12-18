@@ -63,6 +63,7 @@ try {
   await page.waitForSelector('main.ready', { timeout: 24000 })
   for (const id of ['poer', 'moskvich', 'kamaz']) {
     if (id !== 'poer') {
+      await page.locator('[data-id=catalog]').click()
       await page.locator('button[data-car=' + id + ']').click()
       await page.waitForFunction((id) => !!inspectPoer.vehicles[id], id)
     }

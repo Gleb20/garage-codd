@@ -1,78 +1,116 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { asset } from '../shared/assets.ts'
-import { fleet } from '../vehicles/registry.ts'
+import { fleet, vehicleById } from '../vehicles/registry.ts'
+import { Panel } from './Panel.tsx'
+import { Catalog } from './Catalog.tsx'
 import {
   Maximize,
   Minimize,
   Scan,
   RotateCcw,
+  Rotate3d,
   ArrowDownToLine,
   Play,
   Square,
   Moon,
   Sun,
+  ChevronDown,
+  Ellipsis,
+  X,
 } from 'lucide-react'
+
+function Options({ controls, close }) {
+  const { model, handle, full, park, rear, request, switching } = controls
+  const run = (action) => () => {
+    close()
+    action()
+  }
+  return (
+    <Panel kind="options" title="Действия" close={close}>
+      <button disabled={switching} onClick={run(() => handle('home'))}>
+        <Scan />
+        Общий вид
+      </button>
+      {park && model.views.rear && !model.tour && (
+        <button disabled={switching} onClick={run(rear)}>
+          <Rotate3d />
+          {request.name === 'rear' ? 'Вид спереди' : 'Вид сзади'}
+        </button>
+      )}
+      <button disabled={switching} onClick={run(() => handle('reset'))}>
+        <RotateCcw />
+        Сбросить всё
+      </button>
+      {document.fullscreenEnabled && (
+        <button
+          onClick={run(() =>
+            full ? document.exitFullscreen() : document.documentElement.requestFullscreen(),
+          )}
+        >
+          {full ? <Minimize /> : <Maximize />}
+          {full ? 'Выйти из полного экрана' : 'На весь экран'}
+        </button>
+      )}
+      {model.download && (
+        <a href={asset(model.model)} download={model.download} onClick={close}>
+          <ArrowDownToLine />
+          Скачать модель GLB
+        </a>
+      )}
+    </Panel>
+  )
+}
+
 export function Header({ controls }) {
-  const { current, pending, failed, change, switching, model, tour, ok, handle, full } = controls
+  const { current, pending, failed, failure, change, switching, model, tour, ok, handle, night } =
+    controls
+  const { panel, setPanel } = controls
+  const trigger = useRef(null)
+  const close = () => setPanel(null)
+  const choose = (id) => {
+    trigger.current?.focus({ preventScroll: true })
+    change(id)
+  }
   return (
     <header>
       <div className="identity">
         <div className="brand">
-          <svg viewBox="0 0 42 23" width="36" aria-hidden="true">
+          <svg viewBox="0 0 42 23" width="32" aria-hidden="true">
             <path
               d="M1 22 13 1h6L7 22zm11 0L24 1h6L18 22zm11 0L35 1h6L29 22z"
               fill="currentColor"
             />
           </svg>
-          Дорожный патруль
+          Гараж ЦОДД
         </div>
-        <h1>{model.title}</h1>
-        <div className="fleet" role="group" aria-label="Выбрать машину">
-          {fleet.map(({ id, title, shortName }) => (
-            <button
-              key={id}
-              disabled={!ok || switching || pending === id}
-              aria-busy={pending === id}
-              aria-live="polite"
-              data-retry={failed[id] || undefined}
-              aria-label={
-                pending === id
-                  ? 'Загружаем ' + title
-                  : pending && id === current
-                    ? 'Остаться на ' + title
-                    : failed[id]
-                      ? 'Повторить загрузку — ' + title
-                      : shortName
-              }
-              title={
-                pending === id
-                  ? 'Загружаем ' + title
-                  : failed[id]
-                    ? 'Повторить загрузку — ' + title
-                    : title
-              }
-              data-car={id}
-              aria-pressed={id === current}
-              onClick={() => change(id)}
-            >
-              {failed[id] ? '↻ ' : ''}
-              {shortName}
-              {pending === id ? '…' : ''}
-            </button>
-          ))}
-        </div>
+        <h1>
+          <button
+            ref={trigger}
+            data-id="catalog"
+            title="Выбрать транспорт"
+            aria-label={model.title + ' — выбрать транспорт'}
+            aria-haspopup="dialog"
+            aria-expanded={panel === 'catalog'}
+            disabled={!ok}
+            aria-disabled={switching}
+            onClick={() => !switching && setPanel('catalog')}
+          >
+            {model.title}
+            <ChevronDown />
+          </button>
+        </h1>
       </div>
       <div className="actions">
         <button
           data-id="night"
           disabled={!ok}
-          title={controls.night ? 'Включить день' : 'Включить ночь'}
+          title={night ? 'Включить день' : 'Включить ночь'}
           aria-label="Ночной режим"
-          aria-pressed={controls.night}
+          aria-pressed={night}
           onClick={controls.toggleNight}
         >
-          {controls.night ? <Sun /> : <Moon />}
-          <span>{controls.night ? 'День' : 'Ночь'}</span>
+          {night ? <Sun /> : <Moon />}
+          <span>{night ? 'День' : 'Ночь'}</span>
         </button>
         {model.tour && (
           <button
@@ -87,35 +125,40 @@ export function Header({ controls }) {
             <span>{tour ? 'Стоп' : 'Показ'}</span>
           </button>
         )}
-        <button title="Общий вид" aria-label="Общий вид" onClick={() => handle('home')}>
-          <Scan />
-          <span>Общий вид</span>
+        <button
+          data-id="options"
+          aria-label="Действия"
+          title="Действия"
+          aria-haspopup="dialog"
+          aria-expanded={panel === 'options'}
+          disabled={!ok}
+          onClick={() => setPanel('options')}
+        >
+          <Ellipsis />
         </button>
-        <button title="Сбросить всё" aria-label="Сбросить всё" onClick={() => handle('reset')}>
-          <RotateCcw />
-        </button>
-        {model.download && (
-          <a
-            title="Скачать модель GLB"
-            aria-label="Скачать модель GLB"
-            href={asset(model.model)}
-            download={model.download}
-          >
-            <ArrowDownToLine />
-          </a>
-        )}
-        {document.fullscreenEnabled && (
-          <button
-            title={full ? 'Выйти из полного экрана' : 'На весь экран'}
-            aria-label={full ? 'Выйти из полного экрана' : 'На весь экран'}
-            onClick={() =>
-              full ? document.exitFullscreen() : document.documentElement.requestFullscreen()
-            }
-          >
-            {full ? <Minimize /> : <Maximize />}
-          </button>
-        )}
       </div>
+      {(pending || failure) && (
+        <div className="notice">
+          {pending ? (
+            <span role="status">Загружаем {vehicleById[pending].shortName}…</span>
+          ) : (
+            <>
+              <span role="alert">Не загрузился {vehicleById[failure].shortName}</span>
+              <button onClick={() => choose(failure)}>Повторить</button>
+            </>
+          )}
+          <button
+            aria-label={pending ? 'Отменить загрузку' : 'Скрыть ошибку'}
+            onClick={() => choose(current)}
+          >
+            <X />
+          </button>
+        </div>
+      )}
+      {panel === 'catalog' && (
+        <Catalog models={fleet} {...{ current, pending, failed, select: choose, close }} />
+      )}
+      {panel === 'options' && <Options controls={controls} close={close} />}
     </header>
   )
 }

@@ -50,8 +50,7 @@ export const poer = {
       view: 'cargo',
       node: 'HatchHinge',
       position: [0, -0.381, 0.163],
-      description:
-        'Сначала поднимается створка, затем опускается борт и выезжает платформа с инструментами.',
+      description: 'Створка поднимается, борт опускается, платформа выезжает.',
       action: ['Открыть', 'Закрыть'],
     },
     left: {
@@ -60,7 +59,7 @@ export const poer = {
       view: 'left',
       node: 'SideLeftHinge',
       position: [-0.105, -0.34, 0.03],
-      description: 'Подъёмная створка открывает доступ к оборудованию со стороны водителя.',
+      description: 'Доступ к оборудованию со стороны водителя.',
       action: ['Открыть', 'Закрыть'],
     },
     right: {
@@ -69,7 +68,7 @@ export const poer = {
       view: 'right',
       node: 'SideRightHinge',
       position: [0.105, -0.34, 0.03],
-      description: 'Оборудование можно достать со стороны обочины, не открывая задний борт.',
+      description: 'Доступ со стороны обочины при закрытом борте.',
       action: ['Открыть', 'Закрыть'],
     },
     display: {
@@ -78,7 +77,7 @@ export const poer = {
       view: 'display',
       node: 'DisplayHinge',
       position: [-0.55, 0.06, 1.31],
-      description: 'Табло поднимается над кузовом и предупреждает водителей о помехе впереди.',
+      description: 'Предупреждает водителей о помехе впереди.',
       action: ['Поднять', 'Сложить'],
     },
     beacon: {
@@ -130,7 +129,7 @@ export const poer = {
     action: 'tools',
     parent: 'cargo',
     views: ['cargo', 'tools', 'all'],
-    labels: ['Инструменты крупно', 'К багажнику'],
+    labels: ['Инструменты', 'К багажнику'],
   },
   select(id, { name, active }) {
     if (id === 'tools') return { name: name === id ? 'cargo' : id, active }

@@ -47,7 +47,7 @@ try {
   const header = await page.evaluate(() => {
     const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
     return {
-      fleet: rect('.fleet').right,
+      fleet: rect('[data-id=catalog]').right,
       actions: rect('.actions').left,
       right: rect('.actions').right,
       width: innerWidth,
