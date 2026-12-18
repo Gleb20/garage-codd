@@ -8,7 +8,19 @@ export const kamaz = {
   model: 'fleet/kamaz.glb',
   route: 'road',
   dimensions: { length: 6.981865, width: 2.754371, height: 3.292641 },
-  chassis: { wheelbase: 3.52584, pivots: fourWheels, steering: ['WheelSpin_FL', 'WheelSpin_FR'] },
+  chassis: {
+    column: {
+      parent: 'Body',
+      center: [-0.6234, 2.153, -2.773],
+      axis: [0, 1, 0.325],
+      radius: 0.261,
+      depth: 0.05,
+      hub: { radius: 0.143, depth: 0.111 },
+    },
+    wheelbase: 3.52584,
+    pivots: fourWheels,
+    steering: ['WheelSpin_FL', 'WheelSpin_FR'],
+  },
   indicators: {
     front: {
       left: [-1.058, 1.008, -3.302],

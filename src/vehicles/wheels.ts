@@ -1,3 +1,4 @@
+import { steeringWheel } from './steering.ts'
 import { Group } from 'three'
 import type { Mesh, MeshStandardMaterial, Object3D } from 'three'
 import type { Chassis, Model } from './types.ts'
@@ -54,8 +55,10 @@ export function rollingRig({ scene }: Model, chassis: Chassis) {
     hub.add(spin)
     return hub
   })
+  const turn = chassis.column && steeringWheel(scene, chassis.column)
   return {
     steer(angle: number) {
+      turn?.(angle)
       for (const hub of hubs) hub.rotation.y = angle
     },
     roll(distance: number) {

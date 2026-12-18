@@ -15,7 +15,16 @@ type LampPair = Record<Indicator, Position> & {
 export type LampLayout = { front: LampPair; rear: LampPair }
 type Point = { position: Position; view: string; action?: string }
 type Seat = { seat: Position; leftHand: Position; rightHand: Position }
+export type Column = {
+  parent: string
+  center: Position
+  axis: Position
+  radius: number
+  depth: number
+  hub?: { radius: number; depth: number }
+}
 export type Chassis = {
+  column?: Column
   wheelbase: number
   pivots: readonly string[]
   steering?: readonly string[]

@@ -6,7 +6,11 @@ import { fleet } from '../src/vehicles/registry.ts'
 import { geometry } from './vehicle.mjs'
 
 const x = new Vector3(1, 0, 0)
-const column = new Vector3(0, 0.359, 1).normalize()
+const columns = {
+  poer: [0.359, 1, 732, 79074],
+  moskvich: [0.505, 1, 394, 37927],
+  kamaz: [1, 0.325, 615, 41826],
+}
 for (const definition of fleet) {
   test(definition.title + ' · поворот ступиц и качение на настоящей GLB', async () => {
     const [id, car] = await geometry(definition)
@@ -25,17 +29,18 @@ for (const definition of fleet) {
       return { spin, hub, front: tag.startsWith('F'), brake, fixed: brake?.quaternion.clone() }
     })
     const wheel = get('SteeringWheel')
-    if (id === 'poer') {
-      assert.equal(
-        wheel.children.reduce((sum, o) => sum + o.geometry.index.count / 3, 0),
-        732,
-      )
-      let count = 0
-      car.group.traverse((o) => {
-        if (o.isMesh) count += o.geometry.index.count / 3
-      })
-      assert.equal(count, 79074)
-    }
+    const [y, z, moving, total] = columns[id]
+    const column = new Vector3(0, y, z).normalize()
+    assert.ok(wheel, 'нужен вращающийся руль')
+    assert.equal(
+      wheel.children.reduce((sum, o) => sum + o.geometry.index.count / 3, 0),
+      moving,
+    )
+    let count = 0
+    car.group.traverse((o) => {
+      if (o.isMesh) count += o.geometry.index.count / 3
+    })
+    assert.equal(count, total)
     const q = new Quaternion()
     for (const park of [true, false]) {
       const req = { id, park, name: park ? 'home' : 'drive' }
@@ -55,12 +60,12 @@ for (const definition of fleet) {
           const radius = definition.chassis.radius ?? spin.userData.radius
           assert.ok(spin.quaternion.angleTo(q.setFromAxisAngle(x, -travel / radius)) < 1e-3)
         }
-        if (wheel) assert.ok(wheel.quaternion.angleTo(q.setFromAxisAngle(column, 15 * turn)) < 1e-6)
+        assert.ok(wheel.quaternion.angleTo(q.setFromAxisAngle(column, 15 * turn)) < 1e-6)
         if (sim.mode === (park ? 'park' : 'drive')) break
       }
       assert.equal(turns.size, 2)
       assert.equal(sim.mode, park ? 'park' : 'drive')
-      if (wheel && park) {
+      if (id === 'poer' && park) {
         const before = wheels[0].spin.quaternion.clone()
         assert.equal(sim.frame(1, req, { steer: true, wheels: true, lights: true }), false)
         assert.ok(wheels[0].spin.quaternion.equals(before))

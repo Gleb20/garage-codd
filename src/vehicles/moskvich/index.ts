@@ -8,7 +8,18 @@ export const moskvich = {
   model: 'fleet/moskvich.glb',
   route: 'road',
   dimensions: { length: 4.41, width: 2.02479, height: 1.781381 },
-  chassis: { wheelbase: 2.62861, pivots: fourWheels, steering: ['WheelSpin_FL', 'WheelSpin_FR'] },
+  chassis: {
+    column: {
+      parent: 'Body',
+      center: [-0.3286, 1.0257, -0.417],
+      axis: [0, 0.505, 1],
+      radius: 0.19,
+      depth: 0.0418,
+    },
+    wheelbase: 2.62861,
+    pivots: fourWheels,
+    steering: ['WheelSpin_FL', 'WheelSpin_FR'],
+  },
   indicators: {
     front: {
       left: [-0.663, 0.84, -1.969],
