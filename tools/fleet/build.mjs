@@ -11,6 +11,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { generateTangents } from 'mikktspace'
 import draco from 'draco3dgltf'
+import { finish, plates } from './finish.mjs'
 
 const root = fileURLToPath(new URL('../../assets/vehicles/', import.meta.url))
 const io = new NodeIO()
@@ -229,6 +230,7 @@ export async function build(id) {
     scene = out.createScene(id),
     buffer = out.createBuffer()
   out.getRoot().setDefaultScene(scene)
+  const { vinyl, label } = await finish(out, g, truck)
   const body = out.createMesh('Shell')
   scene.addChild(out.createNode('Body').setMesh(body))
   const accessor = (type, arr) => out.createAccessor().setType(type).setArray(arr).setBuffer(buffer)
@@ -263,7 +265,7 @@ export async function build(id) {
     }
     const glow = src.getEmissiveFactor()
     if (glow.some((v) => v > 0)) m.setEmissiveFactor(glow.map((v) => v * 0.6))
-    if (i === (truck ? 1 : 9)) m.setMetallicFactor(0.16).setRoughnessFactor(0.268)
+    if (i === (truck ? 1 : 9)) vinyl(m)
     if (truck && i === 20)
       m.setMetallicFactor(0.02)
         .setRoughnessFactor(0.78)
@@ -390,7 +392,8 @@ export async function build(id) {
       wheel.addChild(visual)
     }
   }
-  if (truck) await out.transform(unweld(), tangents({ generateTangents }))
+  emit(body, plates(truck), label)
+  await out.transform(unweld(), tangents({ generateTangents }))
   await out.transform(prune(), weld(), dedup())
   for (const prim of body.listPrimitives()) {
     const indices = prim.getIndices(),
