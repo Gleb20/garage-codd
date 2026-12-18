@@ -22,6 +22,8 @@ function fixture() {
     const mat = new MeshStandardMaterial({ name: 'Patrol vinyl', map: texture })
     const original = [mat.customProgramCacheKey, mat.onBeforeCompile]
     const mesh = new Mesh(undefined, mat)
+    mesh.name = 'Fairlead'
+    mesh.castShadow = true
     group.add(mesh, mesh.clone())
     for (const resource of [mat, mesh.geometry, texture])
       resource.addEventListener('dispose', () => disposed.push(id))
@@ -35,6 +37,7 @@ function fixture() {
         return () => {
           assert.deepEqual([mat.customProgramCacheKey, mat.onBeforeCompile], original)
           assert.equal(group.children[0].material, mat)
+          assert.equal(mesh.customDepthMaterial, undefined)
           assert.equal(disposed.includes(id), false)
           events.push('unmount ' + id)
         }
@@ -140,4 +143,29 @@ test('Ракурс, программы и действия определяют�
   assert.equal(poer.tour.wait({ cargo: true }), 3100)
   assert.deepEqual(poer.tour.cues.at(-1), [25000, 'home', {}])
   assert.equal(poer.actionFor({ name: 'Fairlead' }), 'winch')
+})
+
+test('Отдельная тень не удерживает карту ушедшей машины, подсветка снимается до освобождения', async () => {
+  const { session, calls } = fixture()
+  const pending = session.select('moskvich')
+  calls[0].finish()
+  await pending
+  const { poer, moskvich } = session.vehicles
+  const [mesh, copy] = poer.group.children
+  const depth = mesh.customDepthMaterial
+  const next = moskvich.group.children[0].customDepthMaterial
+  assert.ok(depth.isMeshDepthMaterial && next.isMeshDepthMaterial)
+  assert.equal(copy.customDepthMaterial, depth)
+  assert.notEqual(depth, next)
+  let freed = 0
+  depth.addEventListener('dispose', () => freed++)
+  next.addEventListener('dispose', () => freed++)
+  poer.hover('winch')
+  assert.equal(mesh.children.length, 1)
+  session.arrived('moskvich')
+  assert.equal(mesh.children.length, 0)
+  assert.equal(freed, 1)
+  assert.equal(moskvich.group.children[0].customDepthMaterial, next)
+  session.dispose()
+  assert.equal(freed, 2)
 })

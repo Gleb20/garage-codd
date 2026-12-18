@@ -95,6 +95,32 @@ export function prepare(group, length, height, width, shadow) {
   }
 }
 
+// Three's shared shadow material can keep the previous opaque map in its
+// uniforms, then upload it again after its ImageBitmap has been closed.
+// Isolate that cache per model. Keep Three's own variants for cutouts.
+function localDepth(group) {
+  const depth = new T.MeshDepthMaterial()
+  const meshes = []
+  group.traverse((mesh) => {
+    if (!mesh.isMesh || !mesh.castShadow || mesh.customDepthMaterial) return
+    const mat = mesh.material
+    if (
+      Array.isArray(mat) ||
+      mat.alphaTest ||
+      mat.alphaToCoverage ||
+      mat.displacementMap ||
+      mat.clipShadows
+    )
+      return
+    mesh.customDepthMaterial = depth
+    meshes.push(mesh)
+  })
+  return () => {
+    for (const mesh of meshes) mesh.customDepthMaterial = undefined
+    depth.dispose()
+  }
+}
+
 // GLB resources belong to the fleet session. Decorations and the shared floor
 // texture have shorter and longer lifetimes respectively.
 export function mountVehicle(car, parent, road, mirror, shadow) {
@@ -112,6 +138,7 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
   }
   try {
     if (car.mount) undo.push(car.mount(floor.root))
+    undo.push(localDepth(group))
     if (definition.reflections) undo.push(mirror.apply(group))
     undo.push(road.apply(group))
     floor.root.visible = false

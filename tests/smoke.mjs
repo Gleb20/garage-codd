@@ -29,7 +29,11 @@ try {
   })
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => {
-    if (m.type() === 'error' && !m.text().includes('503')) errors.push(m.text())
+    if (
+      (m.type() === 'error' || /WebGL: INVALID|GL_INVALID_/.test(m.text())) &&
+      !m.text().includes('503')
+    )
+      errors.push(m.text())
   })
   page.on('response', (r) => {
     if (r.status() >= 400 && !(r.url().endsWith('moskvich.glb') && r.status() === 503))
