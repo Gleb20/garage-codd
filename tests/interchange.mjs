@@ -31,9 +31,30 @@ page.on('console', (m) => {
 })
 try {
   const start = Date.now()
-  await page.goto(url + '?qa&movie')
+  await page.goto(url + '?qa&movie' + (process.env.GARAGE_REBAKE === '1' ? '&rebake' : ''))
   await page.waitForSelector('main.ready', { timeout: 24000 })
   const startup = Date.now() - start
+  const night = process.env.GARAGE_NIGHT === '1'
+  const toggle = page.getByRole('button', { name: 'Ночной режим' })
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+  if (night) {
+    if (process.env.GARAGE_PORTRAIT === '1') await toggle.tap()
+    else await toggle.click()
+    await page.waitForFunction(() => inspectPoer.roadScene.night)
+  }
+  await page.mouse.move(4, 4)
+  await page.waitForTimeout(200)
+  const header = await page.evaluate(() => {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+    return {
+      fleet: rect('.fleet').right,
+      actions: rect('.actions').left,
+      right: rect('.actions').right,
+      width: innerWidth,
+    }
+  })
+  assert.ok(header.right <= header.width && header.fleet <= header.actions, JSON.stringify(header))
+  await page.screenshot({ path: dir + 'ui.jpg', quality: 93 })
   await page.exposeFunction('save', (name, img) =>
     writeFileSync(dir + name + '.jpg', Buffer.from(img.split(',')[1], 'base64')),
   )
@@ -119,7 +140,10 @@ try {
   assert.deepEqual(layout, [0, 216, 432, 648, 864, 1080])
   const checks = await checkManeuvers(page)
   writeFileSync(dir + 'maneuvers.json', JSON.stringify(checks, null, 2))
-  writeFileSync(dir + 'poses.json', JSON.stringify({ startup, poses, errors }, null, 2))
+  writeFileSync(
+    dir + 'poses.json',
+    JSON.stringify({ startup, night, header, poses, errors }, null, 2),
+  )
   console.log({ startup, frames: poses.length, maneuvers: checks.length * 4, errors })
   assert.equal(errors.length, 0)
 } finally {

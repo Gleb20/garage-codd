@@ -3,6 +3,7 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 const url = process.env.GARAGE_URL || 'http://127.0.0.1:5189/'
+const night = process.env.GARAGE_NIGHT === '1'
 const remote = new URL(url).protocol === 'https:'
 const browser = await chromium.launch({
   channel: 'chrome',
@@ -14,7 +15,7 @@ const dir = process.env.GARAGE_QA_DIR
   ? process.env.GARAGE_QA_DIR + '/'
   : fileURLToPath(new URL('../.cache/qa/', import.meta.url))
 const errors = [],
-  checks = { browser: browser.version(), viewport: page.viewportSize(), events: [], errors }
+  checks = { night, browser: browser.version(), viewport: page.viewportSize(), events: [], errors }
 mkdirSync(dir, { recursive: true })
 page.on('pageerror', (e) => errors.push(e.message))
 page.on('console', (m) => {
@@ -45,8 +46,53 @@ const start = async (q = '') => {
   await page.goto(url + q, { timeout: remote ? 90000 : 30000 })
   await page.waitForSelector('main.ready', { timeout: remote ? 180000 : 24000 })
 }
+const toggle = page.getByRole('button', { name: 'Ночной режим' })
+async function checkNight(on) {
+  assert.equal(await toggle.getAttribute('aria-pressed'), String(on))
+  await page.waitForFunction((on) => {
+    const { roadScene, vehicles } = inspectPoer
+    return (
+      roadScene.night === on &&
+      Object.values(vehicles).every(({ group, root }) => {
+        const authored = group.getObjectByName('HeadlightsOn')
+        if (authored) return authored.visible === on
+        const lamps = root.children.filter((m) => m.name.startsWith('Running_'))
+        return lamps.length === 4 && lamps.every((m) => m.visible === on)
+      })
+    )
+  }, on)
+}
+
+// Обычный Canvas работает по demand. Диагностический ?qa рисует постоянно,
+// поэтому проверяем засыпание в реальной сессии, считая вызовы WebGL.
+async function sleepCheck() {
+  await page.evaluate(() => {
+    const gl = document.querySelector('canvas').getContext('webgl2')
+    const draw = gl.drawElements
+    window.draws = 0
+    gl.drawElements = function (...args) {
+      window.draws++
+      draw.apply(this, args)
+    }
+  })
+  await toggle.press('Enter')
+  await page.waitForFunction(() => window.draws > 0)
+  await wait(400)
+  const before = await page.evaluate(() => window.draws)
+  await wait(500)
+  const after = await page.evaluate(() => {
+    delete document.querySelector('canvas').getContext('webgl2').drawElements
+    return window.draws
+  })
+  assert.equal(after, before, 'Непрерывный рендер при неподвижной машине')
+  return { before, after }
+}
+
 try {
   await start()
+  assert.equal(await toggle.getAttribute('aria-pressed'), 'false')
+  assert.equal(await page.locator('nav button').count(), 7)
+  if (night) await toggle.press('Space')
   await wait(920)
   await shot('drive')
   await hit('cabin')
@@ -65,11 +111,18 @@ try {
   await hit('winch')
   await wait(1900)
   await shot('winch')
+  checks.sleep = [await sleepCheck(), await sleepCheck()]
+  assert.equal(await toggle.getAttribute('aria-pressed'), String(night))
+  await hit('beacon')
   await hit('display')
   await wait(2240)
   await hit('cargo')
   await wait(4050)
   await shot('cargo')
+  await hit('night')
+  for (const id of ['display', 'cargo', 'beacon'])
+    assert.equal(await page.locator('[data-id=' + id + ']').getAttribute('aria-pressed'), 'true')
+  await hit('night')
   await page.locator('.tools').click()
   await wait(1440)
   await shot('tray')
@@ -81,6 +134,7 @@ try {
   await mode('park', 'moskvich')
   await wait(650)
   await shot('moskvich')
+  assert.equal(await toggle.getAttribute('aria-pressed'), String(night))
   assert.equal(await page.locator('.tour, nav [data-id]').count(), 0)
   await hit('trip')
   await mode('drive')
@@ -127,18 +181,30 @@ try {
   })
   console.log(checks.perf)
   // Run the real timer program, including the approach and final close.
+  if (night) await hit('night')
+  await checkNight(night)
   await page.locator('.tour').click()
   await mode('park', 'poer')
   for (const id of ['beacon', 'display', 'cargo', 'right']) {
     await page.locator('button[data-id=' + id + '][aria-pressed=true]').waitFor({ timeout: 10000 })
+    if (id === 'cargo') {
+      await hit('night')
+      await checkNight(!night)
+      assert.equal(await page.locator('.tour').getAttribute('aria-pressed'), 'true')
+      await hit('night')
+      await checkNight(night)
+    }
   }
   await page.locator('.tour[aria-pressed=false]').waitFor({ timeout: 15000 })
   assert.ok(await page.evaluate(() => inspectPoer.rig.closed()))
+  await checkNight(night)
   checks.tour = true
 
   // Keep the real loader, renderer, controls and shader decorators. Step the
   // simulation explicitly so each series can be compared after its warm-up.
   await start('?qa&movie')
+  if (night) await hit('night')
+  await checkNight(night)
   checks.cycles = []
   for (const park of [false, true]) {
     if (park) await hit('trip')
@@ -157,12 +223,26 @@ try {
         await page.waitForFunction((id) => !!inspectPoer.vehicles[id], id, {
           timeout: remote ? 90000 : 20000,
         })
+        await checkNight(night)
+        if (cycle === 0 && id === 'moskvich') {
+          await page.evaluate((park) => {
+            inspectPoer.advance(0.5, { id: 'moskvich', park, name: park ? 'home' : 'drive' }, {})
+            const cars = Object.values(inspectPoer.vehicles)
+            if (cars.length !== 2 || !cars.every((c) => c.root.visible))
+              throw Error('Нет двух машин в кадре')
+          }, park)
+          await hit('night')
+          await checkNight(!night)
+          await hit('night')
+          await checkNight(night)
+        }
         const resources = await page.evaluate(
           async ({ park, id }) => {
             const { advance, vehicles, scene, camera, gl, sim, roadScene, mirror } = inspectPoer
             const req = { id, park, name: park ? 'home' : 'drive' }
             const old = vehicles[sim.current]
-            if (!old.root.visible || vehicles[id].root.visible) throw Error('Incorrect staging')
+            if (!old.root.visible || vehicles[id].root.visible !== (sim.mode === 'swap'))
+              throw Error('Incorrect staging')
             for (let n = 0; n < 10; n++) {
               advance(0.5, req, {})
               gl.render(scene, camera)

@@ -42,6 +42,16 @@ async function drive({ id, stops }) {
     check(roadScene.world.position.x === -road.x && car.root.rotation.y === road.yaw, 'поза')
   }
   const pixels = []
+  const running = []
+  const headlights = car.group.getObjectByName('HeadlightsOn')
+  const lenses = car.root.children.filter((o) => o.name.startsWith('Running_'))
+  if (headlights) check(headlights.visible === roadScene.night, 'фары Poer')
+  else
+    check(
+      lenses.length === 4 && lenses.every((l) => l.visible === roadScene.night),
+      'фары и габариты',
+    )
+
   async function capture(side) {
     const view = camera.clone()
     view.clearViewOffset()
@@ -59,20 +69,35 @@ async function drive({ id, stops }) {
         .applyQuaternion(car.root.quaternion)
       view.lookAt(0, car.height * 0.49, 0)
       gl.render(scene, view)
-      const p = lamp.getWorldPosition(lamp.position.clone()).project(view)
-      const rgba = new Uint8Array(4)
-      gpu.readPixels(
-        Math.floor(((p.x + 1) * w) / 2),
-        Math.floor(((p.y + 1) * h) / 2),
-        1,
-        1,
-        gpu.RGBA,
-        gpu.UNSIGNED_BYTE,
-        rgba,
-      )
+      function sample(target) {
+        const p = target.getWorldPosition(target.position.clone()).project(view)
+        const rgba = new Uint8Array(4)
+        gpu.readPixels(
+          Math.floor(((p.x + 1) * w) / 2),
+          Math.floor(((p.y + 1) * h) / 2),
+          1,
+          1,
+          gpu.RGBA,
+          gpu.UNSIGNED_BYTE,
+          rgba,
+        )
+        return rgba
+      }
+      const rgba = sample(lamp)
       const [r, g, b] = rgba
       check(r > 230 && g > 125 && g < 215 && b < 85, lamp.name + ' RGB ' + rgba)
       pixels.push({ name: lamp.name, r, g, b })
+      if (roadScene.night) {
+        for (const target of lenses.filter((o) => o.name.endsWith(side) && o.position.z * z > 0)) {
+          const rgb = sample(target)
+          const [red, green, blue] = rgb
+          check(
+            z < 0 ? red > 215 && green > 215 && blue > 215 : red > 230 && green < 100 && blue < 90,
+            target.name + ' RGB ' + rgb,
+          )
+          running.push({ name: target.name, rgb: Array.from(rgb) })
+        }
+      }
       await window.save(id + '-' + lamp.name, gl.domElement.toDataURL('image/jpeg', 0.95))
     }
     const sign = side === 'right' ? 1 : -1
@@ -114,5 +139,6 @@ async function drive({ id, stops }) {
     }
   }
   check(pixels.length === 4, 'видимость четырёх рассеивателей')
-  return { id, stops, pixels }
+  if (roadScene.night && !headlights) check(running.length === 4, 'видимость фар и габаритов')
+  return { id, stops, pixels, running }
 }

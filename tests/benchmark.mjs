@@ -291,6 +291,10 @@ async function run(dpr) {
       'first model frame, ms',
       await page.evaluate(() => window.bench.modelFrameMs),
     )
+    if (process.env.GARAGE_NIGHT === '1') {
+      await page.locator('[data-id=night]').click()
+      await page.waitForFunction(() => inspectPoer.roadScene.night)
+    }
     const { readings, ...metrics } = await page.evaluate(scenario)
     assert.deepEqual(errors, [])
     const phases = Object.fromEntries(Object.entries(readings).map(([k, v]) => [k, summarize(v)]))
@@ -304,6 +308,7 @@ async function run(dpr) {
 const html = await readFile(resolve(root, 'index.html'))
 const report = {
   date: new Date().toISOString(),
+  night: process.env.GARAGE_NIGHT === '1',
   indexSha256: createHash('sha256').update(html).digest('hex'),
   viewport,
   scenario: '?qa, fresh Chrome per DPR, real rAF intervals, warm road, all renderer passes',
