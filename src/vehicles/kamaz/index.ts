@@ -5,8 +5,10 @@ import type { VehicleDefinition } from '../types.ts'
 export const kamaz = {
   id: 'kamaz',
   title: 'КамАЗ 43502',
+  service: 'Дорожный патруль',
   shortName: 'КамАЗ',
   model: 'fleet/kamaz.glb',
+  download: 'kamaz.glb',
   route: 'road',
   dimensions: { length: 6.981865, width: 2.754371, height: 3.292641 },
   chassis: {

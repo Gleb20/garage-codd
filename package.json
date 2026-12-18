@@ -26,6 +26,7 @@
     "format": "prettier --write src tests/*.mjs",
     "bake:road": "node tools/bake-road.mjs",
     "fleet:build": "node tools/fleet/build.mjs",
+    "fleet:thumbnails": "node tools/fleet/thumbnails.mjs",
     "fleet:verify": "node tools/fleet/verify.mjs",
     "test:smoke": "node tests/smoke.mjs"
   },

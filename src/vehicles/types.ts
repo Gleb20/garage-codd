@@ -48,6 +48,7 @@ export type Selection = { name: string; active: EquipmentState }
 export interface VehicleDefinition {
   id: string
   title: string
+  service: string
   shortName: string
   model: string
   route: 'road' | 'cycle' | 'water'

@@ -16,6 +16,7 @@ import type { VehicleDefinition } from '../types.ts'
 export const poer = {
   id: 'poer',
   title: 'Great Wall Poer',
+  service: 'Дорожный патруль',
   shortName: 'Poer',
   model: 'Poer.glb',
   route: 'road',
