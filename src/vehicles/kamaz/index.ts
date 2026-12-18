@@ -1,5 +1,6 @@
 import { fourWheels, rollingRig } from '../wheels.ts'
-import { exterior } from '../../camera/views.ts'
+import { Siren, Anchor } from 'lucide-react'
+import { cue, exterior } from '../../camera/views.ts'
 import type { VehicleDefinition } from '../types.ts'
 export const kamaz = {
   id: 'kamaz',
@@ -58,7 +59,24 @@ export const kamaz = {
     },
   },
   createRig: rollingRig,
-  points: {},
+  points: {
+    lightbar: {
+      label: 'Сигнальная балка',
+      icon: Siren,
+      view: 'lightbar',
+      node: 'Body',
+      position: [-0.26, 3.125, -2.27],
+      description: 'Оранжевая балка закреплена на раме над кабиной КамАЗа.',
+    },
+    hook: {
+      label: 'Передний крюк',
+      icon: Anchor,
+      view: 'hook',
+      node: 'Body',
+      position: [-0.025, 0.75, -3.49],
+      description: 'Буксировочный крюк расположен по центру переднего бампера, под табличкой ЦОДД.',
+    },
+  },
   seats: {
     driver: {
       hat: 'cap',
@@ -71,7 +89,10 @@ export const kamaz = {
       rightFoot: [-0.546, 1.358, -2.99],
     },
   },
-  views: exterior,
-  actions: [],
+  views: {
+    ...exterior,
+    lightbar: { ...cue([0, 3.07, -2.24], -2.68, 0.22, 2.3, 1.56), local: true },
+    hook: { ...cue([-0.025, 0.78, -3.46], -2.79, 0.14, 1.18, 0.95), local: true },
+  },
   clips: [],
 } as const satisfies VehicleDefinition

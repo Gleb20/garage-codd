@@ -43,9 +43,68 @@ export const poer = {
   reflections: true,
   download: 'Great-Wall-Poer.glb',
   points: {
-    winch: { position: [0, 0.543, -2.525], view: 'winch', action: 'winch' },
-    cargo: { position: [0, 1.24, 2.01], view: 'cargo', action: 'cargo' },
-    display: { position: [0, 2.1, 1.55], view: 'display', action: 'display' },
+    cargo: {
+      label: 'Багажник',
+      icon: PackageOpen,
+      view: 'cargo',
+      node: 'HatchHinge',
+      position: [0, -0.381, 0.163],
+      description:
+        'Сначала поднимается створка, затем опускается борт и выезжает платформа с инструментами.',
+      action: ['Открыть', 'Закрыть'],
+    },
+    left: {
+      label: 'Левый люк',
+      icon: PanelLeftOpen,
+      view: 'left',
+      node: 'SideLeftHinge',
+      position: [-0.105, -0.34, 0.03],
+      description: 'Подъёмная створка открывает доступ к оборудованию со стороны водителя.',
+      action: ['Открыть', 'Закрыть'],
+    },
+    right: {
+      label: 'Правый люк',
+      icon: PanelRightOpen,
+      view: 'right',
+      node: 'SideRightHinge',
+      position: [0.105, -0.34, 0.03],
+      description: 'Оборудование можно достать со стороны обочины, не открывая задний борт.',
+      action: ['Открыть', 'Закрыть'],
+    },
+    display: {
+      label: 'Табло',
+      icon: MonitorUp,
+      view: 'display',
+      node: 'DisplayHinge',
+      position: [-0.55, 0.06, 1.31],
+      description: 'Табло поднимается над кузовом и предупреждает водителей о помехе впереди.',
+      action: ['Поднять', 'Сложить'],
+    },
+    beacon: {
+      label: 'Маячки',
+      icon: Siren,
+      view: 'beacon',
+      node: 'BeaconLenses',
+      position: [-0.38, 1.973, 0.216],
+      description: 'Оранжевые вспышки помогают заметить машину патруля на дороге.',
+      action: ['Включить', 'Выключить'],
+    },
+    winch: {
+      label: 'Лебёдка',
+      icon: Anchor,
+      view: 'winch',
+      node: 'Fairlead',
+      position: [0.04, 0.57, -2.741],
+      description: 'Под передним бампером видны направляющая троса лебёдки и крюк.',
+    },
+    cabin: {
+      label: 'Салон',
+      icon: Armchair,
+      view: 'cabin',
+      node: 'Glass',
+      position: [-0.27, 1.47, -1.251],
+      description: 'Вид с переднего ряда. Чтобы осмотреться, потяните мышью или пальцем.',
+    },
   },
   seats: {
     driver: {
@@ -61,15 +120,6 @@ export const poer = {
   },
   tour: { cues: tourCues, wait: (active) => (active.cargo ? 3100 : active.display ? 800 : 0) },
   views,
-  actions: [
-    ['cargo', 'Багажник', PackageOpen],
-    ['left', 'Левый люк', PanelLeftOpen],
-    ['right', 'Правый люк', PanelRightOpen],
-    ['display', 'Табло', MonitorUp],
-    ['beacon', 'Маячки', Siren],
-    ['winch', 'Лебёдка', Anchor],
-    ['cabin', 'Салон', Armchair],
-  ],
   actionFor,
   highlight(part, id) {
     const role = actionFor(part)
@@ -82,7 +132,6 @@ export const poer = {
     labels: ['Инструменты крупно', 'К багажнику'],
   },
   select(id, { name, active }) {
-    if (id === 'winch' || id === 'cabin') return { name: name === id ? 'home' : id, active }
     if (id === 'tools') return { name: name === id ? 'cargo' : id, active }
     const on = !active[id]
     let view = id

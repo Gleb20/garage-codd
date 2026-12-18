@@ -8,7 +8,7 @@ export function cue(
 ) {
   return { target: new Vector3(...target), azimuth, elevation, radius, width }
 }
-export type Views = Record<string, ReturnType<typeof cue>>
+export type Views = Record<string, ReturnType<typeof cue> & { local?: boolean }>
 export const exterior = {
   drive: cue([0, 0.94, 0], 2.61, 0.062, 9.12, 6.45),
   approach: cue([0, 0.98, 0], 2.96, 0.14, 9.75, 7.1),

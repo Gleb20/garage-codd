@@ -4,7 +4,6 @@ import type { Views } from '../camera/views.ts'
 import type { LucideIcon } from 'lucide-react'
 
 export type EquipmentState = Readonly<Record<string, boolean>>
-export type VehicleAction = readonly [key: string, label: string, icon: LucideIcon]
 type Position = readonly [x: number, y: number, z: number]
 export type Indicator = 'left' | 'right'
 type LampPair = Record<Indicator, Position> & {
@@ -14,7 +13,15 @@ type LampPair = Record<Indicator, Position> & {
   tilt: number
 }
 export type LampLayout = { front: LampPair; rear: LampPair }
-type Point = { position: Position; view: string; action?: string }
+export type EquipmentPoint = {
+  node: string
+  position: Position
+  view: string
+  label: string
+  description: string
+  icon: LucideIcon
+  action?: readonly [enable: string, disable: string]
+}
 export type Column = {
   parent: string
   center: Position
@@ -48,7 +55,6 @@ export interface VehicleDefinition {
   indicators?: LampLayout
   runningLights?: LampLayout
   views: Views
-  actions: readonly VehicleAction[]
   actionFor?: (part: Object3D) => string | undefined
   highlight?: (part: Object3D, action: string) => boolean
   select?: (action: string, previous: Selection) => Selection | undefined
@@ -59,7 +65,7 @@ export interface VehicleDefinition {
     labels: readonly [string, string]
   }
   clips: readonly string[]
-  points: Readonly<Record<string, Point>>
+  points: Readonly<Record<string, EquipmentPoint>>
   seats: Readonly<Record<string, Seat>>
   tour?: Tour
   download?: string

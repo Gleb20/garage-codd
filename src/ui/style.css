@@ -660,3 +660,17 @@ nav button {
     gap: 3px;
   }
 }
+
+.equipment-list:has(> :last-child:nth-child(-n + 2)) {
+  display: flex;
+  width: fit-content;
+}
+.equipment-list:has(> :last-child:nth-child(-n + 2)) button {
+  flex-direction: row;
+  padding: 0 12px;
+  height: 44px;
+  font-size: 13px;
+}
+.equipment-list:has(> :last-child:nth-child(-n + 2)) svg {
+  width: 18px;
+}

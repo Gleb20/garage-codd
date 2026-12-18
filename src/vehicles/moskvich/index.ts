@@ -1,5 +1,6 @@
 import { fourWheels, rollingRig } from '../wheels.ts'
-import { exterior } from '../../camera/views.ts'
+import { Siren } from 'lucide-react'
+import { cue, exterior } from '../../camera/views.ts'
 import type { VehicleDefinition } from '../types.ts'
 export const moskvich = {
   id: 'moskvich',
@@ -57,7 +58,16 @@ export const moskvich = {
     },
   },
   createRig: rollingRig,
-  points: {},
+  points: {
+    lightbar: {
+      label: 'Сигнальная балка',
+      icon: Siren,
+      view: 'lightbar',
+      node: 'Body',
+      position: [-0.32, 1.775, 0.51],
+      description: 'На крыше Москвича установлена бело-зелёная балка с двумя секциями.',
+    },
+  },
   seats: {
     driver: {
       hat: 'cap',
@@ -70,7 +80,9 @@ export const moskvich = {
       rightFoot: [-0.253, 0.42, -0.689],
     },
   },
-  views: exterior,
-  actions: [],
+  views: {
+    ...exterior,
+    lightbar: { ...cue([0, 1.7, 0.57], -2.55, 0.28, 2.45, 1.95), local: true },
+  },
   clips: [],
 } as const satisfies VehicleDefinition

@@ -76,7 +76,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
           to.width / ((2 * Math.tan(MathUtils.degToRad(fov / 2)) * size.width) / size.height),
         )
     const end = to.target.clone()
-    end.y += raise
+    if (!to.local) end.y += raise
     const duration =
       seconds || (inside || leaving ? 1.66 : 0) || Math.min(1.75, 0.88 + Math.abs(az) * 0.3)
     const moving = ['merge', 'return', 'depart'].includes(name)

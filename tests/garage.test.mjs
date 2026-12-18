@@ -14,8 +14,7 @@ test('Playable assets have complete animation and camera definitions', () => {
     assert.equal(buffer.toString('utf8', 0, 4), 'glTF')
     const gltf = JSON.parse(buffer.toString('utf8', 20, 20 + buffer.readUInt32LE(12)))
     assert.deepEqual((gltf.animations || []).map((a) => a.name).sort(), [...vehicle.clips].sort())
-    for (const [key] of vehicle.actions) assert.ok(vehicle.views[key], key)
-    const { chassis, dimensions, seats, points, tour, views, actions } = vehicle
+    const { chassis, dimensions, seats, points, tour, views } = vehicle
     assert.ok(Object.values(dimensions).every((n) => Number.isFinite(n) && n > 0))
     assert.ok(Number.isFinite(chassis.wheelbase) && chassis.wheelbase >= 0)
     const wheels = gltf.nodes.filter(
@@ -25,10 +24,9 @@ test('Playable assets have complete animation and camera definitions', () => {
     assert.equal(new Set(chassis.pivots).size, chassis.pivots.length)
     for (const w of wheels) assert.ok((chassis.radius ?? w.extras?.radius) > 0)
     assert.ok(!gltf.meshes.some(isWheelPivot))
-    const keys = new Set(actions.map(([key]) => key))
-    assert.equal(actions.length, keys.size)
-    for (const { view, action, position } of Object.values(points)) {
-      assert.ok(views[view] && (!action || keys.has(action)))
+    const keys = new Set(Object.keys(points).filter((id) => points[id].action))
+    for (const { view, position } of Object.values(points)) {
+      assert.ok(views[view])
       assert.ok(position.every(Number.isFinite))
     }
     for (const seat of Object.values(seats)) {

@@ -10,7 +10,7 @@ import { traffic } from '../src/simulation/traffic.ts'
 test('Фары, колёса и руль недоступны из действий, деталей и показа', async () => {
   const hidden = ['lights', 'wheels', 'steer']
   for (const model of fleet) {
-    for (const [id] of model.actions) assert.ok(!hidden.includes(id))
+    for (const id of Object.keys(model.points)) assert.ok(!hidden.includes(id))
     for (const [, view, active] of model.tour?.cues ?? [])
       for (const key of [view, ...Object.keys(active)]) assert.ok(!hidden.includes(key))
     if (model.actionFor) {

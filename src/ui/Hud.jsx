@@ -1,3 +1,4 @@
+import { EquipmentList } from './EquipmentList.tsx'
 import React from 'react'
 import { fleet, primary, vehicleById } from '../vehicles/registry.ts'
 import {
@@ -40,7 +41,8 @@ export function Hud({ controls, speedRef }) {
     change,
     rear,
   } = controls
-  const { actions: items, detail } = model
+  const { points, detail } = model
+  const hasActions = Object.values(points).some((point) => point.action)
   const other = fleet.find((v) => v !== primary && v.id !== current)
   return (
     <footer>
@@ -77,7 +79,7 @@ export function Hud({ controls, speedRef }) {
         </button>
       ) : (
         !switching &&
-        items.length > 0 &&
+        hasActions &&
         !tour &&
         (mode === 'drive' || mode === 'enter' || request.name === 'home') && (
           <div className="hint">
@@ -91,29 +93,17 @@ export function Hud({ controls, speedRef }) {
           </div>
         )
       )}
-      {items.length ? (
-        <nav aria-label={'Действия — ' + model.title}>
-          {items.map(([id, text, Icon]) => (
-            <button
-              key={id}
-              disabled={!ok || switching}
-              data-id={id}
-              aria-pressed={active[id] ?? id === request.name}
-              className={id === hover ? 'linked' : ''}
-              onMouseEnter={() => setHover(id)}
-              onMouseLeave={() => setHover(null)}
-              onFocus={(e) => {
-                if (e.target.matches(':focus-visible')) setHover(id)
-              }}
-              onBlur={() => setHover(null)}
-              onClick={() => handle(id)}
-            >
-              <Icon />
-              <span>{text}</span>
-            </button>
-          ))}
-        </nav>
-      ) : (
+      <EquipmentList
+        points={points}
+        title={model.title}
+        active={active}
+        view={request.name}
+        disabled={!ok || switching}
+        hover={hover}
+        onHover={setHover}
+        onSelect={handle}
+      />
+      {!hasActions && (
         <div className="other">
           <button disabled={switching || pending === primary.id} onClick={() => change(primary.id)}>
             <ArrowLeft />К пикапу

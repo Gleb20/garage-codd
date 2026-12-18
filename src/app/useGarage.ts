@@ -1,3 +1,4 @@
+import { selectEquipment } from '../vehicles/equipment.ts'
 import type { Request, Mode } from '../simulation/traffic.ts'
 import type { EquipmentState } from '../vehicles/types.ts'
 import { useState, useEffect, useRef } from 'react'
@@ -90,12 +91,9 @@ export function useGarage() {
       play(!tour)
       return
     }
-    if (id !== model.detail?.action && !model.actions.some(([key]) => key === id)) return
+    const selection = selectEquipment(model, id, { name: request.name, active })
+    if (!selection) return
     play(false)
-    const selection = model.select?.(id, { name: request.name, active }) ?? {
-      name: id,
-      active: { ...active, [id]: !active[id] },
-    }
     toggle(selection.active)
     focus({ name: selection.name })
   }
