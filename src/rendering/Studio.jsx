@@ -66,6 +66,8 @@ function startup(start, fail) {
 
 export default function Studio({
   speedRef,
+  hotspotRef,
+  inspect,
   night,
   selectRef,
   active,
@@ -178,7 +180,7 @@ export default function Studio({
   useLayoutEffect(() => {
     state.current?.ctrl.resize(size)
   }, [size])
-  useLayoutEffect(() => invalidate(), [request, hover, active])
+  useLayoutEffect(() => invalidate(), [request, hover, active, inspect])
   useLayoutEffect(() => {
     currentCar()?.hover(hover)
   }, [hover, request.id])
@@ -207,10 +209,19 @@ export default function Studio({
   }
   useFrame((_, d) => {
     if (!movie) advance(Math.min(0.09, d), request, active)
+    const place = hotspotRef.current
+    if (!place) return
+    const sim = state.current?.sim
+    const points =
+      sim?.inspectable && sim.current === request.id
+        ? currentCar().project(camera, size.width, size.height)
+        : []
+    place(points)
   })
   function part(object) {
     const car = currentCar()
     if (!car || request.name === 'cabin' || request.id !== state.current.sim.current) return
+    if (state.current.sim.mode !== 'drive' && !inspect) return
     for (let node = object; node; node = node.parent)
       if (node === car.group) return car.definition.actionFor?.(object)
   }

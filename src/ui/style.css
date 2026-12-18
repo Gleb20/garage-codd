@@ -674,3 +674,41 @@ nav button {
 .equipment-list:has(> :last-child:nth-child(-n + 2)) svg {
   width: 18px;
 }
+
+.hotspots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+.hotspots button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  touch-action: none;
+}
+.hotspots [hidden] {
+  display: none;
+}
+.hotspots svg {
+  background: #101820eb;
+  border: 2px solid white;
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  padding: 3px;
+  box-shadow: 0 2px 8px #08112061;
+}
+.hotspots [aria-pressed] svg {
+  background: var(--signal);
+  color: #142218;
+  stroke-width: 2.5;
+}
+.hotspots button:hover svg,
+.hotspots button:focus-visible svg {
+  background: white;
+  color: #142218;
+}

@@ -2,9 +2,14 @@ import React, { Suspense, useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { NeutralToneMapping, PCFShadowMap } from 'three'
 import { Header } from '../ui/Header'
+import { Hotspots } from '../ui/Hotspots.tsx'
 import { Hud } from '../ui/Hud'
 import { useGarage } from './useGarage'
 import Studio from '../rendering/Studio'
+
+function modeReady({ mode, park, switching, pending, tour }) {
+  return mode === 'park' && park && !switching && !pending && !tour
+}
 
 const debug = new URLSearchParams(location.search).has('qa')
 class Boundary extends React.Component {
@@ -26,6 +31,9 @@ class Boundary extends React.Component {
 export default function App() {
   const controls = useGarage()
   const speedRef = useRef(null)
+  const hotspotRef = useRef(null)
+  const inspect = modeReady(controls) && controls.request.name !== 'cabin'
+  const gesture = useRef(null)
   const {
     mode,
     current,
@@ -46,7 +54,23 @@ export default function App() {
       <div
         className="stage"
         onWheel={() => play(false)}
-        onPointerDown={() => play(false)}
+        onPointerDownCapture={(e) => {
+          gesture.current = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null
+          play(false)
+        }}
+        onPointerMoveCapture={(e) => {
+          const start = gesture.current
+          if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 5)
+            gesture.current = null
+        }}
+        onPointerCancelCapture={() => {
+          gesture.current = null
+        }}
+        onClickCapture={(e) => {
+          // Клавиатурный click не имеет соответствующего pointerdown.
+          if (e.detail && !gesture.current) e.stopPropagation()
+          gesture.current = null
+        }}
         onPointerLeave={() => setHover(null)}
       >
         <Boundary>
@@ -67,6 +91,8 @@ export default function App() {
               <Studio
                 {...{
                   speedRef,
+                  hotspotRef,
+                  inspect,
                   night: controls.night,
                   selectRef: controls.selectRef,
                   active,
@@ -82,6 +108,14 @@ export default function App() {
               />
             </Suspense>
           </Canvas>
+          {inspect && (
+            <Hotspots
+              ref={hotspotRef}
+              points={controls.model.points}
+              active={active}
+              onSelect={handle}
+            />
+          )}
           {!ok && (
             <div className="loading">
               <span />

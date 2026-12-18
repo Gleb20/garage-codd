@@ -167,6 +167,9 @@ export function traffic(
     get current() {
       return current
     },
+    get inspectable() {
+      return phase === 'park' && boarding === 0
+    },
     get mode() {
       return phase
     },

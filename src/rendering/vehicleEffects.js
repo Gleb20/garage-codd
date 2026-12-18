@@ -1,3 +1,4 @@
+import { bindHotspots } from './hotspots.ts'
 import { createCrew } from '../crew/crew.ts'
 import { turnSignals, runningLights } from './turnSignals.ts'
 import * as T from 'three'
@@ -164,6 +165,7 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
     return {
       ...car,
       root: floor.root,
+      project: bindHotspots(group, definition.points),
       indicate: lamps?.indicate,
       setNight,
       showCrew: driver?.show,

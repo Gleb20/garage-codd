@@ -32,7 +32,8 @@ function fixture() {
       length: 4,
       width: 2,
       height: 2,
-      definition: vehicleById[id],
+      // Тестовая модель состоит из двух сеток без оснащения реальной GLB.
+      definition: { ...vehicleById[id], points: {} },
       mount() {
         return () => {
           assert.deepEqual([mat.customProgramCacheKey, mat.onBeforeCompile], original)
