@@ -15,6 +15,7 @@ type LampPair = Record<Indicator, Position> & {
 export type LampLayout = { front: LampPair; rear: LampPair }
 export type EquipmentPoint = {
   node: string
+  bounds?: readonly [min: Position, max: Position]
   position: Position
   view: string
   label: string

@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fleet, primary } from '../src/vehicles/registry.ts'
-import { selectEquipment } from '../src/vehicles/equipment.ts'
+import { Vector3 } from 'three'
+import { pointAtHit, selectEquipment } from '../src/vehicles/equipment.ts'
 import { geometry } from './vehicle.mjs'
 
 test('Точки привязаны к реальным узлам парка, действия есть только у механизмов и маячков', async () => {
@@ -46,4 +47,17 @@ test('Совместный показ табло и платформы сохр�
     name: 'cargo',
     active: { cargo: true, display: false },
   })
+})
+
+test('На общей сетке кузова зоны выбора локальны даже после поворота', async () => {
+  for (const model of fleet.slice(1)) {
+    const [, car] = await geometry(model)
+    car.root.rotation.y = 1.2
+    for (const [id, p] of Object.entries(model.points)) {
+      const body = car.group.getObjectByName(p.node)
+      const hit = body.localToWorld(new Vector3(...p.position))
+      assert.equal(pointAtHit(model, body.children[0], hit), id)
+      assert.equal(pointAtHit(model, body.children[0], new Vector3()), undefined)
+    }
+  }
 })

@@ -1,3 +1,4 @@
+import type { Object3D, Vector3 } from 'three'
 import type { Selection, VehicleDefinition } from './types.ts'
 
 export function selectEquipment(model: VehicleDefinition, id: string, previous: Selection) {
@@ -14,4 +15,20 @@ export function selectEquipment(model: VehicleDefinition, id: string, previous: 
       active: { ...active, [id]: !active[id] },
     }
   )
+}
+
+// На общей сетке кузова выбираем только участок детали в системе её узла.
+export function pointAtHit(model: VehicleDefinition, object: Object3D, hit: Vector3) {
+  const part = model.actionFor?.(object)
+  if (part) return part
+  for (const [id, point] of Object.entries(model.points)) {
+    if (!point.bounds) continue
+    const [min, max] = point.bounds
+    for (let node: Object3D | null = object; node; node = node.parent) {
+      if (node.name !== point.node) continue
+      const local = node.worldToLocal(hit.clone())
+      if (min.every((lo, i) => lo <= local.getComponent(i) && local.getComponent(i) <= max[i]))
+        return id
+    }
+  }
 }

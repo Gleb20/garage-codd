@@ -15,6 +15,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
   // between the front seats and allow the passenger to look around instead.
   const canvas = ctrl.domElement
   let exchanging = false
+  let leavingCabin = false
   let seated = false,
     drag = null,
     yaw = 0,
@@ -50,6 +51,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
   }
   function focus(name, instant = false, seconds) {
     const leaving = seated
+    leavingCabin = leaving
     const gaze = camera.quaternion.clone()
     seated = false
     ctrl.enabled = !exchanging
@@ -170,6 +172,9 @@ export function cameraRig(ctrl, camera, size, cameras) {
   focus('drive', true)
   return {
     focus,
+    get inside() {
+      return seated || current === 'cabin' || (leavingCabin && !!flight)
+    },
     exchange(active) {
       // A pointer-down cancels an OrbitControls flight even without dragging.
       // Keep the side view locked until the incoming vehicle has reached centre.

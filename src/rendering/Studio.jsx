@@ -1,3 +1,4 @@
+import { pointAtHit } from '../vehicles/equipment.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -213,17 +214,20 @@ export default function Studio({
     if (!place) return
     const sim = state.current?.sim
     const points =
-      sim?.inspectable && sim.current === request.id
+      sim?.inspectable && !state.current.ctrl.inside && sim.current === request.id
         ? currentCar().project(camera, size.width, size.height)
         : []
     place(points)
   })
-  function part(object) {
+  function part({ object, point }) {
     const car = currentCar()
     if (!car || request.name === 'cabin' || request.id !== state.current.sim.current) return
-    if (state.current.sim.mode !== 'drive' && !inspect) return
-    for (let node = object; node; node = node.parent)
-      if (node === car.group) return car.definition.actionFor?.(object)
+    if (state.current.ctrl.inside) return
+    if (state.current.sim.mode !== 'drive' && !(inspect && state.current.sim.inspectable)) return
+    for (let node = object; node; node = node.parent) {
+      if (!node.visible) return
+      if (node === car.group) return pointAtHit(car.definition, object, point)
+    }
   }
   return (
     <>
@@ -248,7 +252,7 @@ export default function Studio({
         onPointerMove={(e) => {
           if (e.pointerType === 'touch' || e.buttons) return
           e.stopPropagation()
-          const k = part(e.object)
+          const k = part(e)
           setHover(k || null)
           gl.domElement.style.cursor = k ? 'pointer' : 'grab'
         }}
@@ -268,7 +272,7 @@ export default function Studio({
             Math.hypot(e.clientX - last.current[0], e.clientY - last.current[1]) > 5
           )
             return
-          const id = part(e.object)
+          const id = part(e)
           if (id) handle(id)
         }}
       />
