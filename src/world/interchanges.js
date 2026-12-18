@@ -1,18 +1,18 @@
 import * as T from 'three'
-import { batches } from './batches'
+import { batches } from './batches.js'
 
 // Horizontal alignments in section coordinates. A section is 216 m along Z.
 // The outer exits descend to grade beyond the urban foreground. No meshes
 // or markings are moved independently when the section wraps.
 const layouts = {
-  0: {
+  stack: {
     spans: [
       [10.8, 9.15, (x) => -9.5 - 11.7 * Math.tanh((x - 5) / 41), '#537989'],
       [10.3, 17.05, (x) => -5 + 16 * Math.tanh((x + 17) / 38), '#497083'],
     ],
     loop: [-131, -2, 67],
   },
-  2: {
+  paired: {
     spans: [-6.5, 6.5].map((d) => [
       10.1,
       9.35,
@@ -21,7 +21,7 @@ const layouts = {
     ]),
     feeders: true,
   },
-  4: {
+  arch: {
     spans: [[13.4, 9.15, (x) => 1 + 16 * Math.tanh((x - 39) / 48), '#366586']],
     loop: [-123, -14, 59],
   },
@@ -384,11 +384,11 @@ function feeder(shape, batch, side, span) {
 }
 
 /** Return one [x,z,width,asphalt height] polyline per continuous alignment. */
-export function interchange(parent, m, k) {
-  const plan = layouts[k]
+export function interchange(parent, m, { index, interchange: kind }) {
+  const plan = layouts[kind]
   if (!plan) return []
   const group = new T.Group()
-  group.name = 'Развязка ' + (k / 2 + 1)
+  group.name = 'Развязка ' + (index / 2 + 1)
   parent.add(group)
   const batch = batches(group, m),
     shape = structure(group, m)
@@ -412,11 +412,15 @@ export function interchange(parent, m, k) {
       }
       for (let x = -146; x <= 147; x += 27) {
         if (plan.feeders && x < -120) continue
-        if ((k === 0 && i === 0 && x > -52 && x < 18) || (k === 4 && x > -48 && x < 28)) continue
+        if (
+          (kind === 'stack' && i === 0 && x > -52 && x < 18) ||
+          (kind === 'arch' && x > -48 && x < 28)
+        )
+          continue
         const p = path.find((a) => a.x >= x)
-        lamp(batch, p, k === 2 && i === 1 ? 1 : -1)
+        lamp(batch, p, kind === 'paired' && i === 1 ? 1 : -1)
       }
-      if (k === 4) arch(shape, batch, path)
+      if (kind === 'arch') arch(shape, batch, path)
     }
   })
   if (plan.feeders)

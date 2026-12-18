@@ -1,6 +1,7 @@
-import { batches } from './batches'
-import { edge } from './roadbed'
-import { random } from './surfaces'
+import { block, halfBlock } from './ring.ts'
+import { batches } from './batches.js'
+import { edge } from './roadbed.js'
+import { random } from './surfaces.js'
 
 const steel = '#9ea9b1',
   dark = '#4f5c66',
@@ -65,20 +66,20 @@ function portal({ box, pole, face }, m, z, k) {
   }
 }
 
-export function mainline(parent, m, k) {
+export function mainline(parent, m, { index: k, interchange }) {
   const b = batches(parent, m),
     { box, face, pole } = b
-  box(-17, 0.39, 0, 0.57, 0.78, 216, '#938f87')
-  box(-17, 0.8, 0, 0.42, 0.058, 216, '#d0cdc3')
+  box(-17, 0.39, 0, 0.57, 0.78, block, '#938f87')
+  box(-17, 0.8, 0, 0.42, 0.058, block, '#d0cdc3')
   rail(
     b,
     [
-      [-16.59, -108],
-      [-16.59, 108],
+      [-16.59, -halfBlock],
+      [-16.59, halfBlock],
     ],
     -1,
   )
-  const reach = k === 2 ? 66 : 108
+  const reach = interchange === 'paired' ? 66 : halfBlock
   rail(
     b,
     [
@@ -87,12 +88,12 @@ export function mainline(parent, m, k) {
     ],
     -1,
   )
-  for (let z = -90; z < 108; z += 36) {
-    if (k % 2 === 0 && Math.abs(z) < 29) continue
+  for (let z = -90; z < halfBlock; z += 36) {
+    if (interchange && Math.abs(z) < 29) continue
     lightPole(b, -17, z, 11.5, true)
   }
   // Signs across the through lanes stay outside the bridge envelopes.
-  if (k % 2) portal(b, m, 3, k)
+  if (!interchange) portal(b, m, 3, k)
   else {
     // Distance markers on the median. No exit signs on uninterrupted verges.
     pole(-17, 1.75, 41, 0.064, 2.1, 0.064, steel)
@@ -115,8 +116,8 @@ export function roadside(parent, m, k, exit) {
     r = random(512 + k)
   if (!exit) {
     rail(b, [
-      [3.71, -108],
-      [3.71, 108],
+      [3.71, -halfBlock],
+      [3.71, halfBlock],
     ])
     for (let z = -66; z <= 66; z += 44) lightPole(b, 4.72, z, 10.6, false)
     for (let i = 0; i < 50; i++) {
@@ -138,7 +139,7 @@ export function roadside(parent, m, k, exit) {
           const [x, z] = edge(from + Math.sign(to - from) * i, offset)
           return [x, z * side]
         })
-      rail(b, [[3.71, 108 * side], [3.71, 91 * side], ...flank(88, 26, 3.16)])
+      rail(b, [[3.71, halfBlock * side], [3.71, 91 * side], ...flank(88, 26, 3.16)])
       rail(b, flank(63, 26, -3.16), -1)
       box(4.44, 0.43, side * 62.23, 1.39, 0.86, 2.98, '#ebaa19')
       for (let j = 0; j < 3; j++) box(4.44, 0.4, side * (61.03 + j), 1.42, 0.71, 0.24, dark)

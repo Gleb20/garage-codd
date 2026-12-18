@@ -1,4 +1,4 @@
-import { block } from '../simulation/journey.ts'
+import { block } from '../world/ring.ts'
 import { Vector3, Euler, Spherical, MathUtils } from 'three'
 
 const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))

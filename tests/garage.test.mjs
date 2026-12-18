@@ -45,7 +45,7 @@ test('Playable assets have complete animation and camera definitions', () => {
 })
 test('There are three baked shadow maps per section', () => {
   const bytes = gunzipSync(readFileSync('assets/environment/road-shadows.bin'))
-  const masks = unpack(bytes, 6)
+  const masks = unpack(bytes)
   assert.equal(masks.length, 6)
   for (const m of masks) {
     for (const texture of [m.bridge, ...m.sides]) {

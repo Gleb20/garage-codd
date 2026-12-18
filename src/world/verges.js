@@ -159,13 +159,12 @@ function barrier(b, m, x, runs, palette) {
   }
 }
 
-export function verges(parent, m, k) {
+export function verges(parent, m, { index: k, interchange }) {
   const b = batches(parent, m),
     { box, face } = b
   const r = random(7543 + 319 * k)
-  const loop = k % 2 === 0
-  const reach = k === 2 ? 56 : 84 - 6 * k
-  const left = loop
+  const reach = interchange === 'paired' ? 56 : 84 - 6 * k
+  const left = interchange
     ? [
         [-reach, -reach + 8, 3, 0.75],
         [-reach + 8, -36, 4, 1.25],
@@ -227,8 +226,8 @@ export function verges(parent, m, k) {
       c = sign * 97
     belt(1, 85, 106, a, c, 13, 9, 17)
     belt(1, 79, 85, a, c, 11, 2, 6)
-    if (k === 2) continue
-    if (loop) {
+    if (interchange === 'paired') continue
+    if (interchange) {
       // Low scrub between the screen and the inner edge of the ramp.
       belt(-1, 44, 51, a, c, 21, 1.3, 3.8)
     } else {

@@ -1,7 +1,7 @@
 import { unpack } from './masks.ts'
 import * as T from 'three'
 import { facade, foliage, sign, parking } from './surfaces'
-import { block, lane } from '../simulation/journey.ts'
+import { sectors, ownsTile, lane, ground, relativeZ, serviceActive } from './ring.ts'
 import { interchange } from './interchanges'
 import { mainline, roadside } from './furniture'
 import { parkingLot } from './parking'
@@ -9,9 +9,6 @@ import { verges } from './verges'
 import { sideLight, underpass } from './shadow'
 import { roadbed } from './roadbed'
 
-const count = 6,
-  loop = block * count
-const wrap = (z, period) => z - period * Math.floor(z / period + 0.5)
 export const haze = '#c8d5de'
 
 function marker(type) {
@@ -62,7 +59,7 @@ function marker(type) {
 }
 
 export function route([diff, normal, arm], atlas) {
-  const baked = atlas && unpack(atlas, count)
+  const baked = atlas && unpack(atlas)
   const world = new T.Group(),
     owned = []
   for (const t of [diff, normal, arm]) {
@@ -139,14 +136,16 @@ export function route([diff, normal, arm], atlas) {
   }
   const sun = underpass()
   const bed = roadbed(m, diff, normal, arm, owned)
-  const sections = Array.from({ length: count }, (_, k) => {
+  const sections = sectors.map((sector) => {
+    const k = sector.index
     const part = new T.Group(),
       service = new T.Group(),
       straight = new T.Group(),
       lot = new T.Group()
-    mainline(part, m, k)
-    verges(part, m, k)
-    const paths = interchange(part, m, k),
+    part.userData.sector = sector
+    mainline(part, m, sector)
+    verges(part, m, sector)
+    const paths = interchange(part, m, sector),
       mark = bed.add(part, paths, baked?.[k].bridge)
     roadside(straight, m, k, false)
     roadside(service, m, k, true)
@@ -156,37 +155,31 @@ export function route([diff, normal, arm], atlas) {
     world.add(part, service, straight)
     const light = baked?.[k].sides ?? [sideLight(straight, m), sideLight(service, m)]
     owned.push(...light)
-    return { part, service, straight, ...mark, light, enabled: k === 2 }
+    return { sector, part, service, straight, ...mark, light, enabled: !!sector.station }
   })
   const land = new T.Mesh(
-    new T.PlaneGeometry(960, 960),
+    new T.PlaneGeometry(ground.size, ground.size),
     new T.MeshStandardMaterial({ color: '#636e4a' }),
   )
-  land.position.y = -0.12
+  land.position.y = ground.y
   land.rotation.x = -Math.PI / 2
   world.add(land)
 
-  // A single scheduled depot on the loop. On demand, stream the service
-  // junction into the next blind approach while the camera faces backwards.
-  // Keep the entire section latched until both connectors are out of range.
   function update(s, x, speed = 0, station) {
     bed.travelBlur.value = speed / 135
     world.position.x = -x
-    sections.forEach((v, i) => {
-      const crossing = i * block,
-        centre = crossing + block / 2
-      const z = wrap(s - crossing, loop),
-        dz = wrap(s - centre, loop)
-      if (Math.abs(z) <= 108) sun.update(v.shade, x, z)
+    sections.forEach((v) => {
+      const z = relativeZ(s, v.sector.crossing)
+      const dz = relativeZ(s, v.sector.stop)
+      if (ownsTile(z)) sun.update(v.shade, x, z)
       v.part.position.z = z
       v.part.visible = Math.abs(z) < 366
-      if (station != null && wrap(station - centre, loop) === 0) v.enabled = true
-      else if (Math.abs(dz) > 386) v.enabled = i === 2
+      v.enabled = serviceActive(v.sector, station, dz, v.enabled)
       v.service.position.z = v.straight.position.z = dz
       v.service.visible = v.enabled && Math.abs(dz) < 355
       v.straight.visible = !v.enabled && Math.abs(dz) < 355
     })
-    sections.forEach((v, i) => v.mark(v, sections[(i + count - 1) % count]))
+    sections.forEach((v, i) => v.mark(v, sections.at(i - 1)))
   }
   return {
     world,

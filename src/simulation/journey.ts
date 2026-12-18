@@ -1,11 +1,7 @@
+import { approach, lane, nextStop } from '../world/ring.ts'
+
 export type RoadMode = 'drive' | 'enter' | 'leave' | 'park'
-// s increases in the driving direction (-Z). The bridges lie at 216n and
-// the centres of the service areas midway between them. r is distance along
-// the Z axis from a stop. The same curve is used for both road and steering.
-export const block = 216,
-  lane = 46,
-  cruise = 80 / 3.6,
-  approach = 96
+export const cruise = 80 / 3.6
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 const smooth = (x: number) => x * x * x * (10 + x * (6 * x - 15))
 
@@ -85,10 +81,7 @@ export function journey(start = 47) {
   }
   function begin() {
     const entering = road.mode === 'drive'
-    if (entering) {
-      const offset = block / 2 - approach
-      anchor = Math.ceil((road.s + 53 - offset) / block) * block + block / 2
-    }
+    if (entering) anchor = nextStop(road.s)
     coast = entering ? Math.max(0, (anchor - approach - road.s) / cruise) : 0
     lead = Math.min(coast, 1.82 + coast * 0.2)
     time = 6.9

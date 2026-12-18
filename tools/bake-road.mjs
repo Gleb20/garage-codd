@@ -1,3 +1,4 @@
+import { sectors } from '../src/world/ring.ts'
 import { createServer } from 'vite'
 import { chromium } from 'playwright'
 import { gzipSync } from 'node:zlib'
@@ -31,7 +32,7 @@ try {
     }
     world.dispose()
   })
-  if (parts.length !== 18) throw Error('Expected three masks per highway segment')
+  if (parts.length !== sectors.length * 3) throw Error('Expected three masks per highway segment')
   const compressed = gzipSync(Buffer.concat(parts), { level: 9 })
   await writeFile('assets/environment/road-shadows.bin', compressed)
   console.log(parts.length, 'masks, compressed bytes:', compressed.length)

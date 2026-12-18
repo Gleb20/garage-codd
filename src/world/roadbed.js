@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { bakeVerge, intensity } from './shadow'
-import { block, lane, branch } from '../simulation/journey.ts'
+import { bakeVerge, intensity } from './shadow.js'
+import { block, lane, ground } from './ring.ts'
+import { branch } from '../simulation/journey.ts'
 
 // Local parking coordinates (x, ±r). Every offset is measured in the plane
 // normal to the tangent, including the safety fence and the painted shoulder.
@@ -245,7 +246,7 @@ export function roadbed(m, diff, normal, arm, owned) {
         )
     }
     const mesh = new T.Mesh(tile, mat)
-    mesh.position.set(-22, -0.006, 0)
+    mesh.position.set(-22, ground.roadY, 0)
     mesh.rotation.x = -Math.PI / 2
     mesh.receiveShadow = true
     parent.add(mesh)

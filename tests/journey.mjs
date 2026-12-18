@@ -1,4 +1,5 @@
-import { journey, cruise, lane, block, branch, approach } from '../src/simulation/journey.ts'
+import { lane, block, approach } from '../src/world/ring.ts'
+import { journey, cruise, branch } from '../src/simulation/journey.ts'
 import assert from 'node:assert/strict'
 
 // Sample every approach, including either side of the wrap. A cinematic
