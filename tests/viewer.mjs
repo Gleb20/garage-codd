@@ -191,6 +191,7 @@ try {
   await mode('park', 'poer')
   for (const id of ['beacon', 'display', 'cargo', 'right']) {
     await page.locator('button[data-id=' + id + '][aria-pressed=true]').waitFor({ timeout: 10000 })
+    assert.equal(await page.locator('.hotspots,.equipment-card').count(), 0)
     if (id === 'cargo') {
       await hit('night')
       await checkNight(!night)
@@ -221,7 +222,10 @@ try {
     const phase = park ? 'park' : 'drive'
     await mode(phase, 'poer')
     const warm = new Map()
-    for (let cycle = 0; cycle < 3; cycle++) {
+    // Днём на базе af71680 счётчики текстур стабилизируются с третьего цикла.
+    // Сравниваем два полных цикла после прогрева, включая каждую машину.
+    const cycles = night ? 3 : 4
+    for (let cycle = 0; cycle < cycles; cycle++) {
       for (const id of ['moskvich', 'kamaz', 'poer']) {
         await hit('@' + id)
         await page.waitForFunction((id) => !!inspectPoer.vehicles[id], id, {
@@ -275,8 +279,8 @@ try {
         checks.cycles.push({ phase, cycle, id, ...resources })
         assert.equal(resources.road, 1)
         assert.equal(resources.mirror, Number(id === 'poer'))
-        if (cycle === 1) warm.set(id, resources)
-        if (cycle === 2)
+        if (cycle === cycles - 2) warm.set(id, resources)
+        if (cycle === cycles - 1)
           assert.deepEqual(resources, warm.get(id), phase + ' ' + id + ' resource growth')
       }
     }
