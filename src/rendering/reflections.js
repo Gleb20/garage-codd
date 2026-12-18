@@ -50,23 +50,24 @@ export function reflections(gl, scene, models) {
     }
   }
   function apply(car) {
-    const materials = new Set()
-    car.traverse((o) => {
-      if (o.isMesh && o.material.isMeshStandardMaterial) materials.add(o.material)
-    })
-    for (const mat of materials) {
-      const paint = /^Patrol|^Bumper/.test(mat.name)
-      const glass = mat.name === 'Solar glass'
-      const chrome = /^Grille • bright|^Mirror silver|^Reflector|^Trim •/.test(mat.name)
-      if ((!paint && !glass && !chrome) || !hooks.capture(mat)) continue
-      mat.customProgramCacheKey = () => (glass ? 'tinted' : paint ? 'vinyl' : 'plating')
-      mat.onBeforeCompile = (shader) => {
-        shader.uniforms.streetReflection = uniform
-        shader.fragmentShader =
-          'uniform samplerCube streetReflection;\n' +
-          shader.fragmentShader.replace(
-            '#include <opaque_fragment>',
-            `
+    return hooks.apply((capture) => {
+      const materials = new Set()
+      car.traverse((o) => {
+        if (o.isMesh && o.material.isMeshStandardMaterial) materials.add(o.material)
+      })
+      for (const mat of materials) {
+        const paint = /^Patrol|^Bumper/.test(mat.name)
+        const glass = mat.name === 'Solar glass'
+        const chrome = /^Grille • bright|^Mirror silver|^Reflector|^Trim •/.test(mat.name)
+        if ((!paint && !glass && !chrome) || !capture(mat)) continue
+        mat.customProgramCacheKey = () => (glass ? 'tinted' : paint ? 'vinyl' : 'plating')
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.streetReflection = uniform
+          shader.fragmentShader =
+            'uniform samplerCube streetReflection;\n' +
+            shader.fragmentShader.replace(
+              '#include <opaque_fragment>',
+              `
           vec3 look=normalize(vViewPosition);
           vec3 reflectedDir=inverseTransformDirection(reflect(-look,normal),viewMatrix);
           float angle=1.-clamp(dot(normal,look),0.,1.);
@@ -76,13 +77,17 @@ export function reflections(gl, scene, models) {
           outgoingLight=mix(outgoingLight,sharp*${glass ? '1.45' : paint ? '1.22' : '1.33'},coat);
           #include <opaque_fragment>
         `,
-          )
+            )
+        }
+        mat.needsUpdate = true
       }
-      mat.needsUpdate = true
-    }
+    })
   }
   return {
     apply,
+    get bindings() {
+      return hooks.size
+    },
     update,
     dispose() {
       hooks.restore()

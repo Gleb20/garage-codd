@@ -1,20 +1,27 @@
-import type { Mesh, Object3D } from 'three'
+import type { Mesh, Object3D, SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { asset } from '../shared/assets.ts'
 import type { Model, VehicleDefinition } from './types.ts'
 
 export function disposeModel(group: Object3D) {
+  const images = new Set<ImageBitmap>()
   const resources = new Set<{ dispose(): void }>()
   group.traverse((object) => {
     const mesh = object as Mesh
     if (!mesh.isMesh) return
     resources.add(mesh.geometry)
+    if ((mesh as SkinnedMesh).isSkinnedMesh) resources.add((mesh as SkinnedMesh).skeleton)
     for (const mat of [mesh.material].flat()) {
       resources.add(mat)
-      for (const field of Object.values(mat)) if (field?.isTexture) resources.add(field)
+      for (const field of Object.values(mat))
+        if (field?.isTexture) {
+          resources.add(field)
+          if (typeof field.image?.close === 'function') images.add(field.image)
+        }
     }
   })
   for (const resource of resources) resource.dispose()
+  for (const image of images) image.close()
 }
 
 export function bindModel(definition: VehicleDefinition, model: Model) {

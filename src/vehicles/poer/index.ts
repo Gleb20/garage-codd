@@ -54,6 +54,32 @@ export const poer = {
     ['cabin', 'Салон', Armchair],
   ],
   actionFor,
+  highlight(part, id) {
+    const role = actionFor(part)
+    return (
+      role === id ||
+      (id === 'tools' && role === 'cargo') ||
+      (id === 'steer' && role === 'wheels' && /_F[RL]/.test(part.name))
+    )
+  },
+  detail: {
+    action: 'tools',
+    parent: 'cargo',
+    views: ['cargo', 'tools', 'all'],
+    labels: ['Инструменты крупно', 'К багажнику'],
+  },
+  select(id, { name, active }) {
+    if (id === 'winch' || id === 'cabin') return { name: name === id ? 'home' : id, active }
+    if (id === 'tools') return { name: name === id ? 'cargo' : id, active }
+    const on = !active[id]
+    let view = id
+    if (!on && id === 'beacon') view = 'home'
+    if (!on && id === 'cargo') view = active.display ? 'all' : 'rear'
+    if (!on && id === 'display') view = active.cargo ? 'cargo' : 'rear'
+    if (on && ((id === 'cargo' && active.display) || (id === 'display' && active.cargo)))
+      view = 'all'
+    return { name: view, active: { ...active, [id]: on } }
+  },
   clips: [
     'Headlights',
     'Wheels',

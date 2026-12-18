@@ -38,7 +38,7 @@ export default function App() {
     handle,
     hover,
     notify,
-    loaded,
+    selected,
   } = controls
   return (
     <main data-mode={mode} data-car={current} className={ok ? 'ready' : ''}>
@@ -67,7 +67,7 @@ export default function App() {
               <Studio
                 {...{
                   speedRef,
-                  retryRef: controls.retryRef,
+                  selectRef: controls.selectRef,
                   active,
                   request,
                   ready,
@@ -76,7 +76,7 @@ export default function App() {
                   setHover,
                   debug,
                   notify,
-                  loaded,
+                  selected,
                 }}
               />
             </Suspense>

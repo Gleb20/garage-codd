@@ -193,6 +193,9 @@ export function route([diff, normal, arm], atlas) {
     masks: sections.flatMap((v) => [v.shade, ...v.light]),
     update,
     apply: sun.apply,
+    get bindings() {
+      return sun.bindings
+    },
     dispose() {
       sun.dispose()
       const resources = new Set(owned)

@@ -87,36 +87,41 @@ export function underpass() {
     lightMap = { value: null }
   const hooks = materialHooks()
   function apply(car) {
-    car.traverse((o) => {
-      const mat = o.material
-      if (!mat?.isMeshStandardMaterial || !hooks.capture(mat)) return
-      mat.needsUpdate = true
-      const key = mat.customProgramCacheKey(),
-        before = mat.onBeforeCompile
-      mat.customProgramCacheKey = () => key + '-underpass'
-      mat.onBeforeCompile = function (shader, gl) {
-        before.call(this, shader, gl)
-        Object.assign(shader.uniforms, { crossing, bridgeMap: lightMap })
-        const hit = 'getDirectionalLightInfo( directionalLight, directLight );'
-        const lighting = T.ShaderChunk.lights_fragment_begin.replace(
-          hit,
-          hit + '\n directLight.color*=skyVisibility;',
-        )
-        shader.fragmentShader =
-          'uniform sampler2D bridgeMap;uniform vec2 crossing;\n' +
-          shader.fragmentShader.replace(
-            '#include <lights_fragment_begin>',
-            `
+    return hooks.apply((capture) => {
+      car.traverse((o) => {
+        const mat = o.material
+        if (!mat?.isMeshStandardMaterial || !capture(mat)) return
+        mat.needsUpdate = true
+        const key = mat.customProgramCacheKey(),
+          before = mat.onBeforeCompile
+        mat.customProgramCacheKey = () => key + '-underpass'
+        mat.onBeforeCompile = function (shader, gl) {
+          before.call(this, shader, gl)
+          Object.assign(shader.uniforms, { crossing, bridgeMap: lightMap })
+          const hit = 'getDirectionalLightInfo( directionalLight, directLight );'
+          const lighting = T.ShaderChunk.lights_fragment_begin.replace(
+            hit,
+            hit + '\n directLight.color*=skyVisibility;',
+          )
+          shader.fragmentShader =
+            'uniform sampler2D bridgeMap;uniform vec2 crossing;\n' +
+            shader.fragmentShader.replace(
+              '#include <lights_fragment_begin>',
+              `
             vec3 worldPos=cameraPosition-vec3(vec4(vViewPosition,0.)*viewMatrix);
             vec2 spot=worldPos.xz+worldPos.y*vec2(-.746,.505)+crossing;
             float skyVisibility=smoothstep(.48,.92,texture2D(bridgeMap,spot/216.).r);
             ` + lighting,
-          )
-      }
+            )
+        }
+      })
     })
   }
   return {
     apply,
+    get bindings() {
+      return hooks.size
+    },
     dispose: hooks.restore,
     update(map, x, z) {
       lightMap.value = map

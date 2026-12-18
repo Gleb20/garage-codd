@@ -49,7 +49,7 @@ export interface Rig {
   closed?: () => boolean
   resetSpin?: () => void
   step?: (dt: number, active: EquipmentState) => boolean
-  mount?: () => () => void
+  mount?: (root: Group) => () => void
 }
 
 export interface Vehicle extends Rig {

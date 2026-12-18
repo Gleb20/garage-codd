@@ -16,7 +16,8 @@ try {
   const page = await browser.newPage({ viewport: { width: 720, height: 455 } })
   page.setDefaultTimeout(110000)
   const errors = []
-  let attempts = 0
+  let attempts = 0,
+    trucks = 0
   const required = new Set(['sky.hdr', 'asphalt_arm.jpg', 'asphalt_nor_gl.jpg', 'asphalt_diff.jpg'])
   page.on('request', (req) => required.delete(new URL(req.url()).pathname.split('/').pop()))
   // Throttle just the GLB, exposing an accidental Suspense waterfall.
@@ -39,24 +40,38 @@ try {
   )
   // Keep the other GLB pending until the user-initiated retry has completed.
   const release = Promise.withResolvers()
-  const pending = page.waitForRequest('**/kamaz.glb')
   await page.route('**/kamaz.glb', async (route) => {
+    trucks++
     await release.promise
     await route.continue()
   })
   await page.goto(server.resolvedUrls.local[0])
   const selected = (id) => 'main.ready[data-car="' + id + '"][data-mode="drive"]'
   await page.waitForSelector(selected('poer'))
-  await pending
-  await page.locator('button[data-car=moskvich][data-retry=true]').click()
-  const button = page.locator('button[data-car=moskvich]:enabled:not([data-retry])')
-  await button.waitFor({ timeout: 30000 })
-  release.resolve()
+  const car = (id) => page.locator('button[data-car=' + id + ']')
   assert.deepEqual(blocked, [], 'Textures must start before the GLB finishes')
-  assert.equal(attempts, 2)
+  assert.deepEqual([attempts, trucks], [0, 0], 'Only the initial model may load automatically')
+  await car('moskvich').click()
+  const retry = page.locator('button[data-car=moskvich][data-retry=true]')
+  await retry.waitFor()
+  const pending = page.waitForRequest('**/kamaz.glb')
+  await car('kamaz').click()
+  await pending
+  assert.ok(await car('kamaz').isDisabled())
+  assert.equal(await car('kamaz').getAttribute('aria-busy'), 'true')
   assert.equal(await page.locator(selected('poer')).count(), 1)
-  await button.click()
+  await car('poer').click()
+  await car('kamaz').click()
+  await retry.press('Enter')
   await page.waitForSelector(selected('moskvich'))
+  assert.deepEqual([attempts, trucks], [2, 1])
+  const late = page.waitForResponse('**/kamaz.glb')
+  release.resolve()
+  await (await late).finished()
+  await page.waitForTimeout(500)
+  assert.equal(await page.locator(selected('moskvich')).count(), 1)
+  assert.equal(await car('moskvich').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('[data-retry=true]').count(), 0)
   assert.deepEqual(errors, [])
   console.log(
     'Verified project base, parallel assets, independent 503 recovery and vehicle exchange',

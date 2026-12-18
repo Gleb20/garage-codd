@@ -26,18 +26,12 @@ export function shadeFloor() {
   }
   return new T.CanvasTexture(c)
 }
-export function highlight(scene, id, actionFor) {
+export function highlight(scene, id, definition) {
   const highlighted = []
   if (!id) return
   scene.traverse((o) => {
     if (!o.isMesh || o.userData.trim) return
-    const role = actionFor(o)
-    if (!(
-      role === id ||
-      (id === 'tools' && role === 'cargo') ||
-      (id === 'steer' && role === 'wheels' && /_F[RL]/.test(o.name))
-    ))
-      return
+    if (!(definition.highlight?.(o, id) ?? definition.actionFor(o) === id)) return
     const old = o.material,
       light = old.clone()
     light.onBeforeCompile = old.onBeforeCompile
@@ -98,5 +92,41 @@ export function prepare(group, length, height, width, shadow) {
       occlusion.material.dispose()
       occlusion.removeFromParent()
     },
+  }
+}
+
+// GLB resources belong to the fleet session. Decorations and the shared floor
+// texture have shorter and longer lifetimes respectively.
+export function mountVehicle(car, parent, road, mirror, shadow) {
+  const { group, length, height, width, definition } = car
+  const floor = prepare(group, length, height, width, shadow)
+  const undo = [floor.dispose]
+  let clear
+  function dispose() {
+    clear?.()
+    clear = undefined
+    floor.root.removeFromParent()
+    for (const restore of undo.reverse()) restore()
+    undo.length = 0
+    group.removeFromParent()
+  }
+  try {
+    if (car.mount) undo.push(car.mount(floor.root))
+    if (definition.reflections) undo.push(mirror.apply(group))
+    undo.push(road.apply(group))
+    floor.root.visible = false
+    parent.add(floor.root)
+    return {
+      ...car,
+      root: floor.root,
+      hover(id) {
+        clear?.()
+        clear = id && definition.actionFor ? highlight(group, id, definition) : undefined
+      },
+      dispose,
+    }
+  } catch (error) {
+    dispose()
+    throw error
   }
 }

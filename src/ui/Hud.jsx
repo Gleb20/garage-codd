@@ -24,29 +24,29 @@ export function Hud({ controls, speedRef }) {
   const {
     current,
     switching,
-    available,
+    pending,
     mode,
     request,
-    pickup,
+    model,
     active,
     hover,
     handle,
     drive,
     ok,
     park,
-    detail,
+
     tour,
     setHover,
     change,
-    dispatch,
+    rear,
   } = controls
-  const items = vehicleById[current].actions
+  const { actions: items, detail } = model
   const other = fleet.find((v) => v !== primary && v.id !== current)
   return (
     <footer>
       <div className="roadbar">
         <div className="mode" aria-live="polite">
-          {status[mode]}
+          {pending ? 'Загружаем ' + vehicleById[pending].shortName : status[mode]}
         </div>
         <div className="speed" hidden={mode === 'park' || mode === 'swap' || mode === 'closing'}>
           <b id="speed" ref={speedRef}>
@@ -66,15 +66,18 @@ export function Hud({ controls, speedRef }) {
           <ChevronRight />
           Выйти
         </button>
-      ) : active.cargo && mode === 'park' && ['cargo', 'tools', 'all'].includes(request.name) ? (
-        <button className="tools" onClick={() => handle('tools')}>
+      ) : detail &&
+        active[detail.parent] &&
+        mode === 'park' &&
+        detail.views.includes(request.name) ? (
+        <button className="tools" onClick={() => handle(detail.action)}>
           <ZoomIn />
-          {detail ? 'К багажнику' : 'Инструменты крупно'}
+          {detail.labels[request.name === detail.action ? 1 : 0]}
           <ChevronRight />
         </button>
       ) : (
         !switching &&
-        pickup &&
+        items.length > 0 &&
         !tour &&
         (mode === 'drive' || mode === 'enter' || request.name === 'home') && (
           <div className="hint">
@@ -88,16 +91,14 @@ export function Hud({ controls, speedRef }) {
           </div>
         )
       )}
-      {pickup ? (
-        <nav aria-label="Действия с пикапом">
+      {items.length ? (
+        <nav aria-label={'Действия — ' + model.title}>
           {items.map(([id, text, Icon]) => (
             <button
               key={id}
               disabled={!ok || switching}
               data-id={id}
-              aria-pressed={
-                !!active[id] || (id === request.name && ['winch', 'cabin'].includes(id))
-              }
+              aria-pressed={active[id] ?? id === request.name}
               className={id === hover ? 'linked' : ''}
               onMouseEnter={() => setHover(id)}
               onMouseLeave={() => setHover(null)}
@@ -114,20 +115,15 @@ export function Hud({ controls, speedRef }) {
         </nav>
       ) : (
         <div className="other">
-          <button disabled={switching} onClick={() => change(primary.id)}>
+          <button disabled={switching || pending === primary.id} onClick={() => change(primary.id)}>
             <ArrowLeft />К пикапу
           </button>
-          <button
-            disabled={switching}
-            onClick={() =>
-              dispatch({ ...request, name: request.name === 'rear' ? 'home' : 'rear' })
-            }
-          >
+          <button disabled={switching} onClick={rear}>
             <Rotate3d />
             {request.name === 'rear' ? 'Вид спереди' : 'Вид сзади'}
           </button>
           {other && (
-            <button disabled={switching || !available[other.id]} onClick={() => change(other.id)}>
+            <button disabled={switching || pending === other.id} onClick={() => change(other.id)}>
               {other.shortName}
               <ArrowRight />
             </button>

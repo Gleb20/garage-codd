@@ -1,79 +1,87 @@
 import type { Request, Mode } from '../simulation/traffic.ts'
 import type { EquipmentState } from '../vehicles/types.ts'
 import { useState, useEffect, useRef } from 'react'
-import { primary, type VehicleId } from '../vehicles/registry.ts'
-import { tourCues as cues } from '../vehicles/poer/tour.ts'
+import { primary, vehicleById, type VehicleId } from '../vehicles/registry.ts'
+
 export function useGarage() {
   const [active, toggle] = useState<EquipmentState>({})
   const [hover, setHover] = useState<string | null>(null)
   const [request, dispatch] = useState<Request>({ name: 'drive', park: false, id: primary.id })
   const [current, show] = useState<VehicleId>(primary.id)
   const [mode, setMode] = useState<Mode>('drive')
-  const [available, setAvailable] = useState<Partial<Record<VehicleId, boolean>>>({
-    [primary.id]: true,
-  })
-  const retryRef = useRef<((id: VehicleId) => void) | null>(null)
-  const loaded = (id: VehicleId, value: boolean | undefined) =>
-    setAvailable((old) => ({ ...old, [id]: value }))
+  const [pending, setPending] = useState<VehicleId | null>(null)
+  const [failed, setFailed] = useState<Partial<Record<VehicleId, boolean>>>({})
+  const selectRef = useRef<((id?: VehicleId) => void) | null>(null)
+  const [ok, ready] = useState(false)
+  const [full, setFull] = useState(false)
+  const [tour, play] = useState(false)
+  const [startWait, setWait] = useState(0)
+  const model = vehicleById[current]
+  const park = request.park
+  const switching = request.id !== current || mode === 'swap'
   const notify = (type: Mode, id: VehicleId) => {
     setMode(type)
     show(id)
   }
-  const park = request.park
-  const switching = request.id !== current || mode === 'swap'
+  const cancel = () => {
+    selectRef.current?.()
+    setPending(null)
+  }
   const focus = ({ name, ...more }: Pick<Request, 'name' | 'reset'>) =>
     dispatch((old) => ({ id: old.id, park: true, name, ...more }))
   const drive = (parking: boolean) => {
+    cancel()
     play(false)
     toggle({})
-    closeup(false)
     dispatch({ id: request.id, park: parking, name: parking ? 'home' : 'drive' })
   }
   const change = (id: VehicleId) => {
-    if (!switching && available[id] === false) {
-      retryRef.current?.(id)
+    if (!ok || switching || pending === id) return
+    if (current === id) return cancel()
+    setFailed((old) => ({ ...old, [id]: false }))
+    setPending(id)
+    selectRef.current?.(id)
+  }
+  // The scene calls this only after mounting the winning request. Until then
+  // both the camera and equipment keep following the current model.
+  const selected = (id: VehicleId, success: boolean) => {
+    setPending(null)
+    if (!success) {
+      setFailed((old) => ({ ...old, [id]: true }))
       return
     }
-    if (!available[id] || id === current || switching) return
     play(false)
-    closeup(false)
     toggle({})
     setHover(null)
-    dispatch({ id, park, name: park ? 'home' : 'drive' })
+    dispatch(({ park }) => ({ id, park, name: park ? 'home' : 'drive' }))
   }
-  const [ok, ready] = useState(false)
-  const [full, setFull] = useState(false)
-  const [detail, closeup] = useState(false)
-  const [tour, play] = useState(false)
-  const [startWait, setWait] = useState(0)
   useEffect(() => {
-    if (!tour || mode !== 'park') return
-    const ids = cues.map(([ms, name, on]) =>
+    if (!tour || mode !== 'park' || !model.tour) return
+    const { cues } = model.tour
+    const ids = cues.map(([ms, name, on], index) =>
       setTimeout(
         () => {
           focus({ name, reset: ms === 0 })
           toggle(on)
-          closeup(name === 'tools')
-          if (ms === 25000) play(false)
+          if (index === cues.length - 1) play(false)
         },
         ms + (ms ? startWait : 0),
       ),
     )
     return () => ids.forEach(clearTimeout)
-  }, [tour, startWait, mode])
+  }, [tour, startWait, mode, model])
   const handle = (id: string) => {
     setHover(null)
     if (!ok || switching) return
+    cancel()
     if (id === 'home' || id === 'reset') {
       play(false)
-      closeup(false)
       if (id === 'reset') toggle({})
       dispatch({ ...request, name: park ? 'home' : 'drive', reset: id === 'reset' })
       return
     }
-    if (current !== primary.id) return
-    if (id === 'tour') {
-      setWait(active.cargo ? 3100 : active.display ? 800 : 0)
+    if (id === 'tour' && model.tour) {
+      setWait(model.tour.wait?.(active) ?? 0)
       if (!tour) {
         toggle({})
         focus({ name: 'home' })
@@ -81,35 +89,22 @@ export function useGarage() {
       play(!tour)
       return
     }
+    if (id !== model.detail?.action && !model.actions.some(([key]) => key === id)) return
     play(false)
-    if (id === 'winch' || id === 'cabin') {
-      closeup(false)
-      focus({ name: request.name === id ? 'home' : id })
-      return
+    const selection = model.select?.(id, { name: request.name, active }) ?? {
+      name: id,
+      active: { ...active, [id]: !active[id] },
     }
-    if (id === 'tools') {
-      focus({ name: detail ? 'cargo' : 'tools' })
-      closeup(!detail)
-      return
-    }
-    const on = !active[id]
-    toggle({ ...active, [id]: on })
-    closeup(false)
-    let name = id
-    if (!on && id === 'beacon') name = 'home'
-    if (!on && id === 'cargo') name = active.display ? 'all' : 'rear'
-    if (!on && id === 'display') name = active.cargo ? 'cargo' : 'rear'
-    if (on && ((id === 'cargo' && active.display) || (id === 'display' && active.cargo)))
-      name = 'all'
-    focus({ name })
+    toggle(selection.active)
+    focus({ name: selection.name })
   }
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement)
     const keys = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        cancel()
         play(false)
         dispatch((r) => ({ ...r, name: r.park ? 'home' : 'drive' }))
-        closeup(false)
       }
     }
     document.addEventListener('fullscreenchange', update)
@@ -122,27 +117,30 @@ export function useGarage() {
 
   return {
     current,
+    model,
     request,
-    dispatch,
     active,
     hover,
     setHover,
-    available,
-    retryRef,
+    pending,
+    failed,
+    selectRef,
     change,
     drive,
     switching,
-    pickup: current === primary.id,
     tour,
     ok,
     handle,
     full,
     mode,
     park,
-    detail,
     play,
-    loaded,
+    selected,
     notify,
     ready,
+    rear() {
+      cancel()
+      dispatch({ ...request, name: request.name === 'rear' ? 'home' : 'rear' })
+    },
   }
 }

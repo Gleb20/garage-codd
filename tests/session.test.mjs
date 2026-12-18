@@ -1,0 +1,143 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Group, Mesh, MeshStandardMaterial, Texture } from 'three'
+import { fleetSession } from '../src/vehicles/session.ts'
+import { mountVehicle } from '../src/rendering/vehicleEffects.js'
+import { reflections } from '../src/rendering/reflections.js'
+import { underpass } from '../src/world/shadow.js'
+import { vehicleById } from '../src/vehicles/registry.ts'
+
+function fixture() {
+  const calls = [],
+    events = [],
+    disposed = []
+  const parent = new Group()
+  const road = underpass()
+  const mirror = reflections({}, {}, parent)
+  const shadow = new Texture()
+  shadow.addEventListener('dispose', () => assert.fail('Shared shadow freed with a car'))
+  function model(id) {
+    const group = new Group()
+    const texture = new Texture({ close: () => disposed.push(id + '-bitmap') })
+    const mat = new MeshStandardMaterial({ name: 'Patrol vinyl', map: texture })
+    const original = [mat.customProgramCacheKey, mat.onBeforeCompile]
+    const mesh = new Mesh(undefined, mat)
+    group.add(mesh, mesh.clone())
+    for (const resource of [mat, mesh.geometry, texture])
+      resource.addEventListener('dispose', () => disposed.push(id))
+    return {
+      group,
+      length: 4,
+      width: 2,
+      height: 2,
+      definition: vehicleById[id],
+      mount() {
+        return () => {
+          assert.deepEqual([mat.customProgramCacheKey, mat.onBeforeCompile], original)
+          assert.equal(group.children[0].material, mat)
+          assert.equal(disposed.includes(id), false)
+          events.push('unmount ' + id)
+        }
+      },
+    }
+  }
+  const session = fleetSession({
+    mount: (car) => mountVehicle(car, parent, road, mirror, shadow),
+    selected: (id, success) => events.push([id, success]),
+    load: ({ id }) => {
+      const job = Promise.withResolvers()
+      calls.push({ id, finish: () => job.resolve(model(id)), reject: job.reject })
+      return job.promise
+    },
+  })
+  session.install('poer', model('poer'))
+  return { session, calls, events, disposed, parent, road, mirror }
+}
+
+test('503, медленный сосед, независимый повтор, поздний ответ и снятие декораторов', async (t) => {
+  const { session, calls, events, disposed, parent, road, mirror } = fixture()
+  t.mock.method(console, 'warn', () => {})
+  const a = session.select('moskvich')
+  calls[0].reject(Error('503'))
+  await a
+  assert.deepEqual(events, [['moskvich', false]])
+  const b = session.select('kamaz')
+  session.select('poer')
+  assert.equal(session.select('kamaz'), b)
+  const retry = session.select('moskvich')
+  assert.equal(session.select('moskvich'), retry)
+  assert.deepEqual(
+    calls.map((c) => c.id),
+    ['moskvich', 'kamaz', 'moskvich'],
+  )
+  calls[2].finish()
+  await retry
+  assert.equal(parent.children.length, 2)
+  assert.equal(road.bindings, 2)
+  assert.equal(mirror.bindings, 1)
+  session.arrived('moskvich')
+  assert.equal(road.bindings, 1)
+  assert.equal(mirror.bindings, 0)
+  calls[1].finish()
+  await b
+  assert.deepEqual(events, [['moskvich', false], ['moskvich', true], 'unmount poer'])
+  assert.deepEqual(Object.keys(session.vehicles), ['moskvich'])
+  assert.equal(parent.children.length, 1)
+  session.dispose()
+  assert.equal(road.bindings, 0)
+  assert.equal(parent.children.length, 0)
+  for (const id of ['poer', 'moskvich', 'kamaz']) {
+    assert.equal(disposed.filter((x) => x === id).length, 3)
+    assert.equal(disposed.filter((x) => x === id + '-bitmap').length, 1)
+  }
+})
+
+test('Отмена загрузки и размонтирование не допускают поздних событий и повторного dispose', async () => {
+  const { session, calls, events, disposed, parent } = fixture()
+  const first = session.select('kamaz')
+  session.select()
+  calls[0].finish()
+  await first
+  assert.equal(parent.children.length, 1)
+  assert.deepEqual(events, [])
+  const second = session.select('moskvich')
+  const last = session.select('kamaz')
+  session.dispose()
+  session.dispose()
+  calls[1].finish()
+  calls[2].reject(Error('late'))
+  await Promise.all([second, last])
+  assert.deepEqual(events, ['unmount poer'])
+  assert.equal(parent.children.length, 0)
+  assert.equal(disposed.length, 12)
+  assert.deepEqual(session.vehicles, {})
+})
+
+test('Неудачный монтаж снимает уже установленные обработчики', async (t) => {
+  const { session, calls, events, disposed, parent, road, mirror } = fixture()
+  t.mock.method(console, 'warn', () => {})
+  t.mock.method(road, 'apply', () => {
+    throw Error('failed apply')
+  })
+  const pending = session.select('kamaz')
+  calls[0].finish()
+  await pending
+  assert.deepEqual(events, ['unmount kamaz', ['kamaz', false]])
+  assert.equal(disposed.length, 4)
+  assert.equal(parent.children.length, 1)
+  assert.equal(mirror.bindings, 1)
+  session.dispose()
+  assert.equal(mirror.bindings, 0)
+})
+
+test('Ракурс, программы и действия определяются активной моделью', () => {
+  const { poer, moskvich, kamaz } = vehicleById
+  assert.ok(!moskvich.tour && !kamaz.tour)
+  assert.deepEqual(poer.select('display', { active: { cargo: true }, name: 'cargo' }), {
+    name: 'all',
+    active: { cargo: true, display: true },
+  })
+  assert.equal(poer.tour.wait({ cargo: true }), 3100)
+  assert.deepEqual(poer.tour.cues.at(-1), [25000, 'home', {}])
+  assert.equal(poer.actionFor({ name: 'Fairlead' }), 'winch')
+})

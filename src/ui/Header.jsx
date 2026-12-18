@@ -1,9 +1,9 @@
 import React from 'react'
-import { fleet, primary, vehicleById, modelUrl } from '../vehicles/registry.ts'
+import { asset } from '../shared/assets.ts'
+import { fleet } from '../vehicles/registry.ts'
 import { Maximize, Minimize, Scan, RotateCcw, ArrowDownToLine, Play, Square } from 'lucide-react'
 export function Header({ controls }) {
-  const { current, request, available, change, switching, pickup, tour, ok, handle, full } =
-    controls
+  const { current, pending, failed, change, switching, model, tour, ok, handle, full } = controls
   return (
     <header>
       <div className="identity">
@@ -16,27 +16,44 @@ export function Header({ controls }) {
           </svg>
           Дорожный патруль
         </div>
-        <h1>{vehicleById[current].title}</h1>
+        <h1>{model.title}</h1>
         <div className="fleet" role="group" aria-label="Выбрать машину">
           {fleet.map(({ id, title, shortName }) => (
             <button
               key={id}
-              disabled={switching || available[id] === undefined}
-              data-retry={available[id] === false || undefined}
-              aria-label={available[id] === false ? 'Повторить загрузку — ' + title : shortName}
-              title={available[id] === false ? 'Повторить загрузку — ' + title : title}
+              disabled={!ok || switching || pending === id}
+              aria-busy={pending === id}
+              aria-live="polite"
+              data-retry={failed[id] || undefined}
+              aria-label={
+                pending === id
+                  ? 'Загружаем ' + title
+                  : pending && id === current
+                    ? 'Остаться на ' + title
+                    : failed[id]
+                      ? 'Повторить загрузку — ' + title
+                      : shortName
+              }
+              title={
+                pending === id
+                  ? 'Загружаем ' + title
+                  : failed[id]
+                    ? 'Повторить загрузку — ' + title
+                    : title
+              }
               data-car={id}
-              aria-pressed={id === request.id}
+              aria-pressed={id === current}
               onClick={() => change(id)}
             >
-              {available[id] === false ? '↻ ' : ''}
+              {failed[id] ? '↻ ' : ''}
               {shortName}
+              {pending === id ? '…' : ''}
             </button>
           ))}
         </div>
       </div>
       <div className="actions">
-        {pickup && (
+        {model.tour && (
           <button
             className="tour"
             title={tour ? 'Остановить показ' : 'Запустить показ'}
@@ -56,12 +73,12 @@ export function Header({ controls }) {
         <button title="Сбросить всё" aria-label="Сбросить всё" onClick={() => handle('reset')}>
           <RotateCcw />
         </button>
-        {pickup && (
+        {model.download && (
           <a
             title="Скачать модель GLB"
             aria-label="Скачать модель GLB"
-            href={modelUrl}
-            download="Great-Wall-Poer.glb"
+            href={asset(model.model)}
+            download={model.download}
           >
             <ArrowDownToLine />
           </a>
