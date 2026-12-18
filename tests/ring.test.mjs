@@ -1,3 +1,4 @@
+import { cameraAnchors } from '../src/camera/anchors.ts'
 import { streetLights } from '../src/world/night.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -187,4 +188,18 @@ test('Оба края каждого съезда проходят вне рез
     }
   }
   assert.equal(gap, 2)
+})
+
+test('Опоры камеры на постоянной станции, у щита и на оси русла повторяются через круг', () => {
+  for (const lap of [-loop, 0, loop]) {
+    const depot = cameraAnchors({ s: lap + 540, x: 46 })
+    assert.deepEqual(depot.station.toArray(), [0, 0, 0])
+    assert.deepEqual(depot.flight.toArray(), [15, 14, 0])
+    assert.deepEqual(depot.cycle.toArray(), [30, 0, 0])
+    const road = cameraAnchors({ s: lap + 1080, x: -3.75 })
+    assert.deepEqual(road.deck.toArray(), [0, ground.roadY, 0])
+    assert.deepEqual(road.water.toArray(), [0, -7, 0])
+    assert.deepEqual(road.prismatron.toArray(), [14.25, 9, -424])
+    assert.equal(cameraAnchors({ s: lap + 1188, x: 46 }).flight.z, -648)
+  }
 })
