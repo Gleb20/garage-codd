@@ -7,10 +7,6 @@ import { Hud } from '../ui/Hud'
 import { useGarage } from './useGarage'
 import Studio from '../rendering/Studio'
 
-function modeReady({ mode, park, switching, pending, tour }) {
-  return mode === 'park' && park && !switching && !pending && !tour
-}
-
 const debug = new URLSearchParams(location.search).has('qa')
 class Boundary extends React.Component {
   state = { failed: false }
@@ -32,7 +28,7 @@ export default function App() {
   const controls = useGarage()
   const speedRef = useRef(null)
   const hotspotRef = useRef(null)
-  const inspect = modeReady(controls) && controls.request.name !== 'cabin'
+  const inspect = controls.inspecting && controls.request.name !== 'cabin'
   const gesture = useRef(null)
   const {
     mode,
@@ -112,6 +108,7 @@ export default function App() {
             <Hotspots
               ref={hotspotRef}
               points={controls.model.points}
+              selected={request.point}
               active={active}
               onSelect={handle}
             />

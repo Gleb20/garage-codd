@@ -712,3 +712,95 @@ nav button {
   background: white;
   color: #142218;
 }
+
+.equipment-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  pointer-events: auto;
+  width: fit-content;
+  max-width: min(94vw, 742px);
+  padding: 14px 58px 14px 20px;
+  border-radius: 22px;
+  border: 1px solid #fff3;
+  background: #101820ed;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 6px 24px #08112015;
+}
+.equipment-card:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.equipment-card h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+.equipment-card p {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #dce5eb;
+}
+.point-actions {
+  display: flex;
+  gap: 6px;
+}
+.equipment-card button {
+  position: static;
+  flex: none;
+  border-radius: 24px;
+  height: 44px;
+  font-size: 14px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+.equipment-card .close-point {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  padding: 0;
+}
+.close-point svg {
+  width: 20px;
+}
+.close-point:hover {
+  background: #ffffff20;
+}
+.toggle-point {
+  background: var(--signal);
+  color: #142218;
+}
+.toggle-point:hover {
+  background: #cbfaa5;
+}
+@media (max-width: 700px) {
+  .equipment-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: calc(100vw - 20px);
+    max-width: none;
+    padding: 12px 14px;
+    border-radius: 18px;
+  }
+  .equipment-card p {
+    padding-right: 32px;
+    max-width: none;
+    font-size: 13px;
+  }
+  .equipment-card button {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+  .point-actions {
+    flex-wrap: wrap;
+  }
+  .equipment-card .close-point {
+    top: 1px;
+    right: 1px;
+  }
+}

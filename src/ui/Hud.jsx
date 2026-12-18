@@ -1,16 +1,8 @@
 import { EquipmentList } from './EquipmentList.tsx'
+import { EquipmentCard } from './EquipmentCard.tsx'
 import React from 'react'
 import { fleet, primary, vehicleById } from '../vehicles/registry.ts'
-import {
-  Route,
-  ParkingSquare,
-  ChevronRight,
-  Mouse,
-  ZoomIn,
-  Rotate3d,
-  ArrowLeft,
-  ArrowRight,
-} from 'lucide-react'
+import { Route, ParkingSquare, Mouse, Rotate3d, ArrowLeft, ArrowRight } from 'lucide-react'
 const status = {
   drive: 'МКАД',
   enter: 'Съезжаем на парковку',
@@ -35,13 +27,15 @@ export function Hud({ controls, speedRef }) {
     drive,
     ok,
     park,
-
+    inspecting,
+    closeInspection,
     tour,
     setHover,
     change,
     rear,
   } = controls
   const { points, detail } = model
+  const point = inspecting && request.point && points[request.point]
   const hasActions = Object.values(points).some((point) => point.action)
   const other = fleet.find((v) => v !== primary && v.id !== current)
   return (
@@ -61,35 +55,35 @@ export function Hud({ controls, speedRef }) {
           {park ? 'На МКАД' : 'На парковку'}
         </button>
       </div>
-      {request.name === 'cabin' && mode === 'park' ? (
-        <button className="tools" onClick={() => handle('home')}>
-          <Rotate3d />
-          Осмотритесь мышью или пальцем
-          <ChevronRight />
-          Выйти
-        </button>
-      ) : detail &&
-        active[detail.parent] &&
-        mode === 'park' &&
-        detail.views.includes(request.name) ? (
-        <button className="tools" onClick={() => handle(detail.action)}>
-          <ZoomIn />
-          {detail.labels[request.name === detail.action ? 1 : 0]}
-          <ChevronRight />
-        </button>
+      {point ? (
+        <EquipmentCard
+          key={request.point}
+          point={point}
+          on={!!active[request.point]}
+          onToggle={() => handle(request.point)}
+          onClose={closeInspection}
+          detail={
+            detail && active[detail.parent] && detail.views.includes(request.name)
+              ? {
+                  label: detail.labels[request.name === detail.action ? 1 : 0],
+                  select: () => handle(detail.action),
+                }
+              : undefined
+          }
+        />
       ) : (
         !switching &&
-        hasActions &&
+        Object.keys(points).length > 0 &&
         !tour &&
         (mode === 'drive' || mode === 'enter' || request.name === 'home') && (
           <div className="hint">
             <Mouse size={16} /> <span>Вращайте и приближайте модель</span>
             <i />
             {mode === 'drive'
-              ? 'Выберите действие для остановки'
+              ? 'Выберите деталь для остановки'
               : mode === 'enter'
-                ? 'Действие начнётся после остановки'
-                : 'Нажмите на деталь или выберите действие'}
+                ? 'Осмотр начнётся после остановки'
+                : 'Выберите точку на машине или деталь в списке'}
           </div>
         )
       )}

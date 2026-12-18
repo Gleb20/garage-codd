@@ -1,13 +1,16 @@
 import { selectEquipment } from '../vehicles/equipment.ts'
 import type { Request, Mode } from '../simulation/traffic.ts'
 import type { EquipmentState } from '../vehicles/types.ts'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useEffectEvent, useRef } from 'react'
 import { primary, vehicleById, type VehicleId } from '../vehicles/registry.ts'
+
+type Intent = Request & { point?: string }
 
 export function useGarage() {
   const [active, toggle] = useState<EquipmentState>({})
   const [hover, setHover] = useState<string | null>(null)
-  const [request, dispatch] = useState<Request>({ name: 'drive', park: false, id: primary.id })
+  const [request, dispatch] = useState<Intent>({ name: 'drive', park: false, id: primary.id })
+  const origin = useRef<HTMLButtonElement | null>(null)
   const [current, show] = useState<VehicleId>(primary.id)
   const [mode, setMode] = useState<Mode>('drive')
   const [pending, setPending] = useState<VehicleId | null>(null)
@@ -21,6 +24,10 @@ export function useGarage() {
   const model = vehicleById[current]
   const park = request.park
   const switching = request.id !== current || mode === 'swap'
+  const inspecting = mode === 'park' && park && !switching && !pending && !tour
+  useEffect(() => {
+    if (!request.point) origin.current = null
+  }, [request.point])
   const notify = (type: Mode, id: VehicleId) => {
     setMode(type)
     show(id)
@@ -29,7 +36,7 @@ export function useGarage() {
     selectRef.current?.()
     setPending(null)
   }
-  const focus = ({ name, ...more }: Pick<Request, 'name' | 'reset'>) =>
+  const focus = ({ name, ...more }: Pick<Intent, 'name' | 'reset' | 'point'>) =>
     dispatch((old) => ({ id: old.id, park: true, name, ...more }))
   const drive = (parking: boolean) => {
     cancel()
@@ -72,14 +79,30 @@ export function useGarage() {
     )
     return () => ids.forEach(clearTimeout)
   }, [tour, startWait, mode, model])
-  const handle = (id: string) => {
+  function closeInspection() {
+    cancel()
+    play(false)
+    setHover(null)
+    dispatch({ id: request.id, park, name: park ? 'home' : 'drive' })
+    if (!request.point || switching) return
+    // После вращения или входа в салон исходная кнопка может быть недоступна.
+    const button = origin.current
+    const target =
+      button?.isConnected && !button.hidden
+        ? button
+        : document.querySelector<HTMLButtonElement>(`.equipment-list [data-id="${request.point}"]`)
+    target?.focus({ preventScroll: true })
+    origin.current = null
+  }
+  const escape = useEffectEvent(closeInspection)
+  const handle = (id: string, button?: HTMLButtonElement) => {
     setHover(null)
     if (!ok || switching) return
     cancel()
     if (id === 'home' || id === 'reset') {
       play(false)
       if (id === 'reset') toggle({})
-      dispatch({ ...request, name: park ? 'home' : 'drive', reset: id === 'reset' })
+      dispatch({ id: request.id, park, name: park ? 'home' : 'drive', reset: id === 'reset' })
       return
     }
     if (id === 'tour' && model.tour) {
@@ -95,16 +118,15 @@ export function useGarage() {
     if (!selection) return
     play(false)
     toggle(selection.active)
-    focus({ name: selection.name })
+    const point = id === model.detail?.action ? model.detail.parent : id
+    if (button || point !== request.point) origin.current = button ?? null
+    const back = !model.points[point].action && selection.name === 'home'
+    focus({ name: selection.name, point: back ? undefined : point })
   }
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement)
     const keys = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        cancel()
-        play(false)
-        dispatch((r) => ({ ...r, name: r.park ? 'home' : 'drive' }))
-      }
+      if (e.key === 'Escape' && !e.defaultPrevented) escape()
     }
     document.addEventListener('fullscreenchange', update)
     window.addEventListener('keydown', keys)
@@ -116,6 +138,8 @@ export function useGarage() {
 
   return {
     current,
+    inspecting,
+    closeInspection,
     night,
     toggleNight: () => setNight((on) => !on),
     model,
@@ -141,7 +165,7 @@ export function useGarage() {
     ready,
     rear() {
       cancel()
-      dispatch({ ...request, name: request.name === 'rear' ? 'home' : 'rear' })
+      dispatch({ id: request.id, park, name: request.name === 'rear' ? 'home' : 'rear' })
     },
   }
 }

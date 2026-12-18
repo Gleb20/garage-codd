@@ -21,6 +21,12 @@ function place(layer: HTMLDivElement, projected: readonly Projection[]) {
           point.y + half > r.top &&
           point.y - half < r.bottom,
       )
+    if (hidden && document.activeElement === button) {
+      const item = layer
+        .closest('main')!
+        .querySelector<HTMLButtonElement>(`.equipment-list [data-id="${button.dataset.hotspot}"]`)
+      item?.focus({ preventScroll: true })
+    }
     if (button.hidden !== hidden) button.hidden = hidden
     if (point && !hidden) {
       const translate = point.x + 'px ' + point.y + 'px'
@@ -32,16 +38,18 @@ function place(layer: HTMLDivElement, projected: readonly Projection[]) {
 type Props = {
   ref: Ref<(points: readonly Projection[]) => void>
   points: Readonly<Record<string, EquipmentPoint>>
+  selected?: string
   active: EquipmentState
   onSelect: (id: string, origin: HTMLButtonElement) => void
 }
 
-export function Hotspots({ ref, points, active, onSelect }: Props) {
+export function Hotspots({ ref, points, selected, active, onSelect }: Props) {
   const layer = useRef<HTMLDivElement>(null)
   useImperativeHandle(ref, () => (projected) => place(layer.current!, projected), [])
   return (
     <div className="hotspots" ref={layer} role="group" aria-label="Точки на машине">
       {Object.entries(points).map(([id, { label, action }]) => {
+        if (!action && id === selected) return null
         const on = !!active[id]
         const Icon = action ? (on ? Minus : Plus) : Info
         const title = label + ' — ' + (action ? action[Number(on)] : 'Осмотреть')
