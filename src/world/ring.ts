@@ -4,6 +4,8 @@ export const block = 216
 export const halfBlock = block / 2
 export const lane = 46
 export const approach = 96
+export const laneWidth = 3.75
+export const laneLead = 53
 export const ground = { size: 960, y: -0.12, roadY: -0.006 } as const
 
 type SectorPlan = {
@@ -58,7 +60,7 @@ export function ownsTile(z: number) {
 }
 
 export function nextStop(s: number) {
-  const earliest = s + 53
+  const earliest = s + laneLead
   const lap = Math.floor(earliest / loop) * loop
   const next = sectors.find(({ exit }) => lap + exit >= earliest)
   return next ? lap + next.stop : lap + loop + sectors[0].stop

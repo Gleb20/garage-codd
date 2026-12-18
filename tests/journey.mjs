@@ -1,4 +1,4 @@
-import { lane, block, approach } from '../src/world/ring.ts'
+import { lane, block, approach, laneLead } from '../src/world/ring.ts'
 import { journey, cruise, branch } from '../src/simulation/journey.ts'
 import assert from 'node:assert/strict'
 
@@ -38,9 +38,9 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
         }
       }
       assert.equal(road.speed, mode === 'park' ? 0 : cruise)
-      assert.equal(road.x, mode === 'park' ? lane : 0)
+      assert.equal(road.x, mode === 'park' ? lane : -3.75)
       assert.equal(((stop - block / 2) % block) + 0, 0)
-      assert.equal(road.s, mode === 'park' ? stop : stop + approach)
+      assert.equal(road.s, mode === 'park' ? stop : stop + approach + laneLead)
       assert(Math.abs(road.yaw) < 1e-6)
     }
     runs++

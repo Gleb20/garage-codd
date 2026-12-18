@@ -1,18 +1,26 @@
-import { approach, lane, nextStop } from '../world/ring.ts'
+import { approach, lane, laneLead, laneWidth, nextStop } from '../world/ring.ts'
 
 export type RoadMode = 'drive' | 'enter' | 'leave' | 'park'
 export const cruise = 80 / 3.6
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
 const smooth = (x: number) => x * x * x * (10 + x * (6 * x - 15))
 
+const reach = approach + laneLead
+const shift = laneLead - 5
+
+// По обе стороны стоянки r отсчитывается от неё. До геометрии съезда
+// остаётся 5 м прямой по первой полосе. Наклон и кривизна на стыках нулевые.
 export function branch(r: number) {
-  const u = clamp((approach - r) / 28),
-    v = clamp((78 - r) / 54)
-  const x = 4.2 * smooth(u) + (lane - 4.2) * smooth(v)
+  const change = r > approach
+  const span = change ? shift : 28
+  const width = change ? laneWidth : 4.2
+  const u = clamp(((change ? reach : approach) - r) / span)
+  const v = clamp((78 - r) / 54)
+  const x = (change ? -laneWidth : 0) + width * smooth(u) + (lane - 4.2) * smooth(v)
   const slope =
-    (4.2 / 28) * 30 * u * u * (1 - u) ** 2 + ((lane - 4.2) / 54) * 30 * v * v * (1 - v) ** 2
+    (width / span) * 30 * u * u * (1 - u) ** 2 + ((lane - 4.2) / 54) * 30 * v * v * (1 - v) ** 2
   const curve =
-    (4.2 / (28 * 28)) * 60 * u * (1 - u) * (1 - 2 * u) +
+    (width / (span * span)) * 60 * u * (1 - u) * (1 - 2 * u) +
     ((lane - 4.2) / (54 * 54)) * 60 * v * (1 - v) * (1 - 2 * v)
   const cos = 1 / Math.hypot(1, slope)
   return { x, cos, sin: cos * slope, angle: Math.atan(slope), curvature: curve * cos ** 3 }
@@ -21,7 +29,7 @@ export function branch(r: number) {
 // Arc length lookup keeps wheel travel and speed independent of the yaw.
 // Brake earlier for the bends, then roll to a stop on the straight apron.
 const resolution = 64,
-  samples = approach * resolution
+  samples = reach * resolution
 const lengths = [0],
   times = [0]
 const velocity = (r: number) =>
@@ -34,11 +42,14 @@ for (let i = 1; i <= samples; i++) {
   lengths.push(lengths[i - 1] + d)
   times.push(times[i - 1] + (2 * d) / (velocity(r) + velocity(r - 1 / resolution)))
 }
-const rampTime = times[samples],
-  rampLength = lengths[samples]
+const rampTime = times[approach * resolution]
+const rampSeconds = 6.9
+const changeSeconds = times[samples] - rampTime
 function point(t: number) {
-  if (t >= rampTime)
-    return { r: approach + (t - rampTime) * cruise, d: rampLength + (t - rampTime) * cruise }
+  if (t >= times[samples]) {
+    const extra = (t - times[samples]) * cruise
+    return { r: reach + extra, d: lengths[samples] + extra }
+  }
   let l = 0,
     h = samples
   while (l + 1 < h) {
@@ -62,7 +73,6 @@ export function journey(start = 47) {
     elapsed: number,
     coast: number,
     lead: number,
-    time: number,
     duration: number,
     previous: number
   const road = {
@@ -71,7 +81,7 @@ export function journey(start = 47) {
     elapsed: 0,
     mode: 'drive' as RoadMode,
     s: start,
-    x: 0,
+    x: -laneWidth,
     speed: cruise,
     yaw: 0,
     turn: 0,
@@ -81,16 +91,21 @@ export function journey(start = 47) {
   }
   function begin() {
     const entering = road.mode === 'drive'
-    if (entering) anchor = nextStop(road.s)
-    coast = entering ? Math.max(0, (anchor - approach - road.s) / cruise) : 0
-    lead = Math.min(coast, 1.82 + coast * 0.2)
-    time = 6.9
-    duration = lead + time
+    if (entering) {
+      anchor = nextStop(road.s)
+      const straight = anchor - reach - road.s
+      const nominal = (anchor - approach - road.s) / cruise
+      lead = Math.min(nominal, 1.82 + nominal * 0.2)
+      coast = changeSeconds + straight / cruise
+      previous = lengths[samples] + straight
+    } else {
+      lead = previous = 0
+    }
+    duration = rampSeconds + (entering ? lead : changeSeconds)
     road.approach = lead
     road.elapsed = 0
     elapsed = road.progress = 0
     road.remaining = duration
-    previous = entering ? rampLength + coast * cruise : 0
     road.mode = entering ? 'enter' : 'leave'
     return duration
   }
@@ -102,10 +117,11 @@ export function journey(start = 47) {
     } else if (road.mode === 'enter' || road.mode === 'leave') {
       road.elapsed = elapsed = Math.min(elapsed + dt, duration)
       const entering = road.mode === 'enter'
-      const t =
-        elapsed < lead
-          ? rampTime + coast - clock(elapsed, lead, coast)
-          : clock(entering ? duration - elapsed : elapsed, time, rampTime)
+      const remaining = duration - elapsed
+      let t
+      if (entering && elapsed < lead) t = rampTime + coast - clock(elapsed, lead, coast)
+      else if (!entering && elapsed >= rampSeconds) t = times[samples] - remaining
+      else t = clock(entering ? remaining : elapsed, rampSeconds, rampTime)
       const { r, d } = point(t)
       const { x, angle, curvature } = branch(r)
       if (entering && elapsed >= 0.9) road.station = anchor
@@ -115,7 +131,7 @@ export function journey(start = 47) {
       road.turn = -Math.atan(wheelbase * curvature)
       road.speed = velocity(r)
       road.progress = elapsed / duration
-      road.remaining = duration - elapsed
+      road.remaining = remaining
       distance = Math.abs(d - previous)
       previous = d
       if (!entering && elapsed === duration) road.station = null

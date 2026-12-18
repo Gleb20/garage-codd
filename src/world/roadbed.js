@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { bakeVerge, intensity } from './shadow.js'
-import { block, lane, ground } from './ring.ts'
+import { block, lane, laneWidth, ground } from './ring.ts'
 import { branch } from '../simulation/journey.ts'
 
 // Local parking coordinates (x, ±r). Every offset is measured in the plane
@@ -117,7 +117,7 @@ function pavement(exit) {
     [-19.1, -1],
   ]) {
     for (let i = 0; i < 5; i++) {
-      const x = a + dir * 3.75 * i
+      const x = a + dir * laneWidth * i
       for (const s of [-1, 1]) {
         const b = x + s * 0.84,
           gradient = g.createLinearGradient(b - 0.62, 0, b + 0.62, 0)
@@ -126,7 +126,7 @@ function pavement(exit) {
         gradient.addColorStop(1, '#1c202300')
         rect(b, 54, 1.24, 108, gradient)
       }
-      if (i) for (let r = 6; r < 108; r += 12) rect(x + 1.875, r, 0.16, 4, paint)
+      if (i) for (let r = 6; r < 108; r += 12) rect(x + laneWidth / 2, r, 0.16, 4, paint)
     }
   }
   for (const x of [-36.05, -17.57, -16.22]) rect(x, 54, 0.17, 108, paint)

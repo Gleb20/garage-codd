@@ -133,7 +133,7 @@ export default function Studio({
     try {
       fleet.install(primary.id, initial)
       vehicles[primary.id].root.visible = true
-      roadScene.update(sim.road.s, 0)
+      roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
       const probe = new T.CubeCamera(0.11, 295, cube)
       parent.visible = false
       probe.position.set(0, 1.36, 0)

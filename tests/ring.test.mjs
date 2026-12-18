@@ -92,8 +92,14 @@ test('Для каждого запроса сохраняются ближайш
         assert.equal(road.station, stop)
         step(duration)
         assert.deepEqual([road.mode, road.s, road.x], ['park', stop, 46])
-        step(begin())
-        assert.deepEqual([road.mode, road.s, road.station], ['drive', stop + 96, null])
+        const leave = begin()
+        step(6.9)
+        assert.deepEqual([road.mode, road.s, road.x, road.station], ['leave', stop + 96, 0, stop])
+        step(leave - 6.9)
+        assert.deepEqual(
+          [road.mode, road.s, road.x, road.station],
+          ['drive', stop + 149, -3.75, null],
+        )
       }
     }
   }

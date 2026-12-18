@@ -62,6 +62,9 @@ export function testDrive(rig, scene) {
     assert.equal(sim.current, 'moskvich')
     ask(false, 'moskvich', 'drive')
     tick(8)
+    assert.equal(sim.mode, 'leave')
+    assert(sim.road.x < 0 && sim.road.x > -3.75)
+    tick(1.4)
     assert.equal(sim.mode, 'drive')
     for (const id of ['kamaz', 'poer', 'moskvich', 'poer']) {
       ask(false, id, 'drive')
@@ -74,8 +77,11 @@ export function testDrive(rig, scene) {
     tick(0.58)
     ask(false, 'poer', 'drive')
     tick(19)
+    assert.equal(sim.mode, 'leave')
+    assert(sim.road.remaining < 1)
+    tick(2)
     assert.equal(sim.mode, 'drive')
-    assert.equal(sim.road.x, 0)
+    assert.equal(sim.road.x, -3.75)
     assert(rig.closed())
   }
   console.log(
