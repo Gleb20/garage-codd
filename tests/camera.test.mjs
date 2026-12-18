@@ -27,16 +27,8 @@ function inView(car, frustum) {
 }
 
 test('At least one vehicle stays in frame throughout each portrait handover', async (t) => {
-  const cars = Object.fromEntries(await Promise.all(fleet.map(geometry)))
-  const width = 390,
-    height = 844,
-    dt = 1 / 60
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'matchMedia')
-  globalThis.matchMedia = () => ({ matches: false })
-  t.after(() => {
-    if (previous) Object.defineProperty(globalThis, 'matchMedia', previous)
-    else delete globalThis.matchMedia
-  })
+  setMotion(t)
+  const cars = await loadCars()
   const failures = []
   const exchanges = ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']
   for (const touch of [false, true])
@@ -44,21 +36,10 @@ test('At least one vehicle stays in frame throughout each portrait handover', as
       const park = startView !== 'drive'
       const cabin = startView === 'cabin'
       const touchFrame = cabin ? 24 : 7
-      const camera = new PerspectiveCamera(35.8, width / height, 0.045, 420)
-      camera.position.set(-6, 3, -7)
-      const orbit = new OrbitControls(camera, null)
-      orbit.domElement = new EventTarget()
-      const rig = cameraRig(orbit, camera, { width, height }, primary.views)
-      const sim = traffic(cars, primary.id, rig, () => {})
+      const { camera, orbit, step, sim } = setup(cars, 390, 844)
       const frustum = new Frustum(),
         matrix = new Matrix4()
-      const step = (req) => {
-        sim.frame(dt, req, {})
-        rig.frame(dt, sim.road)
-        camera.updateMatrixWorld()
-      }
       const name = park ? 'home' : 'drive'
-      for (const id of Object.keys(cars)) cars[id].root.visible = id === primary.id
       const start = { id: primary.id, park, name: startView }
       for (let i = 0; i < 900; i++) step(start)
       assert.equal(orbit.enabled, !cabin)
@@ -86,4 +67,217 @@ test('At least one vehicle stays in frame throughout each portrait handover', as
       }
     }
   assert.deepEqual(failures, [])
+})
+
+function setMotion(t, reduce = false) {
+  const preference = { matches: reduce }
+  const previous = globalThis.matchMedia
+  globalThis.matchMedia = () => preference
+  t.after(() => {
+    if (previous) globalThis.matchMedia = previous
+    else delete globalThis.matchMedia
+  })
+  return preference
+}
+
+function setup(cars, width, height) {
+  const camera = new PerspectiveCamera(35.8, width / height, 0.045, 420)
+  camera.position.set(-6, 3, -7)
+  const orbit = new OrbitControls(camera, null)
+  orbit.domElement = new EventTarget()
+  const rig = cameraRig(orbit, camera, { width, height }, primary.views)
+  const sim = traffic(cars, primary.id, rig, () => {})
+  for (const id of Object.keys(cars)) cars[id].root.visible = id === primary.id
+  function step(req, dt = 1 / 60, active = {}) {
+    sim.frame(dt, req, active)
+    const flying = rig.frame(dt, sim.road)
+    camera.updateMatrixWorld()
+    return flying
+  }
+  return { sim, camera, rig, orbit, step }
+}
+
+const drive = { id: 'poer', park: false, name: 'drive' }
+const stop = { ...drive, park: true, name: 'home' }
+const loadCars = async () => Object.fromEntries(await Promise.all(fleet.map(geometry)))
+
+test('Смена ждёт манёвра, монтажа и закрытия, стоянка и режим движения сохраняются', async (t) => {
+  setMotion(t)
+  const cars = await loadCars()
+  const { step, sim, orbit, rig, camera } = setup(cars, 1366, 820)
+  step(stop)
+  const next = { ...stop, id: 'moskvich' }
+  step(next, sim.road.remaining - 0.1)
+  assert.equal(sim.mode, 'enter')
+  assert.equal(cars.moskvich.root.visible, false)
+  step(next, 0.11)
+  assert.equal(sim.mode, 'swap')
+  step(next, 3)
+  assert.equal(sim.mode, 'park')
+  const depart = { ...drive, id: 'moskvich' }
+  step(depart)
+  step(drive, sim.road.remaining - 0.1)
+  assert.equal(sim.mode, 'leave')
+  step(drive, 0.11)
+  assert.equal(sim.mode, 'swap')
+  step(drive, 3)
+  assert.equal(sim.mode, 'drive')
+  const cargo = { ...stop, name: 'cargo' }
+  for (let i = 0; i < 1000; i++) step(cargo, 1 / 60, { cargo: true })
+  const current = camera.position.clone()
+  const standby = cars.moskvich
+  delete cars.moskvich
+  step(next, 0.1)
+  assert.equal(sim.mode, 'loading')
+  assert.deepEqual(camera.position, current)
+  cars.moskvich = standby
+  step(next)
+  assert.equal(sim.mode, 'closing')
+  while (!cars.poer.closed()) {
+    assert.equal(orbit.enabled, true)
+    assert.equal(standby.root.visible, false)
+    assert.deepEqual(camera.position, current)
+    step(next)
+  }
+  assert.equal(sim.mode, 'swap')
+  assert.equal(orbit.enabled, false)
+  rig.resize({ width: 390, height: 844 })
+  step(next, 3)
+  assert.equal(sim.mode, 'park')
+  assert.equal(orbit.enabled, true)
+})
+
+test('Уменьшение движения до и во время обмена, без промежуточного плана', async (t) => {
+  const preference = setMotion(t, true)
+  const cars = await loadCars()
+  const { step, sim, orbit, camera } = setup(cars, 390, 844)
+  const next = { ...drive, id: 'kamaz' }
+  assert.equal(step(next), false)
+  assert.equal(sim.current, 'kamaz')
+  assert.equal(sim.mode, 'drive')
+  assert.equal(orbit.enabled, true)
+  const staticView = camera.position.clone()
+  step(next, 8)
+  assert.deepEqual(camera.position, staticView)
+  preference.matches = false
+  step(drive, 0.45)
+  assert.equal(sim.mode, 'swap')
+  preference.matches = true
+  assert.equal(step(drive), false)
+  assert.equal(sim.current, 'poer')
+  assert.equal(cars.poer.root.position.z, 0)
+  assert.equal(orbit.enabled, true)
+  const cabin = { ...stop, name: 'cabin' }
+  step(cabin)
+  step(cabin, 14)
+  assert.equal(orbit.enabled, false)
+  assert.equal(step({ ...stop, id: 'moskvich' }), false)
+  assert.equal(orbit.enabled, true)
+  assert.equal(sim.mode, 'park')
+  assert.equal(sim.current, 'moskvich')
+})
+
+for (const [width, height] of [
+  [1366, 820],
+  [390, 844],
+  [320, 568],
+]) {
+  test(`Центр кузова между панелями при обмене, ${width} × ${height}`, async (t) => {
+    setMotion(t)
+    const cars = await loadCars()
+    const { step, sim, camera, orbit } = setup(cars, width, height)
+    const center = new Vector3()
+    for (const park of [false, true]) {
+      const start = park ? stop : drive
+      for (let i = 0; i < 900; i++) step(start)
+      for (const id of ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']) {
+        const from = sim.current
+        const req = { ...start, id }
+        let middle = false
+        for (let i = 1; i <= 180; i++) {
+          const flying = step(req)
+          if (sim.mode !== 'swap') {
+            assert.equal(sim.current, id)
+            assert.equal(sim.mode, park ? 'park' : 'drive')
+            assert.equal(flying, false, 'Камера ещё летит после возврата управления')
+            assert.equal(orbit.enabled, true)
+            break
+          }
+          const visible = [from, id].filter((key) => {
+            const car = cars[key]
+            center.set(0, car.height / 2, car.root.position.z).project(camera)
+            return Math.abs(center.x) < 0.92 && Math.abs(center.y) < 0.64 && Math.abs(center.z) < 1
+          })
+          const info = [from, id, park, i, visible].join(' ')
+          assert.ok(visible.length, info)
+          if (Math.abs(cars[from].root.position.z + cars[id].root.position.z) < 0.4) {
+            assert.equal(visible.length, 2, info)
+            // Весь силуэт пары, включая бамперы КамАЗа, в общем плане.
+            for (const key of visible) {
+              const root = cars[key].root
+              root.updateMatrixWorld(true)
+              let xmax = 0,
+                ymax = 0
+              root.traverseVisible((mesh) => {
+                if (!mesh.isMesh) return
+                const positions = mesh.geometry.attributes.position
+                for (let j = 0; j < positions.count; j++) {
+                  const pt = center
+                    .fromBufferAttribute(positions, j)
+                    .applyMatrix4(mesh.matrixWorld)
+                    .project(camera)
+                  xmax = Math.max(xmax, Math.abs(pt.x))
+                  ymax = Math.max(ymax, Math.abs(pt.y))
+                }
+              })
+              assert.ok(xmax < 0.98 && ymax < 0.68, [info, key, xmax, ymax].join(' '))
+            }
+            middle = true
+          }
+        }
+        assert.ok(middle)
+      }
+    }
+  })
+}
+
+test('Из салона и от оборудования на обе машины при разном времени кадра', async (t) => {
+  setMotion(t)
+  const cars = await loadCars()
+  for (const [view, dt] of [
+    ['cabin', 1 / 30],
+    ['tools', 0.09],
+    ['winch', 1 / 24],
+    ['right', 1 / 120],
+  ]) {
+    for (const id of ['kamaz', 'moskvich']) {
+      const { sim, step, orbit, camera } = setup(cars, 390, 844)
+      const req = { ...stop, name: view },
+        next = { ...stop, id }
+      const active = view === 'tools' ? { cargo: true } : { [view]: true }
+      step(req, 0)
+      step(req, 14)
+      for (let i = 0; i < 42; i++) step(req, 0.1, active)
+      const frustum = new Frustum(),
+        matrix = new Matrix4()
+      let elapsed = 0
+      for (let i = 0; sim.current !== id && i * dt < 7; i++) {
+        const flying = step(next, dt)
+        if (sim.mode === 'closing') continue
+        elapsed += dt
+        assert.ok(cars.poer.closed())
+        assert.equal(orbit.enabled, sim.current === id)
+        if (sim.current === id) assert.equal(flying, false)
+        frustum.setFromProjectionMatrix(
+          matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+        )
+        assert.ok(
+          [cars.poer, cars[id]].some((car) => inView(car, frustum)),
+          [view, id, i].join(' '),
+        )
+      }
+      assert.equal(sim.current, id)
+      assert.ok(elapsed >= 2.6 - 1e-8 && elapsed < 2.6 + dt + 1e-8)
+    }
+  }
 })

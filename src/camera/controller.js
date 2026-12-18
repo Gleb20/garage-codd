@@ -1,8 +1,10 @@
+import { exchangeView } from './views.ts'
 import { block } from '../world/ring.ts'
 import { Vector3, Euler, Spherical, MathUtils } from 'three'
 
 const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))
 export function cameraRig(ctrl, camera, size, cameras) {
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let driveRadius = 9,
     tracking = false,
     flight,
@@ -21,7 +23,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
     yaw = 0,
     pitch = 0
   function press(e) {
-    if (seated) {
+    if (seated && !exchanging) {
       drag = [e.clientX, e.clientY]
       canvas.setPointerCapture(e.pointerId)
     }
@@ -62,8 +64,10 @@ export function cameraRig(ctrl, camera, size, cameras) {
     clock = 0
     const inside = name === 'cabin'
     const narrow = size.width < 701 && size.width < size.height
-    const to = cameras[name] || cameras.home
-    const fov = inside ? (narrow ? 92 : 72) : narrow ? 54 : 35.8
+    const pair = name === 'exchange' || name === 'overtake'
+    const portrait = size.width < size.height
+    const to = pair ? exchangeView(name === 'exchange', portrait) : cameras[name] || cameras.home
+    const fov = inside ? (narrow ? 92 : 72) : pair ? (portrait ? 54 : 46) : narrow ? 54 : 35.8
     const offset = narrow ? 0.055 : 0.051
     const from = orient(),
       start = ctrl.target.clone(),
@@ -72,9 +76,9 @@ export function cameraRig(ctrl, camera, size, cameras) {
     const az = wrap(to.azimuth - from.theta)
     const radius = inside
       ? to.radius
-      : scale *
+      : (pair ? 1 : scale) *
         Math.max(
-          (to.radius * 35.8) / fov,
+          pair ? to.radius : (to.radius * 35.8) / fov,
           to.width / ((2 * Math.tan(MathUtils.degToRad(fov / 2)) * size.width) / size.height),
         )
     const end = to.target.clone()
@@ -86,7 +90,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
     const side = (leaving ? to.azimuth : from.theta) < 0 ? -1 : 1
     let time = 0
     flight = (dt) => {
-      time += dt
+      time = motion.matches ? duration : time + dt
       const u = Math.min(time / duration, 1),
         t = u * u * u * (10 + u * (6 * u - 15))
       const arc = Math.sin(t * Math.PI) * (moving ? 1 : Math.min(1, Math.abs(az) * 0.65))
@@ -96,7 +100,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
       const dolly = push ? -1.35 : moving ? 1.62 : 1.35
       const field = MathUtils.lerp(prevFov, fov, t) + (push ? arc * 12 : 0),
         shift = MathUtils.lerp(prevShift, offset, t)
-      if (inside !== leaving) {
+      if (inside !== leaving && (u < 1 || inside)) {
         // Route the camera through a side window, clear of the cargo and roof.
         const q = inside ? t : 1 - t,
           outer = inside ? from : new Spherical(radius, Math.PI / 2 - to.elevation, to.azimuth)
@@ -148,13 +152,11 @@ export function cameraRig(ctrl, camera, size, cameras) {
         driveRadius = radius
         tracking = name === 'merge' || name === 'depart'
         flight = null
-        follow =
-          (name === 'drive' || name === 'return') &&
-          !matchMedia('(prefers-reduced-motion: reduce)').matches
+        follow = (name === 'drive' || name === 'return') && !motion.matches
         ctrl.minDistance = inside ? 0.36 : 0.52
       }
     }
-    if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) flight(30)
+    if (instant || motion.matches) flight(duration)
   }
   ctrl.enablePan = false
   ctrl.maxPolarAngle = Math.PI * 0.489
@@ -172,12 +174,18 @@ export function cameraRig(ctrl, camera, size, cameras) {
   focus('drive', true)
   return {
     focus,
+    get reducedMotion() {
+      return motion.matches
+    },
     get inside() {
       return seated || current === 'cabin' || (leavingCabin && !!flight)
     },
     exchange(active) {
-      // A pointer-down cancels an OrbitControls flight even without dragging.
-      // Keep the side view locked until the incoming vehicle has reached centre.
+      // Сбрасываем и указатели, уже зажатые при загрузке модели.
+      if (active) {
+        release()
+        if (canvas.ownerDocument) ctrl.connect(canvas)
+      }
       exchanging = active
       ctrl.enabled = !seated && !active
     },
@@ -191,6 +199,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
       focus(current, true)
     },
     frame(dt, road) {
+      if (motion.matches) follow = tracking = false
       if (flight) flight(dt)
       else if (tracking && road) {
         const pose = orient(),

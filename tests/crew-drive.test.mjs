@@ -104,7 +104,7 @@ test('Водители при обмене в пути, отмене выезд�
   assert.equal(opacity(kamaz), 1)
   step('kamaz', true, 0.42)
   assert.equal(opacity(moskvich), 1)
-  step('kamaz', true, 2.59)
+  step('kamaz', true, 1.7)
   assert.ok(Math.abs(opacity(kamaz) - 0.5) < 1e-6)
   step('kamaz', true, 0.25)
   assert.equal(sim.current, 'kamaz')

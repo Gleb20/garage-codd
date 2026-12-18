@@ -6,6 +6,7 @@ import type { Views } from '../camera/views.ts'
 export type Mode = RoadMode | 'loading' | 'closing' | 'swap'
 export type Request = { id: VehicleId; park: boolean; name: string; reset?: boolean }
 interface Camera {
+  readonly reducedMotion: boolean
   exchange(active: boolean): void
   focus(name: string, instant?: boolean, seconds?: number): void
   vehicle(length: number, height: number, views?: Views): void
@@ -20,7 +21,10 @@ type Exchange = {
   focused: boolean
 }
 const stagingDistance = 31
-const exchangeSeconds = 2.84
+// Первые 0,52 с водитель занимает место, затем машины проходят 31 м.
+const leadIn = 0.52
+const exchangeSeconds = 2.08
+const arrival = leadIn + exchangeSeconds
 const fadeSeconds = 0.48
 function fade(seconds: number) {
   const x = Math.min(1, Math.max(0, seconds / fadeSeconds))
@@ -69,37 +73,36 @@ export function traffic(
     if (!swap) {
       const next = cars[req.id]
       if (!next || car.closed?.() === false) {
-        if (focused !== req) camera.focus('rear')
-        focused = req
         status(next ? 'closing' : 'loading')
         return
       }
       swap = { id: req.id, next, time: 0, incoming: stagingDistance, outgoing: 0, focused: false }
       camera.exchange(true)
       camera.vehicle(Math.max(car.length, next.length), Math.max(car.height, next.height))
-      camera.focus(parked ? 'exchange' : 'overtake', false, 0.92)
+      if (!camera.reducedMotion) camera.focus(parked ? 'exchange' : 'overtake', false, 1.32)
       next.root.position.z = stagingDistance
       next.root.visible = true
       focused = undefined
     }
     status('swap')
     const { next } = swap
-    swap.time += dt
-    const u = Math.min(1, Math.max(0, (swap.time - 0.65) / exchangeSeconds))
-    // На стоянке первая машина трогается через 0,65 с, вторая тормозит к концу обмена.
+    const remaining = arrival - swap.time
+    swap.time = camera.reducedMotion ? arrival : Math.min(arrival, swap.time + dt)
+    const u = 1 - Math.min(1, (arrival - swap.time) / exchangeSeconds)
     next.showCrew?.(parked ? fade((1 - u) * exchangeSeconds) : 1)
     const outgoing = stagingDistance * u * u,
       incoming = stagingDistance * (1 - u) ** 2
     car.root.position.z = -outgoing
     next.root.position.z = incoming
-    next.roll(delta + swap.incoming - incoming)
-    car.roll(delta + outgoing - swap.outgoing)
+    next.roll(delta + (camera.reducedMotion ? 0 : swap.incoming - incoming))
+    car.roll(delta + (camera.reducedMotion ? 0 : outgoing - swap.outgoing))
     swap.incoming = incoming
     swap.outgoing = outgoing
-    if (u >= 0.68 && !swap.focused) {
+    // Шаг камеры ещё впереди. Завершаем на том же кадре, что и торможение.
+    if (u >= 0.55 && !swap.focused) {
       swap.focused = true
       camera.vehicle(next.length, next.height, next.views)
-      camera.focus(parked ? 'home' : 'drive', false, 1.26)
+      camera.focus(parked ? 'home' : 'drive', camera.reducedMotion, remaining)
     }
     if (u === 1) {
       car.root.visible = false

@@ -236,8 +236,7 @@ async function run(mobile) {
   resume()
   await waitMode('closing')
   await noPoints()
-  await waitMode('swap')
-  await noPoints()
+  // При reduced-motion после складывания сразу видна новая машина.
   await waitMode('park', 'moskvich')
   await hit(marker('lightbar'))
   assert.equal((await shot('moskvich')).title, 'Сигнальная балка')
