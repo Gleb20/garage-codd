@@ -67,6 +67,7 @@ export default function App() {
               <Studio
                 {...{
                   speedRef,
+                  retryRef: controls.retryRef,
                   active,
                   request,
                   ready,

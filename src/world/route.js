@@ -194,6 +194,7 @@ export function route([diff, normal, arm], atlas) {
     update,
     apply: sun.apply,
     dispose() {
+      sun.dispose()
       const resources = new Set(owned)
       world.traverse((o) => {
         if (o.isMesh) {

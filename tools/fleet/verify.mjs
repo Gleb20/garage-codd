@@ -37,7 +37,35 @@ function checkViews(g, bin) {
   assert(!/Koleca_|Tyre|Rims/i.test(JSON.stringify(g)))
 }
 
+assert.deepEqual(Object.keys(vehicles).sort(), [
+  'bus',
+  'ford',
+  'kamaz',
+  'kater',
+  'moskvich',
+  'moto',
+  'solaris',
+  'velo',
+])
+assert.deepEqual(Object.keys(models).sort(), ['kamaz', 'moskvich'])
 for (const [id, m] of Object.entries(vehicles)) {
+  const cleaned = id === 'ford' || id === 'moskvich'
+  const alternate = id === 'moto' || id === 'velo'
+  assert(m.source)
+  assert.equal(Boolean(m['source-site']), alternate, id)
+  if (!cleaned) assert.deepEqual(m.source, m.archive, id)
+  // Keep the relationship between the archived files, public snapshot
+  // and the two local texture fallbacks independently checkable offline.
+  for (const entry of m.web.files || []) {
+    const original = m.archive.find((f) => f.file === entry.file)
+    assert.equal(entry.sameAsArchive, entry.sha256 === original?.sha256, entry.file)
+    if (alternate) {
+      const stored = m['source-site'].find((f) => f.file === entry.file)
+      const expected = entry.status === 'html' ? original : entry
+      assert.equal(stored.sha256, expected.sha256, entry.file)
+      assert.equal(stored.bytes, expected.bytes, entry.file)
+    } else assert(entry.sameAsArchive, entry.file)
+  }
   for (const variant of ['source', 'source-site']) {
     if (!m[variant]) continue
     const dir = join(source, id, variant)
@@ -55,7 +83,7 @@ for (const [id, m] of Object.entries(vehicles)) {
     const g = JSON.parse(files.get(m.entry))
     const refs = [m.entry, ...[...g.buffers, ...g.images].map((f) => decodeURIComponent(f.uri))]
     assert.deepEqual(paths, [...new Set(refs)].sort())
-    if (id === 'ford' || id === 'moskvich') checkViews(g, files.get(g.buffers[0].uri))
+    if (cleaned) checkViews(g, files.get(g.buffers[0].uri))
     const report = await validator.validateString(JSON.stringify(g), {
       uri: m.entry,
       maxIssues: 5000,

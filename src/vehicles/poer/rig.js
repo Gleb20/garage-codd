@@ -20,6 +20,9 @@ export function pickupRig({ scene, animations }) {
   const motion = (name, dt, on) => {
     const clip = clips[name]
     if (!clip) return
+    // Keep the steering channel live because road steering runs outside the authored clip.
+    if (name !== 'Steering' && clip.active === false && !on && clip.t === 0) return
+    clip.active = !!on
     const prev = clip.t
     if (loop.includes(name)) {
       if (on) clip.t = (clip.t + dt) % clip.d

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Use a local Node installation when the host still defaults to Node 20.
+set -eu
+cd "$(dirname "$0")/.."
+if [ -x .cache/runtime/node_modules/.bin/node ]; then
+  export PATH="$PWD/.cache/runtime/node_modules/.bin:$PATH"
+fi
+if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 24 ? 1 : 0)' ; then
+  echo 'Для проверок нужен Node.js 24 или новее. Инструкция в README.md.' >&2
+  exit 1
+fi
+exec npm "$@"

@@ -1,4 +1,5 @@
 import { mask } from './masks.ts'
+import { materialHooks } from '../rendering/materialHooks.ts'
 import * as T from 'three'
 
 // Rasterise the lamp columns, crash barriers, screens, trees and apron into
@@ -84,12 +85,12 @@ export function sideLight(group, m) {
 export function underpass() {
   const crossing = { value: new T.Vector2() },
     lightMap = { value: null }
-  const cache = new WeakSet()
+  const hooks = materialHooks()
   function apply(car) {
     car.traverse((o) => {
       const mat = o.material
-      if (!mat?.isMeshStandardMaterial || cache.has(mat)) return
-      cache.add(mat)
+      if (!mat?.isMeshStandardMaterial || !hooks.capture(mat)) return
+      mat.needsUpdate = true
       const key = mat.customProgramCacheKey(),
         before = mat.onBeforeCompile
       mat.customProgramCacheKey = () => key + '-underpass'
@@ -116,6 +117,7 @@ export function underpass() {
   }
   return {
     apply,
+    dispose: hooks.restore,
     update(map, x, z) {
       lightMap.value = map
       crossing.value.set(130 + x, 108 - z)

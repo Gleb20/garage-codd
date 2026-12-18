@@ -2,7 +2,7 @@ Road • Aerial Asphalt 01 / Poly Haven / CC0 / https://polyhaven.com/a/aerial_a
 Sky • Kloofendal 48d Partly Cloudy Pure Sky / Poly Haven / CC0 / https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 Vehicle reference • user-supplied Great Wall Poer glTF, textures, 360 captures and photographs
 Additional vehicles • Garage CODD / https://garage-codd.ru/moskvich.html / https://garage-codd.ru/kamaz.html
-See public/fleet/provenance.json for individual sources. CC0 applies only to the listed Poly Haven maps.
+See public/fleet/provenance.json and assets/vehicles/fleet.json for individual sources. CC0 applies only to the listed Poly Haven maps.
 Lighting • Studio Small 09 / Poly Haven / CC0 / https://polyhaven.com/a/studio_small_09
 
 
@@ -324,3 +324,6 @@ Redistribution and use in source and binary forms, with or without modification,
 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Additional vehicle sources and processing notes: docs/fleet.md
+Blender Agent Skills v2.0.0, copyright 2026 EL4CTEO, MIT: tools/blender-skills/LICENSE

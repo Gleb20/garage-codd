@@ -21,6 +21,7 @@ const { actionFor } = primary
 
 export default function Studio({
   speedRef,
+  retryRef,
   active,
   request,
   ready,
@@ -109,7 +110,7 @@ export default function Studio({
         focus: (n) => ctrl.current.focus(n, true),
       }
     ready(true)
-    const unload = preload({
+    const loader = preload({
       vehicles,
       parent: group.current,
       road: roadScene,
@@ -117,16 +118,18 @@ export default function Studio({
       shadow,
       loaded,
     })
+    retryRef.current = loader.retry
     return () => {
-      unload()
+      retryRef.current = null
+      loader.dispose()
       if (debug) delete window.inspectPoer
       ctrl.current.dispose()
       clearLights()
       scene.environment = null
       scene.background = null
       cube.dispose()
-      mirror.current.dispose()
       roadScene.dispose()
+      mirror.current.dispose()
       vehicles[primary.id].dispose()
       shadow.dispose()
     }

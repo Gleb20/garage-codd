@@ -21,12 +21,15 @@ export function Header({ controls }) {
           {fleet.map(({ id, title, shortName }) => (
             <button
               key={id}
-              disabled={switching || !available[id]}
-              title={available[id] === false ? 'Не удалось загрузить модель' : title}
+              disabled={switching || available[id] === undefined}
+              data-retry={available[id] === false || undefined}
+              aria-label={available[id] === false ? 'Повторить загрузку — ' + title : shortName}
+              title={available[id] === false ? 'Повторить загрузку — ' + title : title}
               data-car={id}
               aria-pressed={id === request.id}
               onClick={() => change(id)}
             >
+              {available[id] === false ? '↻ ' : ''}
               {shortName}
             </button>
           ))}

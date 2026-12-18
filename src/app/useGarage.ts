@@ -1,29 +1,39 @@
-import { useState, useEffect } from 'react'
-import { primary } from '../vehicles/registry.ts'
+import type { Request, Mode } from '../simulation/traffic.ts'
+import type { EquipmentState } from '../vehicles/types.ts'
+import { useState, useEffect, useRef } from 'react'
+import { primary, type VehicleId } from '../vehicles/registry.ts'
 import { tourCues as cues } from '../vehicles/poer/tour.ts'
 export function useGarage() {
-  const [active, toggle] = useState({})
-  const [hover, setHover] = useState(null)
-  const [request, dispatch] = useState({ name: 'drive', park: false, id: primary.id })
-  const [current, show] = useState(primary.id)
-  const [mode, setMode] = useState('drive')
-  const [available, setAvailable] = useState({ [primary.id]: true })
-  const loaded = (id, value) => setAvailable((old) => ({ ...old, [id]: value }))
-  const notify = (type, id) => {
+  const [active, toggle] = useState<EquipmentState>({})
+  const [hover, setHover] = useState<string | null>(null)
+  const [request, dispatch] = useState<Request>({ name: 'drive', park: false, id: primary.id })
+  const [current, show] = useState<VehicleId>(primary.id)
+  const [mode, setMode] = useState<Mode>('drive')
+  const [available, setAvailable] = useState<Partial<Record<VehicleId, boolean>>>({
+    [primary.id]: true,
+  })
+  const retryRef = useRef<((id: VehicleId) => void) | null>(null)
+  const loaded = (id: VehicleId, value: boolean | undefined) =>
+    setAvailable((old) => ({ ...old, [id]: value }))
+  const notify = (type: Mode, id: VehicleId) => {
     setMode(type)
     show(id)
   }
   const park = request.park
   const switching = request.id !== current || mode === 'swap'
-  const focus = ({ name, ...more }) =>
+  const focus = ({ name, ...more }: Pick<Request, 'name' | 'reset'>) =>
     dispatch((old) => ({ id: old.id, park: true, name, ...more }))
-  const drive = (parking) => {
+  const drive = (parking: boolean) => {
     play(false)
     toggle({})
     closeup(false)
     dispatch({ id: request.id, park: parking, name: parking ? 'home' : 'drive' })
   }
-  const change = (id) => {
+  const change = (id: VehicleId) => {
+    if (!switching && available[id] === false) {
+      retryRef.current?.(id)
+      return
+    }
     if (!available[id] || id === current || switching) return
     play(false)
     closeup(false)
@@ -51,7 +61,7 @@ export function useGarage() {
     )
     return () => ids.forEach(clearTimeout)
   }, [tour, startWait, mode])
-  const handle = (id) => {
+  const handle = (id: string) => {
     setHover(null)
     if (!ok || switching) return
     if (id === 'home' || id === 'reset') {
@@ -95,7 +105,7 @@ export function useGarage() {
   }
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement)
-    const keys = (e) => {
+    const keys = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         play(false)
         dispatch((r) => ({ ...r, name: r.park ? 'home' : 'drive' }))
@@ -118,6 +128,7 @@ export function useGarage() {
     hover,
     setHover,
     available,
+    retryRef,
     change,
     drive,
     switching,

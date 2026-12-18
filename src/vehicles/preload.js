@@ -3,14 +3,18 @@ import { loadFleet, disposeModel } from './loadFleet.ts'
 
 // Yield the first paint to Poer. Load one additional GLB per idle window.
 export function preload({ vehicles, parent, road, prepare, shadow, loaded }) {
+  let running = false
   let cancelled = false,
     animation,
     idle
   const queue = fleet.filter((v) => v !== primary)
   const owned = []
+  const failed = new Map()
   async function next() {
+    idle = undefined
     const definition = queue.shift()
     if (cancelled || !definition) return
+    running = true
     try {
       const car = await loadFleet(definition)
       if (cancelled) {
@@ -26,10 +30,12 @@ export function preload({ vehicles, parent, road, prepare, shadow, loaded }) {
       loaded(definition.id, true)
     } catch (error) {
       if (!cancelled) {
-        console.error(error)
+        failed.set(definition.id, definition)
+        console.warn(error)
         loaded(definition.id, false)
       }
     }
+    running = false
     if (!cancelled && queue.length) schedule()
   }
   function schedule() {
@@ -37,7 +43,14 @@ export function preload({ vehicles, parent, road, prepare, shadow, loaded }) {
     else idle = setTimeout(next, 180)
   }
   animation = requestAnimationFrame(schedule)
-  return () => {
+  function retry(id) {
+    if (cancelled || !failed.has(id)) return
+    queue.unshift(failed.get(id))
+    failed.delete(id)
+    loaded(id, undefined)
+    if (!running && idle === undefined) schedule()
+  }
+  function dispose() {
     cancelled = true
     cancelAnimationFrame(animation)
     if (window.requestIdleCallback) cancelIdleCallback(idle)
@@ -49,4 +62,5 @@ export function preload({ vehicles, parent, road, prepare, shadow, loaded }) {
       delete vehicles[id]
     }
   }
+  return { retry, dispose }
 }

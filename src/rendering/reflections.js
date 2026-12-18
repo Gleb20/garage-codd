@@ -1,8 +1,10 @@
+import { materialHooks } from './materialHooks.ts'
 import * as T from 'three'
 
 // The filtered light probe stays static. Refresh opposing faces of the sharp
 // reflection separately so moving facades don't trigger a PMREM on every frame.
 export function reflections(gl, scene, models) {
+  const hooks = materialHooks()
   const cube = new T.WebGLCubeRenderTarget(192, {
     type: T.HalfFloatType,
     generateMipmaps: true,
@@ -56,7 +58,7 @@ export function reflections(gl, scene, models) {
       const paint = /^Patrol|^Bumper/.test(mat.name)
       const glass = mat.name === 'Solar glass'
       const chrome = /^Grille • bright|^Mirror silver|^Reflector|^Trim •/.test(mat.name)
-      if (!paint && !glass && !chrome) continue
+      if ((!paint && !glass && !chrome) || !hooks.capture(mat)) continue
       mat.customProgramCacheKey = () => (glass ? 'tinted' : paint ? 'vinyl' : 'plating')
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.streetReflection = uniform
@@ -79,5 +81,12 @@ export function reflections(gl, scene, models) {
       mat.needsUpdate = true
     }
   }
-  return { apply, update, dispose: () => cube.dispose() }
+  return {
+    apply,
+    update,
+    dispose() {
+      hooks.restore()
+      cube.dispose()
+    },
+  }
 }

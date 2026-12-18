@@ -162,6 +162,7 @@ for (const [id, model] of Object.entries(provenance.vehicles)) {
     assert.equal(basename(name), name)
     const b = readFileSync(join(src, name))
     const expected = model.archive.find((f) => f.file === name)
+    assert(expected, name)
     assert.equal(createHash('sha256').update(b).digest('hex'), expected.sha256, name)
     return b
   }

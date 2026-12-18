@@ -53,3 +53,33 @@ test('Hidden truck costs no reflection passes and render state survives interrup
   assert.doesNotThrow(() => probe.update(false, false, false))
   probe.dispose()
 })
+
+import { Group, Mesh, MeshStandardMaterial } from 'three'
+import { underpass } from '../src/world/shadow.js'
+test('Reusing the cached Poer restores shader hooks between mounts', () => {
+  const group = new Group()
+  const paint = new MeshStandardMaterial({ name: 'Patrol vinyl' })
+  const plastic = new MeshStandardMaterial({ name: 'dashboard' })
+  group.add(new Mesh(undefined, paint), new Mesh(undefined, plastic))
+  const pristine = [paint, plastic].map((m) => [m.onBeforeCompile, m.customProgramCacheKey])
+  for (let pass = 0; pass < 2; pass++) {
+    const probe = reflections({}, {}, group)
+    const shadows = underpass()
+    probe.apply(group)
+    shadows.apply(group)
+    for (const mat of [paint, plastic]) {
+      const shader = {
+        uniforms: {},
+        fragmentShader: '#include <lights_fragment_begin>\n#include <opaque_fragment>',
+      }
+      mat.onBeforeCompile(shader, {})
+      assert.equal(shader.fragmentShader.match(/uniform sampler2D bridgeMap/g)?.length, 1)
+    }
+    shadows.dispose()
+    probe.dispose()
+    assert.deepEqual(
+      [paint, plastic].map((m) => [m.onBeforeCompile, m.customProgramCacheKey]),
+      pristine,
+    )
+  }
+})
