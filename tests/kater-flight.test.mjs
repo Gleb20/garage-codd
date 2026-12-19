@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { geometry } from './vehicle.mjs'
 import { ConvexHull } from 'three/addons/math/ConvexHull.js'
-import { Group, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from 'three'
+import { DoubleSide, Group, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { cameraRig } from '../src/camera/controller.js'
 import { traffic } from '../src/simulation/traffic.ts'
@@ -214,6 +214,10 @@ test('Остановка показа и смена на Poer через 0,15 с
       assert.ok(boat.closed() && +style.opacity > 0 && +style.opacity < 1)
       const next = target(id, true)
       const ray = new Raycaster()
+      // Загрузчик теста убирает материалы. Смотрим выход изнутри по обеим сторонам граней.
+      boat.root.traverse((o) => {
+        if (o.isMesh) o.material.side = DoubleSide
+      })
       const local = () => boat.root.worldToLocal(camera.position.clone())
       let muted = false
       for (let i = 0; i < 76; i++) {
@@ -229,6 +233,7 @@ test('Остановка показа и смена на Poer через 0,15 с
         ray.far = after.distanceTo(before)
         ray.set(before, after.sub(before).normalize())
         ray.ray.applyMatrix4(boat.root.matrixWorld)
+        boat.root.updateMatrixWorld(true)
         const hit = ray.intersectObject(boat.root)[0]
         assert.ok(!hit, 'Камера прошла через ' + hit?.object.name)
       }
