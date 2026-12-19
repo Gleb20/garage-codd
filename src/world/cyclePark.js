@@ -240,6 +240,7 @@ function planting(b, m, meadow) {
     }
   }
   // Невысокие полосы многолетников чередуются с открытыми газонами.
+  const scatter = random(152)
   for (const [start, count, side] of [
     [17, 32, 1],
     [50, 19, -1],
@@ -252,13 +253,19 @@ function planting(b, m, meadow) {
     [327, 18, -1],
     [369, 16, 1],
   ]) {
-    const tint = r() < 0.5 ? '#ffe9b0' : '#eccbee'
+    const tint = r() < 0.5 ? '#fff1cc' : '#f7defb'
     for (let j = 0; j < count * 2; j++) {
       const d = start + j * 0.5
       const { x, z, yaw } = site(d, side * (3.25 + r() * 1.34))
-      const h = (0.46 + r() * 0.61) * (0.77 + 0.24 * Math.cos(0.69 * j))
-      for (const turn of [-0.6, 0.6])
-        b.face(meadow, x, h * 0.45, z, 1.78, h, yaw + quarter + turn, tint)
+      const h = (0.34 + r() * 0.4) * (0.85 + 0.15 * Math.cos(0.69 * j))
+      // Смещённые куртины разной ширины. Не ставим их на общую ось.
+      for (const sign of [-1, 1]) {
+        const height = h * (0.77 + 0.34 * scatter())
+        const angle = yaw + quarter + sign * (0.22 + 0.83 * scatter())
+        const dx = 0.38 * scatter() - 0.19,
+          dz = 0.38 * scatter() - 0.19
+        b.face(meadow, x + dx, height * 0.42, z + dz, 0.63 + scatter() * 0.36, height, angle, tint)
+      }
     }
   }
   for (const d of [-1, 1]) tree(71.72, d * 13.23, 3.8, 2.7, '#eff3c1', 0.58)
@@ -266,23 +273,49 @@ function planting(b, m, meadow) {
 
 function grasses(g, w, h) {
   const r = random(73)
-  for (let i = 0; i < 770; i++) {
-    const x = w * (0.04 + r() * 0.92)
-    const taper = Math.sin((x / w) * Math.PI)
-    const top = h * (1 - (0.24 + r() * 0.68) * taper),
-      lean = r() * 38 - 19
-    g.fillStyle = ['#647632', '#91a348', '#677739', '#405e28', '#aabd57'][i % 5]
-    g.beginPath()
-    g.moveTo(x - 3, h)
-    g.quadraticCurveTo(x, h * 0.71, x + lean, top)
-    g.lineTo(x + 3, h)
-    g.fill()
-    if (i % 9 === 0) {
-      g.fillStyle = i % 3 ? '#fff5df' : '#fed156'
+  // В текстуре оставляем просветы вплоть до корней. У разных пучков
+  // своя высота, наклон, глубина посадки и число цветков.
+  for (let i = 0; i < 21; i++) {
+    const x = (0.09 + 0.82 * r()) * w
+    const base = h * (0.88 + 0.12 * r())
+    const size = h * (0.32 + r() * 0.54) * Math.sin((Math.PI * x) / w)
+    for (let j = 0; j < 10; j++) {
+      const flower = j < 2 && r() < 0.78
+      const root = x + 9 * (r() - 0.5)
+      const tip = root + (r() - 0.5) * (flower ? 24 : 57)
+      const top = base - size * (flower ? 0.84 + 0.16 * r() : 0.31 + 0.46 * r())
+      const bend = root + (tip - root) * 0.2
+      g.fillStyle = ['#556b37', '#86974a', '#6d8039', '#455e2b', '#a1b559'][Math.floor(r() * 5)]
       g.beginPath()
-      g.ellipse(x + lean, top, 4, 8, -0.4, 0, Math.PI * 2)
+      g.moveTo(root - 1.1, base)
+      g.quadraticCurveTo(bend - 2.6, top * 0.62 + base * 0.38, tip, top)
+      g.quadraticCurveTo(bend + 2.6, top * 0.62 + base * 0.38, root + 1.1, base)
       g.fill()
+      if (!flower) continue
+      g.fillStyle = ['#fff7e2', '#f6be43', '#fffaff', '#e9af64'][Math.floor(r() * 4)]
+      for (let k = 0; k < 5; k++) {
+        const a = k * Math.PI * 0.4
+        g.beginPath()
+        g.ellipse(tip + 3 * Math.cos(a), top + 2 * Math.sin(a), 3, 2, a, 0, Math.PI * 2)
+        g.fill()
+      }
+      g.fillStyle = '#be7925'
+      g.fillRect(tip - 1, top - 1, 3, 3)
     }
+  }
+  // Разреженные основания переходят в цвет газона ещё до пересечения
+  // с землёй. Это часть атласа, без дополнительного прохода в кадре.
+  g.globalCompositeOperation = 'source-atop'
+  const fade = g.createLinearGradient(0, 0.57 * h, 0, 0.94 * h)
+  fade.addColorStop(0, '#8eaa7900')
+  fade.addColorStop(1, '#93a87bea')
+  g.fillStyle = fade
+  g.fillRect(0, 0, w, h)
+  g.globalCompositeOperation = 'destination-out'
+  for (let i = 0; i < 2200; i++) {
+    const y = h * (0.73 + r() * 0.27)
+    g.fillStyle = 'rgba(0,0,0,' + (y / h - 0.73) * 3.65 + ')'
+    g.fillRect(r() * w, y, 1 + r() * 3, 1 + r() * 5)
   }
 }
 export function cyclePark(service, m, maps, night, baked, owned) {
@@ -300,7 +333,7 @@ export function cyclePark(service, m, maps, night, baked, owned) {
   shelters(b)
   const meadow = texture(384, 192, grasses)
   meadow.side = T.DoubleSide
-  meadow.alphaTest = 0.44
+  meadow.alphaTest = 0.32
   planting(b, m, meadow)
   b.end()
   finish()

@@ -136,9 +136,13 @@ export function parkShadow(group, m) {
       if (y - h * 0.5 > 0.11) continue
       g.save()
       g.translate(x, z)
-      g.scale(Math.abs(a) + 0.38, Math.abs(b) + 0.38)
+      // Для травы важен небольшой отпечаток у основания. Крупные
+      // тени нескольких перекрывающихся плоскостей давали чёрную полосу.
+      const grass = mesh.geometry === m.plane
+      if (grass) g.scale(0.67, 0.6)
+      else g.scale(Math.abs(a) + 0.38, Math.abs(b) + 0.38)
       const contact = g.createRadialGradient(0, 0, 0, 0, 0, 1)
-      contact.addColorStop(0, '#111921ca')
+      contact.addColorStop(0, grass ? '#32461947' : '#111921ca')
       contact.addColorStop(1, '#11192100')
       g.fillStyle = contact
       g.fillRect(-1, -1, 2, 2)
