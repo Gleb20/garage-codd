@@ -6,6 +6,50 @@ import { checkFinish } from './finish.mjs'
 import { pixels } from '../tools/materials/vinyl.mjs'
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+
+test('КамАЗ · все 3 050 восстановленных граней кабины с запасом лежат на чистом виниле', async () => {
+  const root = (await io.read('public/fleet/kamaz.glb')).getRoot()
+  const shell = root
+    .listNodes()
+    .find((node) => node.getName() === 'Body')
+    .getMesh()
+  const cabin = shell.listPrimitives().find((p) => p.getMaterial().getName() === 'Zelenka_CODD')
+  const uv = cabin.getAttribute('TEXCOORD_0')
+  const ids = cabin.getIndices().getArray()
+  // На исходной кабине этот квадрат не используется. После сварки вершин
+  // считаем треугольники по индексам и проверяем все три угла каждого.
+  let repaired = 0
+  for (let i = 0; i < ids.length; i += 3) {
+    let inside = 0
+    for (let j = i; j < i + 3; j++) {
+      const [u, v] = uv.getElement(ids[j], [])
+      if (Math.abs(u * 1024 - 512) <= 64 && Math.abs(v * 1024 - 896) <= 64) inside++
+    }
+    if (!inside) continue
+    assert.equal(inside, 3, 'Грань вышла за пределы участка винила')
+    repaired++
+  }
+  assert.equal(repaired, 3050)
+  // Включаем всю внутреннюю область и ещё 48 пикселей с каждой стороны.
+  // Проверяем карты из поставки, включая границы и внутренность граней.
+  const material = cabin.getMaterial()
+  for (const [texture, scale, expected] of [
+    [material.getBaseColorTexture(), 1, 0x51bc33],
+    [material.getNormalTexture(), 2, 0x8080ff],
+    [material.getMetallicRoughnessTexture(), 2, 0xff3304],
+  ]) {
+    const side = 1024 / scale
+    const map = await pixels(texture.getImage(), side)
+    for (let y = (896 - 112) / scale; y < (896 + 112) / scale; y++)
+      for (let x = (512 - 112) / scale; x < (512 + 112) / scale; x++)
+        assert.equal(
+          map.readUIntBE(3 * (y * side + x), 3),
+          expected,
+          `${texture.getName()} (${x}, ${y})`,
+        )
+  }
+})
+
 for (const [id, name] of [
   ['kamaz', 'Zelenka_CODD'],
   ['moskvich', 'Zelenka.001'],

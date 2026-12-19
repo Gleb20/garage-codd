@@ -33,7 +33,13 @@ export function film(geom, ids) {
       const normal = sheet.attributes.normal
       if (Math.abs(face.dot(new Vector3().fromBufferAttribute(normal, j + i))) < 0.05)
         normal.setXYZ(j + i, face.x, face.y, face.z)
-      uv.setXY(j + i, 0.746 + 0.022 * point.getComponent(u), 0.176 + 0.019 * point.getComponent(v))
+      // Центр чистого винила (512, 896) на атласе 1024², V идёт сверху.
+      // При 16 пикселях на метр вся проекция укладывается в квадрат 128².
+      uv.setXY(
+        j + i,
+        (512 + 16 * point.getComponent(u)) / 1024,
+        (896 + 16 * point.getComponent(v)) / 1024,
+      )
     }
     repaired++
   }
