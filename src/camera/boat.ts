@@ -6,6 +6,8 @@ import { frameView, type Views } from './views.ts'
 const up = new Vector3(0, 1, 0)
 export const inCabin = (name: string) => ['helm', 'saloon', 'seat'].includes(name)
 
+export const narrowRiverView = (aspect: number) => 1 - MathUtils.smoothstep(aspect, 1.18, 1.52)
+
 export function boatView(
   name: string,
   views: Views,
@@ -22,10 +24,32 @@ export function boatView(
     view.fov = Math.min(interior ? 106 : 91, (Math.atan(span / limit) * 360) / Math.PI)
     view.radius = limit
   }
+  const bend = MathUtils.smoothstep(Math.max(x - 60, -x - 48), 0, 30)
   if (name === 'drive') {
-    const bend = MathUtils.smoothstep(Math.max(x - 60, -x - 48), 0, 30)
     view.azimuth -= 0.58 * bend
     view.elevation += 0.46 * bend
+  }
+  // В перспективе ближняя корма занимает больше места. Поворачиваем
+  // взгляд вокруг глаза, сохраняя траекторию камеры между устоями.
+  const aspect = size.width / size.height
+  const portrait = narrowRiverView(aspect)
+  if (portrait && (name === 'drive' || name === 'home')) {
+    const shift = portrait * (name === 'home' ? -0.75 : 1.28 - 0.56 * bend)
+    view.radius = Math.max(view.radius, 13.5)
+    const horizontal = view.radius * Math.cos(view.elevation)
+    view.target.x += shift * Math.cos(view.azimuth)
+    view.target.z -= shift * Math.sin(view.azimuth)
+    view.azimuth -= Math.atan2(shift, horizontal)
+    view.elevation = Math.atan2(
+      view.radius * Math.sin(view.elevation),
+      Math.hypot(horizontal, shift),
+    )
+    view.radius = Math.hypot(view.radius, shift)
+    const width = views[name].width + (name === 'drive' ? 2.85 * bend : 0)
+    view.fov = Math.max(
+      view.fov,
+      MathUtils.radToDeg(2 * Math.atan(width / (2 * aspect * view.radius))),
+    )
   }
   view.azimuth += yaw
   view.target.applyAxisAngle(up, yaw).y += bridge.waterY - patrol.waterline

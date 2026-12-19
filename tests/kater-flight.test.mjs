@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, PerspectiveCamera, Vector3 } from 'three'
+import { geometry } from './vehicle.mjs'
+import { ConvexHull } from 'three/addons/math/ConvexHull.js'
+import { Group, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { cameraRig } from '../src/camera/controller.js'
 import { traffic } from '../src/simulation/traffic.ts'
@@ -9,7 +11,7 @@ import { bridge, bankWidth } from '../src/world/river.ts'
 import { primary, vehicleById } from '../src/vehicles/registry.ts'
 
 const target = (id, park = false) => ({ id, park, name: park ? 'home' : 'drive' })
-function rig(width) {
+function rig(width, boat) {
   const height = width === 1366 ? 820 : 844
   const camera = new PerspectiveCamera(35.8, width / height, 0.045, 420)
   const orbit = new OrbitControls(camera, null)
@@ -27,9 +29,10 @@ function rig(width) {
       roll() {},
     }
   }
+  if (boat) cars.kater = boat
   const sim = traffic(cars, 'poer', ctrl, () => {})
-  function frame(req, dt = 1 / 60) {
-    sim.frame(dt, req, {})
+  function frame(req, dt = 1 / 60, active = {}) {
+    sim.frame(dt, req, active)
     ctrl.frame(dt, sim.road)
     camera.updateMatrixWorld()
   }
@@ -47,7 +50,7 @@ function rig(width) {
     const { s, x } = sim.origin ?? sim.road
     return new Vector3(x, 0, relativeZ(bridge.s, s)).add(camera.position)
   }
-  return { sim, camera, frame, reach, eye }
+  return { sim, camera, frame, reach, eye, style: orbit.domElement.style }
 }
 
 function check(width, from, id, time) {
@@ -85,14 +88,18 @@ function check(width, from, id, time) {
   return { width, from, id, time, angle, shift, below, wall }
 }
 
-for (const width of [390, 1366])
+function normalMotion(t) {
+  const old = globalThis.matchMedia
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => {
+    if (old) globalThis.matchMedia = old
+    else delete globalThis.matchMedia
+  })
+}
+
+for (const width of [320, 390, 1366])
   test('Переходы у пролёта, непрерывный азимут и ранний монтаж площадки · ' + width, (t) => {
-    const old = globalThis.matchMedia
-    globalThis.matchMedia = () => ({ matches: false })
-    t.after(() => {
-      if (old) globalThis.matchMedia = old
-      else delete globalThis.matchMedia
-    })
+    normalMotion(t)
     for (const [from, id, time] of [
       ['kater', 'velo', 43],
       ['kater', 'velo', 49],
@@ -133,3 +140,100 @@ for (const width of [390, 1366])
     assert.equal(sim.current, 'poer')
     assert.equal(sim.road.station, 1188)
   })
+
+test('Корму, нос и надстройки видно на всём круге, на подходе, стоянке и отходе', async (t) => {
+  normalMotion(t)
+  const [, boat] = await geometry(vehicleById.kater)
+  // При положительной глубине экстремумы проекции лежат на выпуклой оболочке.
+  const hull = new ConvexHull().setFromObject(boat.root)
+  const points = new Set(
+    hull.faces.flatMap((f) => [f.edge, f.edge.next, f.edge.prev].map((e) => e.head().point)),
+  )
+  const v = new Vector3(),
+    m = new Matrix4()
+  for (const width of [320, 390, 768, 1366]) {
+    const { frame, reach, sim, camera, eye, style } = rig(width, boat)
+    const drive = target('kater'),
+      home = target('kater', true)
+    reach(drive)
+    let gap = Infinity,
+      small = 1,
+      big = 0,
+      margin = Infinity
+    function sample(req, dt) {
+      frame(req, dt)
+      if (style.opacity === '0') return
+      boat.root.updateMatrixWorld(true)
+      m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(
+        boat.root.matrixWorld,
+      )
+      let min = Infinity,
+        max = -Infinity
+      for (const point of points) {
+        v.copy(point).applyMatrix4(m)
+        min = Math.min(min, v.x)
+        max = Math.max(max, v.x)
+      }
+      margin = Math.min(margin, ((1 + min) * width) / 2, ((1 - max) * width) / 2)
+      small = Math.min(small, (max - min) / 2)
+      big = Math.max(big, (max - min) / 2)
+      const p = eye()
+      gap = Math.min(gap, bankWidth(p.x, Math.sign(p.z)) - Math.abs(p.z))
+      if (p.x >= bridge.minX - 0.5 && p.x <= bridge.maxX + 0.5) assert.ok(p.y <= -2.14)
+    }
+    for (let i = 0; i < 1000; i++) sample(drive, 0.1)
+    for (let i = 0; i < 600; i++) sample(home)
+    assert.equal(sim.mode, 'park')
+    for (let i = 0; i < 1200; i++) sample(drive)
+    console.log({ width, margin, small, big, gap })
+    assert.ok(margin > width * 0.032 && gap > 1.5)
+    assert.ok(small > (width <= 390 ? 0.76 : 0.42) && big < 0.94)
+  }
+})
+
+test('Остановка показа и смена на Poer через 0,15 с после начала выхода из рубки', async (t) => {
+  normalMotion(t)
+  const { kater } = vehicleById
+  for (const width of [320, 390, 1366])
+    for (const id of ['kater', 'poer']) {
+      const [, boat] = await geometry(kater)
+      const { frame, reach, camera, style, sim } = rig(width, boat)
+      const home = target('kater', true)
+      reach(home)
+      for (let i = 0; i < 90; i++) frame(home)
+      let req, active
+      for (let i = 0; i < 657; i++) {
+        const cue = kater.tour.cues.find(([ms]) => Math.ceil(ms * 0.06) === i)
+        if (cue) {
+          req = { ...home, name: cue[1] }
+          active = cue[2]
+        }
+        frame(req, 1 / 60, active)
+      }
+      assert.equal(req.name, 'radar')
+      assert.ok(boat.closed() && +style.opacity > 0 && +style.opacity < 1)
+      const next = target(id, true)
+      const ray = new Raycaster()
+      const local = () => boat.root.worldToLocal(camera.position.clone())
+      let muted = false
+      for (let i = 0; i < 76; i++) {
+        const before = local(),
+          q = camera.quaternion.clone(),
+          alpha = Number(style.opacity || 1)
+        frame(next)
+        const after = local(),
+          visible = Number(style.opacity || 1)
+        if (!visible) muted = true
+        if (!alpha || !visible) continue
+        assert.ok(q.angleTo(camera.quaternion) < 0.05, 'Открытый поворот ' + [width, id, i])
+        ray.far = after.distanceTo(before)
+        ray.set(before, after.sub(before).normalize())
+        ray.ray.applyMatrix4(boat.root.matrixWorld)
+        const hit = ray.intersectObject(boat.root)[0]
+        assert.ok(!hit, 'Камера прошла через ' + hit?.object.name)
+      }
+      assert.ok(muted && +style.opacity > 0.99)
+      reach(next)
+      assert.equal(sim.current, id)
+    }
+})

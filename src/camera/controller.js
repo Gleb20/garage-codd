@@ -1,5 +1,5 @@
 import { bridge } from '../world/river.ts'
-import { boatView, inCabin, riverEye } from './boat.ts'
+import { boatView, inCabin, narrowRiverView, riverEye } from './boat.ts'
 import { frameView } from './views.ts'
 import { liftView, ridingView } from './transfer.ts'
 import { block } from '../world/ring.ts'
@@ -29,6 +29,8 @@ export function cameraRig(ctrl, camera, size, cameras) {
     afloat = false,
     riverX = 0,
     heading = 0
+  // Цель уже может быть снаружи, пока глаз ещё в рубке.
+  let wheelhouseEye = false
   let leavingCabin = false
   let seated = false,
     drag = null,
@@ -70,11 +72,12 @@ export function cameraRig(ctrl, camera, size, cameras) {
     seated = false
     const door = cameras[name]?.door
     const wheelhouse = afloat && inCabin(name)
-    const cutaway = afloat && (wheelhouse || leaving || inCabin(current))
-    if (afloat && canvas.style) canvas.style.opacity = ''
+    const cutaway = afloat && (wheelhouse || wheelhouseEye)
+    const visibility = Number(canvas.style?.opacity || 1)
+    if (afloat && !cutaway && canvas.style) canvas.style.opacity = ''
     const inside = name === 'cabin' || door !== undefined
     const exit = leaving ? cameras[current]?.door : undefined
-    ctrl.enabled = !exchanging && !leaving && !inside && !wheelhouse
+    ctrl.enabled = !exchanging && !leaving && !inside && !cutaway
     release()
     if (name === 'exchange' || name === 'overtake') pairScale = scale
     const previous = current
@@ -104,6 +107,9 @@ export function cameraRig(ctrl, camera, size, cameras) {
       seconds ??
       (cutaway ? 0.48 : undefined) ??
       (inside || leaving ? 1.28 : 0.56 + 0.2 * Math.abs(az))
+    const alongside =
+      afloat &&
+      ((previous === 'drive' && name === 'home') || (previous === 'home' && name === 'drive'))
     const moving = ['merge', 'return', 'depart'].includes(name)
     ctrl.minDistance = 0.36
     const side = (leaving ? to.azimuth : from.theta) < 0 ? -1 : 1
@@ -163,15 +169,22 @@ export function cameraRig(ctrl, camera, size, cameras) {
         MathUtils.lerp(from.phi, Math.PI / 2 - to.elevation, t) - arc * (moving ? 0.245 : 0.123)
       const push = name === 'return'
       const dolly = cycle ? 0.26 : push ? -1.35 : moving ? 1.62 : 1.35
-      const field = MathUtils.lerp(prevFov, fov, t) + (push ? arc * 12 : 0),
+      // При обходе пирса в середине дуги видна вся длина борта.
+      const widen = alongside ? 14 * narrowRiverView(size.width / size.height) : 0
+      const field = MathUtils.lerp(prevFov, fov, t) + arc * (push ? 12 : widen),
         shift = MathUtils.lerp(prevShift, offset, t)
       if (cutaway) {
         const closed = u >= 0.5
-        if (canvas.style)
+        if (canvas.style) {
+          const fade = MathUtils.smoothstep(Math.abs(u - 0.5), 0.09, 0.5)
           canvas.style.opacity = String(
-            instant || motion.matches ? 1 : MathUtils.smoothstep(Math.abs(u - 0.5), 0.09, 0.5),
+            instant || motion.matches ? 1 : fade * (closed ? 1 : visibility),
           )
-        if (closed) place(to.azimuth, Math.PI / 2 - to.elevation, radius, end, fov, offset)
+        }
+        if (closed) {
+          wheelhouseEye = wheelhouse
+          place(to.azimuth, Math.PI / 2 - to.elevation, radius, end, fov, offset)
+        }
       } else if (path) {
         place(to.azimuth, Math.PI / 2 - to.elevation, radius, end, field, shift)
         const look = camera.quaternion.clone()
@@ -286,6 +299,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
     get inside() {
       return (
         seated ||
+        wheelhouseEye ||
         current === 'cabin' ||
         cameras[current]?.door !== undefined ||
         (leavingCabin && !!flight)
@@ -304,6 +318,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
       aerial = view
     },
     vehicle(len, h, views, riding = false, rotation = 0, water = false) {
+      if (!water) wheelhouseEye = false
       afloat = water
       ctrl.maxDistance = water ? 16 : 44
       if (canvas.style) canvas.style.opacity = ''
@@ -406,7 +421,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
           (narrow ? 0.055 : 0.051) - 0.095 * facing - 0.09 * crane,
         )
       } else if (!seated) ctrl.update()
-      if (afloat && road && !seated) {
+      if (afloat && road && !wheelhouseEye) {
         riverEye(camera.position, road.x, bridge.s - road.s, true)
         camera.lookAt(ctrl.target)
       }
