@@ -1,6 +1,6 @@
 # Москвич 3е · Служба помощи
 
-[GLB](../public/fleet/moskvich.glb) · [Паспорт](../public/fleet/provenance.json) · [Редактируемая геометрия](../tools/moskvich/) · [Точки и показ](../src/vehicles/moskvich/index.ts)
+[Blender](modeling.md#москвич-3е) · [GLB](../public/fleet/moskvich.glb) · [Паспорт](../public/fleet/provenance.json) · [Редактируемая геометрия](../tools/moskvich/) · [Точки и показ](../src/vehicles/moskvich/index.ts)
 
 ## Основание модели
 
