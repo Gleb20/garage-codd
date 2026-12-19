@@ -9,7 +9,7 @@ import Studio from '../rendering/Studio'
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('qa')
-const cycle = debug && params.has('cycle')
+const tour = debug && (params.has('river') ? 'river' : params.has('cycle') && 'cycle')
 class Boundary extends React.Component {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -48,7 +48,7 @@ export default function App() {
   } = controls
   return (
     <main data-mode={mode} data-car={current} className={ok ? 'ready' : ''}>
-      {!cycle && <Header controls={controls} />}
+      {!tour && <Header controls={controls} />}
       <div
         className="stage"
         onWheel={() => play(false)}
@@ -91,8 +91,8 @@ export default function App() {
                   speedRef,
                   hotspotRef,
                   inspect: controls.inspecting,
-                  night: cycle ? params.has('night') : controls.night,
-                  cycle,
+                  night: tour ? params.has('night') : controls.night,
+                  tour,
                   selectRef: controls.selectRef,
                   active,
                   request,
@@ -124,7 +124,7 @@ export default function App() {
           )}
         </Boundary>
       </div>
-      {!cycle && <Hud controls={controls} speedRef={speedRef} />}
+      {!tour && <Hud controls={controls} speedRef={speedRef} />}
     </main>
   )
 }

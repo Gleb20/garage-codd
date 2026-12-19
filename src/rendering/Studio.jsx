@@ -15,7 +15,7 @@ import { asset } from '../shared/assets.ts'
 import { cameraRig } from '../camera/controller'
 import { loadFleet, disposeModel } from '../vehicles/loadFleet.ts'
 import { mountVehicle, shadeFloor } from './vehicleEffects'
-import { cyclePreview } from './cyclePreview.ts'
+import { routePreview } from './routePreview.ts'
 import { readAtlas } from './atlas'
 
 const hdriUrl = asset('route/sky.hdr')
@@ -79,7 +79,7 @@ export default function Studio({
   hover,
   setHover,
   debug,
-  cycle,
+  tour,
   notify,
   selected,
 }) {
@@ -140,9 +140,9 @@ export default function Studio({
     }
     try {
       fleet.install(primary.id, initial)
-      vehicles[primary.id].root.visible = !cycle
+      vehicles[primary.id].root.visible = !tour
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
-      const preview = cycle ? cyclePreview(camera, roadScene, movie) : undefined
+      const preview = tour ? routePreview(camera, roadScene, movie, tour) : undefined
       if (preview) {
         orbit.enabled = false
         setNight(night)
