@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { bankLimit, bankWidth, bridge } from './river.ts'
+import { pier } from './pier.js'
+import { bankLimit, bankWidth, bridge, berth } from './river.ts'
 import { bankside } from './bankside.js'
 import { random } from './surfaces.js'
 import { waterMaterial } from './water.js'
@@ -17,7 +18,7 @@ function profile(x, d) {
   const noise = d * Math.sin(x * 2.7) * 0.09 + Math.sin(x * 0.72) * 0.17
   const crest = T.MathUtils.lerp(span / 2, edge + 0.8 * (bankLimit - edge), k)
   const rise = Math.sin(x * 0.26 + d) * 0.47 + noise
-  return [
+  const row = [
     [edge - 0.12, waterY - 0.45, '#454132'],
     [edge, waterY, '#484638'],
     [edge + 0.38, waterY + 0.26 + k * 0.11 * noise, '#978566'],
@@ -28,6 +29,13 @@ function profile(x, d) {
     [bankLimit, bridge.y, '#758142'],
     [bankLimit, ground.y - 0.01, '#566538'],
   ]
+  if (d > 0) {
+    // Посадочное место для трёх маршей, заподлицо с газоном наверху.
+    const blend = 1 - smooth(Math.abs(x - berth.x), 2, 5)
+    for (let i = 3; i <= 6; i++)
+      row[i][1] = T.MathUtils.lerp(row[i][1], waterY + [0.45, 2.38, 3.98, 5.74][i - 3], blend)
+  }
+  return row
 }
 
 function surface(parent, name, mat) {
@@ -148,5 +156,6 @@ export function banks(parent, diff, m, night, maps) {
     }
   }
   terrain.finish()
+  pier(parent, night)
   return { shade, uniforms: water.finish().material.uniforms }
 }

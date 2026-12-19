@@ -9,7 +9,16 @@ import { ground, sectors } from './ring.ts'
 
 export const bridge = sectors.find((p) => p.bridge)!.bridge!
 export const bankLimit = 30
-export const berth = { from: 39, to: 57, inner: 10, shore: 16 } as const
+export const berth = {
+  from: 39,
+  to: 57,
+  inner: 10,
+  shore: 16,
+  deck: 0.8,
+  fender: 10.228,
+  x: 48,
+  z: 8.53,
+} as const
 const { minX, maxX, channelWidth } = bridge
 
 // Абсолютное расстояние до берега в локальных координатах плиты.

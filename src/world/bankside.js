@@ -67,6 +67,7 @@ export function bankside(parent, m, profile) {
         if (edge - width / 2 <= 10 || dist < width / 2 + 1) return
         const leaf = m.trees[Math.floor(r() * 3)]
         const a = r() * Math.PI
+        if (d === 1 && Math.abs(berth.x - x) < width / 2 + 1.6) return
         for (const yaw of [a, a + Math.PI / 2])
           b.face(leaf, x, y + 0.45 * h - 0.09, edge * d, width, h, yaw, shade)
       }

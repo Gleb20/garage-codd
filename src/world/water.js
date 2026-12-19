@@ -1,5 +1,5 @@
 import { RepeatWrapping, ShaderMaterial, UniformsLib, UniformsUtils } from 'three'
-import { bridge } from './river.ts'
+import { bridge, berth } from './river.ts'
 
 const vertexShader = /* glsl */ `
   #include <fog_pars_vertex>
@@ -94,6 +94,23 @@ const fragmentShader = /* glsl */ `
     vec3 ray=reflect(-V,N);
     ray.y=max(.008,abs(ray.y));
     vec3 reflected=surroundings(ray,1.05+1.25*(1.-coarse));
+    // Проекция борта, свай и двух фонарей в том же отражённом луче.
+    vec2 local=p-vec2(${berth.x.toFixed(1)},10.46);
+    if(abs(local.x)<36. && local.y<3.) {
+      float t=-local.y/max(.002,ray.z);
+      float x=abs(local.x+t*ray.x);
+      float h=t*ray.y;
+      float face=step(0.,t)*step(.002,ray.z)*(1.-smoothstep(8.1,8.35,x));
+      float piling=1.-smoothstep(.12,.22,abs(mod(x+1.95,3.9)-1.95));
+      float wall=mix(piling,1.,smoothstep(.28,.4,h))*(1.-smoothstep(.76,.84,h));
+      reflected=mix(reflected,mix(vec3(.089,.070,.051),vec3(.012,.017,.024),dusk),face*wall);
+      float reach=(2.19-local.y)/max(.002,ray.z);
+      vec2 bulb=vec2(abs(local.x+reach*ray.x)-6.65,reach*ray.y-3.96);
+      reflected+=vec3(7.,3.7,1.3)*dusk*exp(-dot(bulb,bulb)*6.)*step(0.,reach)*step(.002,ray.z);
+      float shadow=(1.-smoothstep(8.,8.55,abs(local.x+.28)))*smoothstep(-.26,.3,local.y);
+      shade*=1.-.84*shadow;
+      reflected*=1.-.66*shadow;
+    }
     float grazing=1.-clamp(dot(N,V),0.,1.);
     float fresnel=.036+.86*sq(sq(grazing))*grazing;
     vec3 bed=mix(vec3(.058,.093,.052),vec3(.022,.082,.084),deep);
