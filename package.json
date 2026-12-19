@@ -33,6 +33,8 @@
     "fleet:build": "node tools/fleet/build.mjs",
     "fleet:thumbnails": "node tools/fleet/thumbnails.mjs",
     "fleet:verify": "node tools/fleet/verify.mjs",
+    "kamaz:blend": "python3 tools/kamaz/scene.py build",
+    "kamaz:check-blend": "python3 tools/kamaz/scene.py check",
     "test:smoke": "node tests/smoke.mjs"
   },
   "dependencies": {
