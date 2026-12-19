@@ -4,6 +4,7 @@ import {
   Group,
   Matrix4,
   MeshBasicMaterial,
+  type Object3D,
   Quaternion,
   ShaderMaterial,
   Skeleton,
@@ -11,6 +12,7 @@ import {
   Vector3,
 } from 'three'
 import { mannequin, type Headwear } from './form.ts'
+import { bicycleContacts } from './bicycle.ts'
 
 type Point = readonly [number, number, number]
 export interface Seat {
@@ -99,7 +101,8 @@ function surface() {
   })
 }
 
-export function createCrew(seat: Seat, gripTilt = 0) {
+export function createCrew(seat: Seat, gripTilt = 0, frame?: Object3D) {
+  const contacts = seat.hat === 'bicycle' && frame ? bicycleContacts(frame) : undefined
   const gripFrame = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), gripTilt)
   const wrist = new Quaternion()
   const { bones, geometry, hips, chest, head, limbs } = mannequin(seat.hat)
@@ -132,7 +135,7 @@ export function createCrew(seat: Seat, gripTilt = 0) {
   const controls = limbs.map(({ side, arm, elbow, hand, hip, knee, foot }) => {
     const grip = (side < 0 ? left : rightGrip).sub(center)
     const support = toLocal(side < 0 ? seat.leftFoot : seat.rightFoot)
-    const shoulder = new Vector3(side * 0.176, 0.466, 0).applyQuaternion(chest.quaternion)
+    const shoulder = new Vector3(side * 0.176, 0.466, 0)
     const origin = new Vector3(),
       target = new Vector3()
     const pole = new Vector3()
@@ -147,31 +150,42 @@ export function createCrew(seat: Seat, gripTilt = 0) {
     )
     hip.position.set(side * (seat.straddle?.hipOffset ?? 0.096), 0, 0)
     hand.position.y = 0.318
-    const back = chest.quaternion.clone().invert()
+    const back = new Quaternion()
+    function reachGrip(point: Vector3, q: Quaternion) {
+      origin.copy(shoulder).applyQuaternion(chest.quaternion)
+      // Вынос плеча за дальней точкой обода без удлинения предплечья.
+      const reach = point.distanceTo(origin)
+      if (reach > 0.59) origin.lerp(point, 1 - 0.59 / reach)
+      arm.position.copy(origin).applyQuaternion(back.copy(chest.quaternion).invert())
+      armIK(origin, point, q, chest.quaternion)
+    }
+    const ankle = new Vector3()
+    function reachPedal(point: Vector3, q: Quaternion) {
+      ankle.set(0, 0.076, 0.095).applyQuaternion(q).add(point)
+      legIK(hip.position, ankle, q, identity)
+      foot.position.set(0, 0.38, 0)
+      foot.position.add(origin.set(0, -0.076, -0.095).applyQuaternion(foot.quaternion))
+    }
     return {
       turn(q: Quaternion) {
         target.copy(grip).applyQuaternion(q).add(center)
-        origin.copy(shoulder)
-        // Вынос плеча за дальней точкой обода без удлинения предплечья.
-        const reach = target.distanceTo(origin)
-        if (reach > 0.59) origin.lerp(target, 1 - 0.59 / reach)
-        arm.position.copy(origin).applyQuaternion(back)
         // После четверти оборота ведём верхнюю руку над нижней.
         // Знак берём из непрерывного кватерниона колонки, включая проход через π.
         const cross = Math.max(0, 1 - 2 * q.w * q.w)
         const high = (q.y + q.z) * side > 0 ? cross : 0
         pole.set(side * (0.56 + 0.64 * high), -1 + 1.95 * high, 0.42 - 0.35 * high)
-        armIK(origin, target, wrist, chest.quaternion)
+        reachGrip(target, wrist)
       },
       pedal(angle: number, radius: number) {
         target.copy(support)
         target.y += side * radius * Math.cos(angle)
         target.z -= side * radius * Math.sin(angle)
-        target.y += 0.076
-        target.z += 0.095
-        legIK(hip.position, target, identity, identity)
-        foot.position.set(0, 0.38, 0)
-        foot.position.add(origin.set(0, -0.076, -0.095).applyQuaternion(foot.quaternion))
+        reachPedal(target, identity)
+      },
+      ride(contact: ReturnType<typeof bicycleContacts>[number]) {
+        pole.set(side * 0.57, -0.32, 0.82)
+        reachGrip(contact.grip.position, contact.grip.rotation)
+        reachPedal(contact.pedal.position, contact.pedal.rotation)
       },
     }
   })
@@ -187,12 +201,39 @@ export function createCrew(seat: Seat, gripTilt = 0) {
   function pedal(angle: number, radius: number) {
     for (const limb of controls) limb.pedal(angle, radius / seat.scale)
   }
-  turn(identity)
-  pedal(0, 0)
+  function ride(speed: number) {
+    if (!contacts) return
+    for (const { grip, pedal } of contacts) {
+      grip.read(root)
+      pedal.read(root)
+    }
+    // Каждому нажиму соответствует небольшой перенос веса. Корпус следует
+    // фактической фазе шатунов, а взгляд направлен вперёд.
+    const l = contacts[0].pedal.position,
+      r = contacts[1].pedal.position
+    const phase = Math.atan2(l.z - r.z, r.y - l.y)
+    const effort = Math.min(1, speed / 3)
+    const sway = effort * Math.sin(phase)
+    chest.rotation.set(
+      (seat.lean ?? 0) + 0.009 * effort * Math.cos(2 * phase),
+      0.018 * effort * Math.cos(phase),
+      0.021 * sway,
+      'ZXY',
+    )
+    head.quaternion.copy(chest.quaternion).invert()
+    head.rotateX(0.06)
+    for (let i = 0; i < controls.length; i++) controls[i].ride(contacts[i])
+  }
+  if (contacts) ride(0)
+  else {
+    turn(identity)
+    pedal(0, 0)
+  }
   return {
     root,
     turn,
     pedal,
+    ride: contacts ? ride : undefined,
     show(value: number) {
       root.visible = value > 0
       color.uniforms.fade.value = value
