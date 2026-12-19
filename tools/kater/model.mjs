@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { coating } from './paint.mjs'
+import { trim } from './trim.mjs'
+import { coating, upholstery } from './paint.mjs'
 import { cabin } from './cabin.mjs'
 import { fittings } from './fittings.mjs'
 
@@ -47,6 +48,7 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
     ['Lens', 0xe8ecf1, 0.12, 0.43],
   ])
     mat(...spec)
+  await upholstery(doc, materials)
   const first = source.listNodes()[0].getMesh().listPrimitives()
   for (const i of [0, 1])
     materials.set(
@@ -57,7 +59,26 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
     const n = node(name)
     const local = geometry.index ? geometry.toNonIndexed() : geometry
     local.translate(...n.getTranslation().map((v) => -v))
-    if (!['Paint', 'Deck'].includes(m)) local.deleteAttribute('uv')
+    // Метрическая проекция на доминирующую плоскость каждой грани.
+    if (['Fabric', 'Mat', 'Lining', 'Teal', 'Wood'].includes(m)) {
+      const a = local.attributes.position,
+        uv = []
+      const v = (i) => new T.Vector3().fromBufferAttribute(a, i)
+      for (let i = 0; i < a.count; i += 3) {
+        const normal = v(i + 1)
+          .sub(v(i))
+          .cross(v(i + 2).sub(v(i)))
+          .toArray()
+          .map(Math.abs)
+        const major = normal.indexOf(Math.max(...normal))
+        for (let j = 0; j < 3; j++) {
+          const { x, y, z } = v(i + j)
+          const period = m === 'Wood' ? 0.54 : 0.356
+          uv.push((major === 0 ? z : x) / period, (major === 1 ? z : -y) / period)
+        }
+      }
+      local.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    } else if (!['Paint', 'Deck'].includes(m)) local.deleteAttribute('uv')
     if (!groups.has(n)) groups.set(n, new Map())
     const list = groups.get(n)
     if (!list.has(m)) list.set(m, [])
@@ -186,6 +207,7 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
   const kit = { box, rod, cable, node, add, animate }
   cabin(kit)
   fittings(kit)
+  trim(kit)
   for (const [n, list] of groups) {
     if (!n.getMesh()) n.setMesh(doc.createMesh(n.getName() + 'Parts'))
     for (const [m, gs] of list) emit(n.getMesh(), mergeGeometries(gs), materials.get(m))
