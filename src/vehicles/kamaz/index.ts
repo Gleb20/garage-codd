@@ -79,7 +79,7 @@ export const kamaz = {
       icon: Siren,
       view: 'lightbar',
       node: 'Beam',
-      position: [-0.26, 3.124, -2.61],
+      position: [0.46, 3.124, -2.61],
       action: ['Включить', 'Выключить'],
       description:
         'Жёлтые маячки и секции по периметру предупреждают водителей о работах на дороге.',
@@ -97,7 +97,7 @@ export const kamaz = {
       icon: Armchair,
       view: 'cabin',
       node: 'Windows',
-      position: [-0.639, 2.31, -3.484],
+      position: [-0.639, 2.14, -3.484],
       description:
         'За рулём водитель видит приборы и навигатор. По рации он держит связь с экипажем в кунге.',
     },
