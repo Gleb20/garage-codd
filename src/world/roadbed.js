@@ -2,6 +2,7 @@ import * as T from 'three'
 import { beamShader, pavementLights } from './night.js'
 import { bakeVerge, intensity } from './shadow.js'
 import { block, lane, laneWidth, ground } from './ring.ts'
+import { crossingSurface } from './river.ts'
 import { parkBounds } from './masks.ts'
 import { cycleStation } from './cycle.ts'
 import { branch } from '../simulation/journey.ts'
@@ -195,7 +196,8 @@ export function roadbed(m, diff, normal, arm, owned) {
   // Ground plane is centered on the *crossing*, so a mask covers the second
   // half of the previous service area and first half of the next one.
   // Две половины плит примыкают к парку ребром без наложения.
-  function border(crossing) {
+  function border({ crossing, bridge }) {
+    if (bridge) return crossingSurface()
     if (Math.abs(crossing - cycleStation.s) !== block / 2) return tile
     const parkSide = crossing < cycleStation.s ? 1 : -1
     const vertices = [],
@@ -231,9 +233,11 @@ export function roadbed(m, diff, normal, arm, owned) {
       left = { value: null }
     const front = { value: plain },
       back = { value: plain }
+    const span = parent.userData.sector.bridge?.span ?? 0
     mat.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, {
         ...lights.uniforms,
+        span: { value: span },
         pools,
         services,
         travelBlur,
@@ -251,7 +255,7 @@ export function roadbed(m, diff, normal, arm, owned) {
         )
       shader.fragmentShader =
         beamShader +
-        'varying vec2 vRoad;uniform sampler2D front,back,shade,right,left;uniform float travelBlur;\n' +
+        'varying vec2 vRoad;uniform sampler2D front,back,shade,right,left;uniform float travelBlur,span;\n' +
         shader.fragmentShader.replace(
           '#include <map_fragment>',
           `
@@ -280,6 +284,15 @@ export function roadbed(m, diff, normal, arm, owned) {
         float nearby=vRoad.y<0.?texture2D(right,edgeUV).r:texture2D(left,edgeUV).r;
         float visibility = min(nearby,shadow);
         diffuseColor.rgb=mix(grass,paved,mask.a)*(night ? mix(1.,visibility,.12) : visibility);
+        if (span>0.) {
+          float seam=abs(vRoad.y)-.5*span;
+          float width=max(.012,fwidth(vRoad.y));
+          float edge=1.-smoothstep(0.,2.,seam);
+          vec3 shoulder=vec3(.31,.30,.265)*(.44+grain*3.1);
+          diffuseColor.rgb=mix(diffuseColor.rgb,shoulder*(night ? mix(1.,visibility,.12) : visibility),edge*(1.-mask.a));
+          float joint=1.-smoothstep(.028,.028+width,abs(seam));
+          diffuseColor.rgb*=1.-.72*joint*min(1.,.07/width);
+        }
         if(night) {
           vec2 uv = (vRoad+vec2(44.,108.))/vec2(128.,216.);
           vec2 street = texture2D(pools,uv).rg;
@@ -295,7 +308,7 @@ export function roadbed(m, diff, normal, arm, owned) {
       `,
         )
     }
-    const mesh = new T.Mesh(border(parent.userData.sector.crossing), mat)
+    const mesh = new T.Mesh(border(parent.userData.sector), mat)
     mesh.position.set(-22, ground.roadY, 0)
     mesh.rotation.x = -Math.PI / 2
     mesh.receiveShadow = true

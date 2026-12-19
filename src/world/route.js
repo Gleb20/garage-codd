@@ -1,7 +1,7 @@
 import { unpack, parkBounds } from './masks.ts'
 import * as T from 'three'
 import { facade, foliage, sign, parking } from './surfaces'
-import { sectors, ownsTile, lane, ground, relativeZ, serviceActive } from './ring.ts'
+import { sectors, ownsTile, lane, relativeZ, serviceActive } from './ring.ts'
 import { interchange } from './interchanges'
 import { mainline, roadside } from './furniture'
 import { parkingLot } from './parking'
@@ -9,6 +9,8 @@ import { verges } from './verges'
 import { sideLight, underpass } from './shadow'
 import { streetLights } from './night.js'
 import { cyclePark } from './cyclePark.js'
+import { movingLand } from './river.ts'
+import { banks } from './banks.js'
 import { roadbed } from './roadbed'
 
 export const haze = '#c8d5de'
@@ -151,6 +153,7 @@ export function route([diff, normal, arm], atlas) {
     verges(part, m, sector)
     const paths = interchange(part, m, sector),
       mark = bed.add(part, paths, baked?.[k].bridge)
+    if (sector.bridge) banks(part, diff)
     roadside(straight, m, k, false)
     roadside(service, m, k, true)
     parkingLot(lot, m, k)
@@ -165,13 +168,8 @@ export function route([diff, normal, arm], atlas) {
     return { sector, part, service, straight, lot, ...mark, light, park, enabled: !!sector.station }
   })
   m.lights.finish()
-  const land = new T.Mesh(
-    new T.PlaneGeometry(ground.size, ground.size),
-    new T.MeshStandardMaterial({ color: '#636e4a' }),
-  )
-  land.position.y = ground.y
-  land.rotation.x = -Math.PI / 2
-  world.add(land)
+  const land = movingLand()
+  world.add(land.mesh)
 
   function update(s, x, speed = 0, station) {
     bed.travelBlur.value = speed / 135
@@ -182,6 +180,7 @@ export function route([diff, normal, arm], atlas) {
       if (ownsTile(z)) sun.update(v.shade, x, z)
       v.part.position.z = z
       v.part.visible = Math.abs(z) < 366
+      if (v.sector.bridge) land.update(z, v.part.visible)
       v.enabled = serviceActive(v.sector, station, dz, v.enabled)
       v.service.position.z = v.straight.position.z = dz
       v.service.visible = v.enabled && Math.abs(dz) < 355
