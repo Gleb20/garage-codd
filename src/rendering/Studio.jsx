@@ -172,7 +172,9 @@ export default function Studio({
   useLayoutEffect(() => state.current?.setNight(night), [night])
 
   function reflective(vehicles) {
-    return Object.values(vehicles).some((car) => car.definition.reflections && car.root.visible)
+    return Object.values(vehicles).some(
+      (car) => car.definition.reflections === true && car.root.visible,
+    )
   }
   function currentCar() {
     const session = state.current

@@ -117,8 +117,8 @@
       ],
       "output": {
         "file": "bus.glb",
-        "bytes": 4222184,
-        "sha256": "8b4f1affc895e7f426037558b1dfc782cb477e2863d47c0d83662df234999b52"
+        "bytes": 4274892,
+        "sha256": "d5d937d8d8c24441c135ad54e3cb2902e9d7bde5e80df8356b0c95272cfd8a5c"
       },
       "adaptation": "Новая геометрия, две выносные двери, три оси, салон и оборудование по фото и панорамам. Из комплекта bus использована графика Transparent.png. Схема на экранах условная. Ливрея #51BC33, рельеф, ORM и лак. Обе таблички «ЦОДД». Размеры по аналогу Lion’s Coach L, компоновка и скрытые механизмы приближённые.",
       "metricSource": "https://media.man.eu/is/content/MAN/man-bus-datenblatt-lions-coach-l-frpdf",

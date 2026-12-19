@@ -40,7 +40,8 @@ export const bus = {
   model: 'fleet/bus.glb',
   download: 'bus.glb',
   route: 'road',
-  dimensions: { length: 14.531399, width: 3.318317, height: 3.8985 },
+  reflections: 'environment',
+  dimensions: { length: 14.929642, width: 3.296736, height: 3.8985 },
   chassis: {
     wheelbase: 6.6,
     pivots: [
@@ -66,11 +67,11 @@ export const bus = {
   },
   indicators: {
     front: {
-      left: [-1.144, 0.566, -7.226],
-      right: [1.144, 0.566, -7.226],
+      left: [-1.144, 0.566, -7.092],
+      right: [1.144, 0.566, -7.092],
       width: 0.082,
       height: 0.084,
-      outward: 0.162,
+      outward: 0.386,
       tilt: 0,
     },
     rear: {
@@ -84,11 +85,11 @@ export const bus = {
   },
   runningLights: {
     front: {
-      left: [-0.968, 0.65, -7.229],
-      right: [0.968, 0.65, -7.229],
+      left: [-0.984, 0.631, -7.159],
+      right: [0.984, 0.631, -7.159],
       width: 0.197,
       height: 0.084,
-      outward: 0.162,
+      outward: 0.386,
       tilt: 0,
     },
     rear: {
@@ -226,7 +227,7 @@ export const bus = {
     },
     camera: {
       node: 'Camera',
-      position: [-0.595, 3.298, 7.127],
+      position: [-0.768, 3.298, 7.127],
       view: 'camera',
       label: 'Цифровая камера',
       icon: Camera,
@@ -237,12 +238,12 @@ export const bus = {
     ...exterior,
     home: cue([0, 0.98, -0.38], 2.326, 0.18, 8.35, 6.17),
     lightbar: local([0, 3.821, -6.51], 2.71, 0.24, 1.86, 1.53, 0.61),
-    thermal: local([0, 3.482, -7.02], -2.86, 0.132, 0.832, 0.65, 0.41),
+    thermal: local([0, 3.412, -6.884], -2.86, 0.132, 0.832, 0.65, 0.41),
     entry: local([1.23, 1.59, -5.963], 1.69, 0.105, 4.85, 3.19, 3.22),
     middle: local([1.25, 1.302, 1.114], 1.71, 0.14, 4.19, 3.15, 2.65),
     survey: local([1.245, 3.56, -3.236], 1.163, 0.111, 0.957, 0.705, 0.352),
     canopy: local([1.201, 3.687, -1.075], 2.31, 0.289, 3.03, 3.49, 0.847),
-    camera: local([-0.593, 3.137, 6.934], -0.664, 0.158, 1.432, 0.964, 0.959),
+    camera: local([-0.768, 3.413, 6.934], -0.664, 0.158, 1.432, 0.964, 0.959),
     cabin: room([-0.481, 1.65, -6.542], 0.391, 0.455, 0.975, -6.235),
     desks: room([-0.767, 2.36, -3.97], 1.097, 0.21, 0.984, -6.235),
     office: room([0.75, 2.28, -0.091], -1.064, 0.223, 1.031, 0.775),

@@ -15,48 +15,138 @@ export async function finishBus(w, source) {
   const texture = (name, image) =>
     w.doc.createTexture(name).setMimeType('image/png').setImage(image)
   const n = 2048,
-    rgb = Buffer.alloc(3 * n * n),
-    mask = new Uint8Array(n * n)
-  const yellow = [255, 212, 16],
-    dark = [33, 34, 38],
-    grey = [132, 131, 134]
-  for (let i = 0; i < mask.length; i++) {
-    const u = i % n,
-      v = Math.floor(i / n)
-    const s = v < 384 ? 1 : -1
-    const z = s * (0.25 - ((u - 1024) * 14) / 2048)
-    const y = 2.56 - ((v % 384) * 2.625) / 384
-    const arch = Math.min(...w.axles.map((a) => Math.abs(a - z)))
-    const green = 0.81 + 0.52 * T.MathUtils.smoothstep(0.85 - arch, 0, 0.26)
-    const chevron = (a) => (Math.floor((a + y * 0.84) * 8) % 2 === 0 ? yellow : dark)
-    let color = y < 0.605 ? chevron(z) : y < green ? patrol.sRGB : grey
-    if (v >= 768)
-      color = v < 852 ? chevron(Math.abs(u - 1024) * 0.0068) : v < 948 ? patrol.sRGB : grey
-    let height = color === grey ? 0 : color === patrol.sRGB ? 130 : 196
-    if (v < 768) {
-      const print = (left, top, width, heightPx, x0, y0, dx, dy) => {
-        const x = (u - left) / width,
-          b = ((v % 384) - top) / heightPx
-        if (x < 0 || x >= 1 || b < 0 || b >= 1) return
-        const at = 4 * ((y0 + Math.floor(b * dy)) * 1024 + x0 + Math.floor(x * dx))
-        const alpha = ink[at + 3] / 255
-        color = color.map((c, k) => Math.round(c + (ink[at + k] - c) * alpha))
-        height += alpha * 240
-      }
-      print(s > 0 ? 642 : 455, 82, 915, 91, 24, 441, 984, 123)
-      print(s > 0 ? 1590 : 328, 62, 88, 102, 488, 742, 144, 210)
-    }
-    mask[i] = height
-    rgb.set(color, 3 * i)
+    step = 14 / n
+  const rgb = Buffer.alloc((3 * n * n) / 2)
+  const mask = new Uint8Array(n * n)
+  const yellow = [255, 220, 12],
+    dark = [20, 23, 25]
+  const grey = [84, 89, 91],
+    lower = [64, 71, 73],
+    bevel = [104, 112, 115]
+  const [front, middle, last] = w.axles
+  const corner = 0.359
+  const nose = 6.841 + 1.275 + corner / 3
+  const blend = (a, b, f) => a.map((v, k) => Math.round(v + f * (b[k] - v)))
+  const smooth = T.MathUtils.smoothstep
+
+  // Шаг по горизонтали снят между арками. Наклон одинаков в координатах
+  // машины на обоих бортах, на задней накладке вершина смотрит вниз.
+  function stripe(distance) {
+    const t = T.MathUtils.euclideanModulo(distance / 0.092, 2)
+    const f = T.MathUtils.clamp((0.5 - Math.abs(t - 1)) * 11 + 0.5, 0, 1)
+    return f === 0 ? dark : f === 1 ? yellow : blend(dark, yellow, f)
   }
+  for (let u = 0; u < n; u++) {
+    const x = (u + 0.5 - n / 2) * step
+    for (const s of [-1, 1]) {
+      const z = -s * x
+      // На спаренной паре арок плёнка не опускается до поясной линии.
+      const rise = Math.max(
+        smooth(0.94 - Math.abs(z - front), 0, 0.46),
+        smooth(z, middle - 0.91, middle - 0.49) * (1 - smooth(z, last + 0.59, last + 1.02)),
+        smooth(z, 5.93, 6.53),
+      )
+      const notch = 1 - smooth(Math.abs(z - (middle + last) / 2), 0, 0.205)
+      const limit = 0.794 + 0.56 * rise - 0.235 * notch
+      const stripTop = 0.574 + 0.015 * smooth(z, -6.63, -6.23)
+      const base = s > 0 ? 0 : 384
+      for (let row = 0; row < 384; row++) {
+        const y = 2.56 - (row + 0.5) * step,
+          i = (base + row) * n + u
+        let color = y > 1.42 ? grey : y > 1.325 ? bevel : lower
+        if (y < stripTop) {
+          color = stripe(z + y)
+          mask[i] = 196
+        } else if (y < limit + step / 2) {
+          const f = T.MathUtils.clamp((limit - y) / step + 0.5, 0, 1)
+          color = blend(color, patrol.sRGB, f)
+          mask[i] = Math.round(130 * f)
+        }
+        rgb.set(color, 3 * i)
+      }
+    }
+    for (let row = 768; row < 1024; row++) {
+      const i = row * n + u
+      const back = row >= 840
+      const y = 1.05 - ((row + 0.5) / 1024 - (back ? 0.803 : 0.751)) * 14
+      const color = row >= 877 ? patrol.sRGB : stripe(Math.abs(x) + (back ? -y : y - nose))
+      mask[i] = row >= 877 ? 130 : 196
+      rgb.set(color, 3 * i)
+    }
+  }
+
+  // Две строки выровнены по краю, ближайшему к носу. Левый борт несёт
+  // герб Москвы, правый — знак ЦОДД. Оба центрированы над передней осью.
+  // Шильдик Lion’s Coach. Контур нужен, чтобы мелкий текст воспроизводился
+  // одинаково без системных шрифтов в локальной сборке и CI.
+  const coach =
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="216" height="24" viewBox="0 0 54 6">
+    <path transform="translate(2 0) skewX(-15)" fill="none" stroke="#e8ebee" stroke-width="1.2"
+      d="M.6 0v5h3 M5.5 0v1 M5.5 2v3.5 M8 2h3v3H8z M13 5.5V2h3v3.5 M18 2l.6-2 M23 2h-3v1.5h3V5h-3
+         M31 .6h-3.5V5H31 M32.5 2h3v3h-3z M37.5 2H41v3h-3.5V3.5H41 M46 2h-3v3h3 M48 0v5.5 M48 2h3v3.5"/>
+  </svg>`)
+  async function print(side, z, y, width, height, [left, top, dx, dy] = []) {
+    const cols = Math.round(width / step),
+      rows = Math.round(height / step)
+    const mark = dx
+      ? sharp(ink, { raw: { width: 1024, height: 1024, channels: 4 } }).extract({
+          left,
+          top,
+          width: dx,
+          height: dy,
+        })
+      : sharp(coach)
+    const rgba = await mark.resize(cols, rows, { fit: 'fill' }).raw().toBuffer()
+    const first = Math.round(n / 2 + (-side * z) / step - cols / 2)
+    const line = (side > 0 ? 0 : 384) + Math.round((2.56 - y) / step)
+    for (let r = 0; r < rows; r++)
+      for (let c = 0; c < cols; c++) {
+        const i = (r + line) * n + c + first,
+          k = 4 * (r * cols + c)
+        const alpha = rgba[k + 3] / 255
+        if (!alpha) continue
+        for (let a = 0; a < 3; a++)
+          rgb[3 * i + a] = Math.round(rgb[3 * i + a] * (1 - alpha) + rgba[k + a] * alpha)
+        mask[i] = Math.round(240 * alpha)
+      }
+  }
+  for (const s of [-1, 1]) {
+    await print(s, front - 0.336, 2.184, 0.365, 0.041)
+    await print(s, -0.595, 2.158, 6.13, 0.359, [25, 460, 959, 59])
+    await print(s, -2.047, 1.729, 3.226, 0.229, [535, 519, 448, 33])
+  }
+  await print(1, front, 2.09, 0.366, 0.612, [499, 764, 96, 157])
+  await print(-1, front, 2.069, 0.458, 0.555, [260, 142, 129, 152])
+
   const small = coverageMap(mask, n / 2)
   const { normal, orm } = filmMaps(small, n / 2)
   for (let i = 0; i < (n * n) / 8; i++) {
-    if (small[i] === 0) orm.set([255, 89, 82], 3 * i)
-    if (i < n * 192) {
-      const y = 2.56 - ((Math.floor(i / 1024) % 192) * 2.625) / 192
-      orm[3 * i] = 255 - Math.round(64 * Math.max(0, 1 - Math.abs(y - 1.42) * 28))
-    }
+    orm.set([255, small[i] === 0 ? 172 : small[i] < 170 ? 102 : 66, 4], 3 * i)
+    if (i >= n * 192) continue
+    const row = Math.floor(i / 1024),
+      s = row < 192 ? 1 : -1
+    const y = 2.56 - ((row % 192) + 0.5) * 2 * step
+    const z = -s * ((i % 1024) + 0.5 - 512) * 2 * step
+    orm[3 * i] = 255 - Math.round(64 * Math.max(0, 1 - Math.abs(y - 1.42) * 28))
+    if (y > 1.325 && y < 1.414) normal[i * 3 + 1] = 163
+    // Отбортовка проходит по хорде над колесом и сходит на нет по краям.
+    const d = Math.min(Math.abs(front - z), Math.abs(middle - z), Math.abs(last - z))
+    if (d > 0.59 || y < 0.94 || y > 1.26) continue
+    const slope = smooth(d, 0.285, 0.381)
+    const seam = 1.201 - 0.815 * Math.max(0, d - 0.331)
+    const delta = seam - y
+    const fade = 1 - smooth(d, 0.42, 0.59)
+    orm[i * 3] -= Math.round(132 * fade * (1 - smooth(Math.abs(delta), 0, 0.026)))
+    const ramp = fade * smooth(delta, -0.018, 0.006) * (1 - smooth(delta, 0.012, 0.097))
+    normal[i * 3 + 1] += Math.round(66 * ramp)
+    normal[i * 3 + 2] -= Math.round(19 * ramp)
+    normal[i * 3] -= Math.round(
+      44 *
+        ramp *
+        slope *
+        s *
+        Math.sign(z - (z < 0 ? front : z < (middle + last) / 2 ? middle : last)),
+    )
   }
   const png = (data, width) =>
     sharp(data.subarray(0, (width * width * 3) / 2), {
@@ -70,13 +160,13 @@ export async function finishBus(w, source) {
     .createClearcoat()
     .setClearcoatFactor(patrol.clearcoat.clearcoatFactor)
     .setClearcoatRoughnessFactor(patrol.clearcoat.clearcoatRoughnessFactor)
+  w.gloss.setExtension('KHR_materials_clearcoat', coat)
   const vinyl = w
     .surface('MAN • #51BC33', 1, 1)
     .setBaseColorTexture(texture('MAN base', await png(rgb, n)))
     .setNormalTexture(texture('MAN normal', await png(normal, n / 2)))
     .setMetallicRoughnessTexture(packed)
     .setOcclusionTexture(packed)
-    .setExtension('KHR_materials_clearcoat', coat)
   const mats = new Map()
   w.batch = (node, m, g) => {
     if (!mats.has(node)) mats.set(node, new Map())
@@ -94,7 +184,15 @@ export async function finishBus(w, source) {
     if (g.index) g = g.toNonIndexed()
     const { position: p, uv } = g.attributes
     for (let i = 0; i < p.count; i++) {
-      const u = band ? 0.5 + p.getX(i) / 14 : 0.5 + (0.25 - s * p.getZ(i)) / 14
+      const x = p.getX(i),
+        z = p.getZ(i)
+      // На скруглении переднего бампера добавка к длине дуги
+      // постепенно меняет направление развёртки с X на Z.
+      let wrap = 0
+      if (band === 0.751) wrap = Math.sign(x) * ((z + 7.2) ** 3 / (3 * corner ** 2))
+      if (band === 0.803)
+        wrap = Math.sign(x) * smooth(Math.abs(x), 0.84, 1.01) * Math.max(0, 7.15 - z)
+      const u = 0.5 + (band ? x + wrap : -s * z) / 14
       const v = band
         ? band + (1.05 - p.getY(i)) / 14
         : ((s > 0 ? 0 : 384) + ((2.56 - p.getY(i)) * 384) / 2.625) / 1024
@@ -110,7 +208,7 @@ export async function finishBus(w, source) {
       b.fromBufferAttribute(p, i + 1).sub(a)
       c.fromBufferAttribute(p, i + 2).sub(a)
       const n = b.clone().cross(c).normalize()
-      if (Math.abs(band ? n.z : n.x) > 0.25) continue
+      if (band === 0.751 || band === 0.803 || Math.abs(band ? n.z : n.x) > 0.25) continue
       const u = uv.getX(i),
         v = uv.getY(i),
         l = b.length()

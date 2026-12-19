@@ -158,7 +158,7 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
     }
     setNight(road.night)
     undo.push(localDepth(group))
-    if (definition.reflections) undo.push(mirror.apply(group))
+    if (definition.reflections) undo.push(mirror.apply(group, definition.reflections))
     undo.push(road.apply(group))
     floor.root.visible = false
     parent.add(floor.root)

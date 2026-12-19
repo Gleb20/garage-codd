@@ -1,10 +1,12 @@
+import { noseDepth } from './nose.mjs'
+import { rear } from './rear.mjs'
 import * as T from 'three'
 import { box, panel, pipe, rod, sides } from '../moskvich/parts.mjs'
 const black = 0x141820,
   steel = 0x929193,
   silver = 0xdde1e0
 const brand = [125, 603, 331, 77]
-const codd = [494, 750, 134, 140]
+const transport = [414, 133, 138, 165]
 export function equipment(w) {
   const b = w.body,
     beam = w.node('Beam'),
@@ -16,8 +18,9 @@ export function equipment(w) {
   const led = w.surface('Amber LED', 0.16, 0.06).setEmissiveFactor([1, 0.32, 0.009])
   const flash = w.animation('Beacons')
   // Балка с отдельными секциями под прозрачными колпаками.
+  add(panel([0, 3.673, -6.478], [0.735, 0.13, 0.365], 0.037), black, w.frame, beam)
   add(panel([0, 3.719, -6.49], [0.759, 0.119, 0.306], 0.049), black, w.frame, beam)
-  add(panel([0, 3.825, -6.504], [1.22, 0.147, 0.38], 0.068, 0.011), 0x31343b, w.shell, beam)
+  add(panel([0, 3.825, -6.504], [1.22, 0.147, 0.38], 0.07, 0.042), 0x31343b, w.shell, beam)
   for (const s of sides) {
     const on = [1, 1, 1],
       off = [0.0001, 0.0001, 0.0001],
@@ -39,7 +42,7 @@ export function equipment(w) {
     for (const end of sides) {
       add(
         panel([s * 0.469, 3.823, -6.504 + end * 0.185], [0.29, 0.126, 0.04], 0.041),
-        0xe57d18,
+        0x55595b,
         w.glass,
         beam,
       )
@@ -51,191 +54,258 @@ export function equipment(w) {
           beacon,
         )
     }
-    // Корпуса зеркал, оптические вставки и дворники.
-    add(
-      pipe(
+    // Дуга зеркала идёт вперёд за габарит маски, отражатели обращены к водителю.
+    const arm = new T.TubeGeometry(
+      new T.CatmullRomCurve3(
         [
-          [s * 1.202, 3.111, -6.49],
-          [s * 1.426, 3.145, -6.912],
-          [s * 1.525, 3.143, -7.157],
-          [s * 1.526, 3.01, -7.2],
-        ],
-        0.063,
-        10,
+          [1.212, 3.048, -6.344],
+          [1.333, 3.085, -6.624],
+          [1.43, 3.079, -7.238],
+          [1.45, 3.066, -7.474],
+          [1.461, 3.006, -7.567],
+          [1.47, 2.902, -7.59],
+        ].map(([x, y, z]) => new T.Vector3(s * x, y, z)),
       ),
+      22,
+      0.06,
+      12,
     )
-    add(panel([s * 1.53, 2.833, -7.194], [0.238, 0.527, 0.19], 0.105, 0.023, 0, s * 0.164))
+    add(arm)
+    add(panel([s * 1.5, 2.707, -7.59], [0.251, 0.538, 0.201], 0.11, 0.049, 0, s * 0.164, s * 0.103))
     for (const [y, h] of [
-      [2.913, 0.318],
-      [2.67, 0.132],
+      [2.787, 0.318],
+      [2.544, 0.132],
     ])
       add(
-        panel([s * 1.547, y, -7.098], [0.198, h, 0.011], 0.043, 0.003, 0, s * 0.164),
+        panel(
+          [s * (1.516 - (y - 2.707) * 0.103), y, -7.494],
+          [0.198, h, 0.011],
+          0.043,
+          0.003,
+          0,
+          s * 0.164,
+          s * 0.103,
+        ),
         0xbbcfd5,
         w.metal,
       )
-    const z = s === 1 ? -0.016 : 0
-    add(rod([s * 0.966, 1.301, -7.134], [s * 0.561, 1.51 + z, -7.207], 0.018))
-    add(rod([s * 0.571, 1.516 + z, -7.211], [s * 0.029, 1.53 + z, -7.223], 0.015))
-    add(rod([s * 0.073, 1.382, -7.244], [s * 0.143, 1.421, -7.213], 0.018))
-    // Фара и повторитель в углах узкой хромированной рамки.
-    add(
-      panel(
-        [s * 1.049, 0.572, -7.081],
-        [0.399, 0.324, 0.117],
-        0.088,
-        0.014,
-        0,
-        -s * 0.287,
-        s * 0.142,
-      ),
-      steel,
-      w.shell,
-    )
-    add(
-      panel(
-        [s * 0.979, 0.623, -7.126],
-        [0.446, 0.229, 0.107],
-        0.053,
-        0.009,
-        0,
-        -s * 0.174,
-        s * 0.117,
-      ),
-    )
-    for (let j = 0; j < 2; j++) {
-      const x = 0.899 + j * 0.119
-      add(rod([s * x, 0.653, -7.159], [s * x, 0.653, -7.204], 0.056, 20), silver, w.metal)
-      add(rod([s * x, 0.653, -7.204], [s * x, 0.653, -7.212], 0.045, 18), 0x97a7b3, w.glass)
-    }
+    const blade = (x, y, d) => [s * x, y, noseDepth(x, y) - d]
+    const dy = s > 0 ? 0 : 0.126
+    add(rod(blade(0.96, 1.296, -0.01), blade(0.96, 1.296, 0.057), 0.038, 12))
     add(
       pipe(
         [
-          [s * 0.826, 0.519, -7.225],
-          [s * 1.135, 0.542, -7.165],
-          [s * 1.156, 0.681, -7.158],
+          blade(0.96, 1.296, 0.054),
+          blade(0.564, 1.497 + dy, 0.047),
+          blade(0.38, 1.501 + dy, 0.036),
         ],
-        0.018,
+        0.016,
       ),
-      0xff9920,
+    )
+    add(
+      pipe(
+        [
+          blade(0.565, 1.499 + dy, 0.016),
+          blade(0.22, 1.513 + dy, 0.012),
+          blade(-0.34, 1.499 + dy, 0.012),
+        ],
+        0.014,
+      ),
+    )
+    add(rod(blade(0.941, 1.322, 0.041), blade(0.583, 1.52 + dy, 0.043), 0.008))
+    // Секции повторяют радиус обода маски. Размеры задаются в плоскости XY.
+    const wrap = (g, depth, tint, material) => {
+      const p = g.attributes.position
+      for (let j = 0; j < p.count; j++) {
+        const x = p.getX(j),
+          y = p.getY(j)
+        const z = noseDepth(x, y)
+        p.setXYZ(j, s * x, y, z + depth + p.getZ(j))
+      }
+      g.computeVertexNormals()
+      add(g, tint, material)
+    }
+    const patch = (points, d, offset, color, mat) => {
+      const shape = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)))
+      const g = new T.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false })
+      wrap(g, -offset, color, mat)
+    }
+    const blackFace = 0x0d1114
+    patch(
+      [
+        [0.786, 0.512],
+        [0.849, 0.746],
+        [1.23, 0.846],
+        [1.212, 0.587],
+        [1.159, 0.495],
+        [0.869, 0.483],
+      ],
+      0.041,
+      0.033,
+      0x404749,
+      w.satin,
+    )
+    patch(
+      [
+        [0.802, 0.52],
+        [0.855, 0.727],
+        [1.205, 0.804],
+        [1.187, 0.592],
+        [1.146, 0.518],
+        [0.874, 0.507],
+      ],
+      0.035,
+      0.051,
+      blackFace,
+      w.gloss,
+    )
+    patch(
+      [
+        [0.837, 0.707],
+        [0.853, 0.736],
+        [1.064, 0.796],
+        [1.239, 0.856],
+        [1.236, 0.8],
+        [1.057, 0.755],
+      ],
+      0.046,
+      0.048,
+      0x0a0c11,
+      w.gloss,
+    )
+    // Продолжение чёрного пояса до касательной с бортом.
+    const brow = new T.PlaneGeometry(1, 1, 14, 2)
+    const rim = brow.attributes.position
+    for (let i = 0; i < rim.count; i++) {
+      const t = rim.getX(i) + 0.5
+      const x = 1.275 * Math.sin(T.MathUtils.lerp(1.11, Math.PI / 2, t))
+      const y = T.MathUtils.lerp(
+        0.742 - 0.085 * t,
+        0.73 + 0.156 * (x / 1.275) ** 4,
+        0.5 + rim.getY(i),
+      )
+      rim.setXYZ(i, x, y, -0.002)
+    }
+    wrap(brow, -0.002, blackFace, w.gloss)
+    for (let j = 0; j < 2; j++) {
+      const x = 0.927 + j * 0.114
+      wrap(rod([x, 0.631, 0], [x, 0.631, -0.018], 0.051, 18), -0.05, 0x9ea0a2, w.metal)
+      wrap(rod([x, 0.631, 0], [x, 0.631, -0.007], 0.044, 18), -0.066, 0x48515b, w.glass)
+      wrap(rod([x, 0.631, 0], [x, 0.631, -0.004], 0.031, 18), -0.073, 0xb1bfc9, w.metal)
+    }
+    wrap(
+      pipe(
+        [
+          [0.814, 0.524, 0],
+          [0.963, 0.532, 0],
+          [1.127, 0.541, 0],
+          [1.163, 0.581, 0],
+          [1.17, 0.616, 0],
+        ],
+        0.011,
+      ),
+      -0.059,
+      0xc8c7c1,
       w.glass,
     )
-    add(rod([s * 1.05, 0.326, -7.172], [s * 1.05, 0.326, -7.184], 0.046, 20), 0x212734, w.glass)
-    add(rod([s * 1.05, 0.326, -7.099], [s * 1.05, 0.326, -7.175], 0.055, 16), silver, w.metal)
-    add(
+    wrap(
       pipe(
         [
-          [s * 0.151, 0.862, -7.236],
-          [s * 0.841, 0.904, -7.174],
-          [s * 1.193, 1.012, -7.066],
+          [0.801, 0.527, 0],
+          [0.842, 0.676, 0],
+          [0.867, 0.696, 0],
+          [1.144, 0.724, 0],
+          [1.199, 0.74, 0],
         ],
-        0.021,
+        0.009,
       ),
-      silver,
+      -0.058,
+      0xcacdd2,
       w.metal,
     )
-    add(
+    wrap(rod([1.051, 0.335, 0.014], [1.051, 0.335, -0.011], 0.057, 18), -0.01, 0x23252a, w.trim)
+    wrap(rod([1.051, 0.335, 0], [1.051, 0.335, -0.005], 0.04, 18), -0.021, 0x8391a1, w.glass)
+    // Хром повторяет выпуклость панели под эмблемой.
+    const trim = new T.PlaneGeometry(1, 1, 24, 2)
+    const points = trim.attributes.position
+    for (let i = 0; i < points.count; i++) {
+      const t = points.getX(i) + 0.5
+      const f = points.getY(i) + 0.5
+      const x = 0.07 + t * (0.74 + 0.051 * f)
+      const upper = 0.926 + 0.025 * t * t
+      const lower = 0.863 + 0.039 * t - 0.046 * (1 - T.MathUtils.smoothstep(t, 0, 0.115))
+      points.setXYZ(i, x, T.MathUtils.lerp(lower, upper, f), -0.01 * Math.sin(f * Math.PI))
+    }
+    wrap(trim, -0.016, 0xecefef, w.metal)
+    wrap(
       pipe(
         [
-          [s * 0.637, 0.298, -7.212],
-          [s * 0.846, 0.838, -7.201],
-          [s * 1.164, 0.932, -7.083],
+          [0.588, 0.312, 0],
+          [0.718, 0.509, 0],
+          [0.831, 0.729, 0],
+          [0.932, 0.963, 0],
         ],
-        0.023,
+        0.007,
       ),
+      -0.01,
+      blackFace,
+      w.frame,
     )
-    add(
-      pipe(
-        [
-          [s * 0.786, 0.466, -7.212],
-          [s * 0.885, 0.762, -7.188],
-          [s * 1.154, 0.821, -7.141],
-        ],
-        0.012,
-      ),
-      silver,
-      w.metal,
+    patch(
+      [
+        [0.689, 0.462],
+        [0.817, 0.724],
+        [0.85, 0.735],
+        [0.787, 0.481],
+      ],
+      0.038,
+      0.033,
+      0x54595b,
+      w.satin,
     )
-    add(
-      box([s * 0.478, 0.88, -7.203], [0.853, 0.056, 0.029], 0, -s * 0.058, s * 0.046),
-      silver,
-      w.metal,
-    )
-    // Задние фонари на углах дополнительного блока.
-    add(panel([s * 0.987, 1.01, 7.143], [0.192, 0.82, 0.098], 0.093, 0.009, 0, s * 0.137))
-    add(panel([s * 0.981, 1.02, 7.199], [0.149, 0.722, 0.037], 0.069, 0.004), 0x981222, w.glass)
-    for (let j = 0; j < 6; j++)
-      add(
-        box([s * 0.985, 0.731 + j * 0.09, 7.222], [0.112, 0.026, 0.008], 0, 0, s * 0.18),
-        0xe42a33,
-        w.glass,
-      )
-    add(box([s * 0.982, 1.291, 7.223], [0.104, 0.063, 0.01]), 0xff9521, w.glass)
     for (const z of [-3.28, 1.335, 5.75]) {
       add(rod([s * 1.155, 3.515, z], [s * 1.251, 3.57, z], 0.052, 12), 0x404044, w.metal, eyes)
       add(rod([s * 1.223, 3.574, z], [s * 1.278, 3.574, z], 0.069, 16), black, w.frame, eyes)
       add(new T.SphereGeometry(0.052, 12, 8).translate(s * 1.28, 3.574, z), 0x172935, w.glass, eyes)
     }
   }
-  // Характерная трапеция под логотипом.
-  const grille = new T.Shape(
-    [
-      [-0.84, 0.766],
-      [0.84, 0.766],
-      [0.623, 0.28],
-      [-0.623, 0.28],
-    ].map(([x, y]) => new T.Vector2(-x, y)),
-  )
-  add(new T.ShapeGeometry(grille).rotateY(Math.PI).translate(0, 0, -7.218))
-  w.print(b, [0, 0.586, -7.223], 0.517, Math.PI, brand)
-  w.print(b, [0, 1.157, -7.242], 0.208, Math.PI, codd)
-  w.print(b, [0, 0.873, -7.228], 0.189, Math.PI, [223, 675, 179, 93])
-  for (const [z, y] of [
-    [-7.254, 0.324],
-    [7.218, 0.664],
-  ]) {
-    const dir = Math.sign(z)
-    add(panel([0, y, z - dir * 0.018], [0.545, 0.151, 0.034], 0.014))
-    w.print(b, [0, y, z], 0.509, z > 0 ? 0 : Math.PI)
+  // Трапеция утоплена в маску по краям и выходит вперёд под шильдиком.
+  const grille = new T.PlaneGeometry(1, 1, 36, 8)
+  const pos = grille.attributes.position
+  for (let i = 0; i < pos.count; i++) {
+    const t = pos.getY(i) + 0.5
+    const x = -2 * pos.getX(i) * (0.613 + 0.227 * t)
+    const y = 0.326 + 0.41 * t - 0.012 * (1 - t) * x * x
+    pos.setXYZ(i, x, y, noseDepth(x, y) - 0.022)
   }
-  add(panel([0, 1.506, 6.937], [2.28, 2.412, 0.427], 0.206, 0.037), steel, w.shell)
-  add(panel([0, 1.624, 7.117], [2.113, 2.031, 0.15], 0.241, 0.022))
-  for (let i = 0; i < 5; i++)
-    add(box([0, 2.413 - i * 0.035, 7.198], [1.64, 0.018, 0.009]), 0x36393d, w.shell)
-  w.print(b, [0, 2.094, 7.197], 0.617, 0, brand)
-  w.print(b, [0, 1.507, 7.197], 1.317, 0, [85, 125, 715, 185])
-  w.skin(b, panel([0, 0.508, 6.969], [2.286, 0.409, 0.443], 0.083, 0.014), 0, 0.837)
-  w.skin(b, panel([0, 0.342, 6.968], [2.282, 0.183, 0.464], 0.063, 0.01), 0, 0.745)
-  add(box([0, 2.586, 7.172], [0.4, 0.032, 0.066]), 0xbd1023, w.glass)
-  for (const x of [-0.89, 0.89])
-    for (const y of [0.611, 2.29]) add(rod([x, y, 6.523], [x, y, 6.812], 0.066), 0x56545a, w.metal)
-  // Опоры, петли и утопленные ручки выносного блока видны в боковом ракурсе.
-  for (const s of sides) {
-    for (const y of [0.487, 1.71]) {
-      add(box([1.141 * s, y, 6.943], [0.026, 0.144, 0.146]))
-      add(box([1.158 * s, y, 6.943], [0.018, 0.072, 0.118]), 0x47474a, w.metal)
-      add(
-        rod([1.166 * s, y - 0.064, 6.943], [1.166 * s, y + 0.062, 6.943], 0.013, 8),
-        silver,
-        w.metal,
-      )
-    }
-    for (const y of [0.338, 2.333]) {
-      add(box([1.025 * s, y, 6.633], [0.094, 0.088, 0.332]), 0x34363e, w.metal)
-      add(
-        rod([1.058 * s, y - 0.043, 6.662], [1.058 * s, y + 0.044, 6.662], 0.032, 12),
-        silver,
-        w.metal,
-      )
-    }
-    add(panel([1.181 * s, 0.966, 6.402], [0.065, 0.666, 0.193], 0.03), black, w.frame)
-    add(box([1.213 * s, 0.981, 6.399], [0.01, 0.54, 0.088]), 0x7d1122, w.glass)
+  grille.computeVertexNormals()
+  add(grille, 0x080a0b, w.gloss)
+  for (const y of [0.712, 0.69, 0.425]) {
+    const width = y < 0.5 ? 0.636 : 0.771
+    add(
+      pipe(
+        Array.from({ length: 13 }, (_, i) => {
+          const x = (i / 6 - 1) * width
+          return [x, y, noseDepth(x, y) - 0.026]
+        }),
+        0.006,
+      ),
+      0x212327,
+      w.frame,
+    )
   }
+  w.print(b, [0, 0.603, -7.232], 0.532, Math.PI, brand)
+  w.print(b, [0, 1.16, -7.213], 0.208, Math.PI, transport)
+  w.print(b, [0, 0.874, -7.239], 0.158, Math.PI, [187, 685, 117, 81])
+  add(panel([0, 0.283, -7.236], [0.545, 0.151, 0.034], 0.014))
+  w.print(b, [0, 0.283, -7.254], 0.509, Math.PI)
+  rear(w)
   // Неповоротная в приложении камера на отдельном основании с вилкой.
   const part = (g, c = silver, m = w.shell) => add(g, c, m, camera)
-  const x = -0.598,
+  const x = -0.768,
     z = 6.919
-  part(rod([x, 2.639, z], [x, 2.939, z], 0.113, 24), 0x494950, w.metal)
+  camera.setTranslation([0, 0.276, 0])
+  part(rod([x, 2.43, z], [x, 2.939, z], 0.113, 24), 0x494950, w.metal)
   for (const y of [2.737, 2.923, 2.984])
     part(rod([x, y - 0.012, z], [x, y + 0.012, z], 0.122, 24), black, w.trim)
   part(rod([x, 2.923, z], [x, 3.027, z], 0.101, 24))
@@ -250,6 +320,8 @@ export function equipment(w) {
   part(rod([x, 3.297, 7.108], [x, 3.297, 7.126], 0.072, 24), 0x132537, w.glass)
   part(rod([x, 3.297, 7.127], [x, 3.297, 7.132], 0.047, 20), 0x253847, w.glass)
   part(box([x, 3.388, 6.995], [0.187, 0.013, 0.287]), 0xd9d8d6)
+  thermal.setTranslation([0, -0.07, 0.136])
+  add(box([0, 3.514, -6.844], [0.178, 0.107, 0.232]), 0x1e2022, w.trim, thermal)
   add(box([0, 3.49, -6.938], [0.201, 0.13, 0.142]), 0x292a30, w.trim, thermal)
   add(panel([0, 3.497, -6.976], [0.161, 0.205, 0.135], 0.067), black, w.frame, thermal)
   add(rod([0, 3.482, -7.023], [0, 3.482, -7.086], 0.055, 20), 0x19314b, w.glass, thermal)

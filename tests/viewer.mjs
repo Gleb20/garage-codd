@@ -313,7 +313,7 @@ try {
         await mode(phase, id)
         checks.cycles.push({ phase, cycle, id, ...resources })
         assert.equal(resources.road, 1)
-        assert.equal(resources.mirror, Number(id === 'poer'))
+        assert.equal(resources.mirror, Number(id === 'poer' || id === 'bus'))
         const pair = checks.cycles.at(-2)?.id + ' → ' + id
         if (cycle === cycles - 2) warm.set(pair, resources)
         if (cycle === cycles - 1)

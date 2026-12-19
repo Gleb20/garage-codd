@@ -1,6 +1,16 @@
 import { materialHooks } from './materialHooks.ts'
 import * as T from 'three'
 
+// Уровень детализации, доля отражения с учётом угла и яркость.
+const coatings = {
+  piano: ['0.0', '.096+.24*fresnel', '.62'],
+  coach: ['0.0', '.19+.33*fresnel', '.89'],
+  privacy: ['0.0', '.145+.22*fresnel', '.74'],
+  tinted: ['0.32', '0.36+0.55*fresnel', '1.45'],
+  vinyl: ['0.88', '(.145+.49*fresnel)*(1.-smoothstep(.32,.55,roughnessFactor))', '1.22'],
+  plating: ['0.60', 'metalnessFactor*.58*(1.-smoothstep(.29,.64,roughnessFactor))', '1.33'],
+}
+
 // The filtered light probe stays static. Refresh opposing faces of the sharp
 // reflection separately so moving facades don't trigger a PMREM on every frame.
 export function reflections(gl, scene, models) {
@@ -49,20 +59,36 @@ export function reflections(gl, scene, models) {
       gl.setRenderTarget(rt)
     }
   }
-  function apply(car) {
+  // Остекление MAN использует уже снятую карту освещения. При смене
+  // времени суток меняется сама текстура, дополнительных проходов нет.
+  const environment = {
+    get value() {
+      return scene.environment
+    },
+  }
+  function apply(car, source = true) {
     return hooks.apply((capture) => {
       const materials = new Set()
       car.traverse((o) => {
         if (o.isMesh && o.material.isMeshStandardMaterial) materials.add(o.material)
       })
       for (const mat of materials) {
-        const paint = /^Patrol|^Bumper/.test(mat.name)
-        const glass = mat.name === 'Solar glass'
-        const chrome = /^Grille • bright|^Mirror silver|^Reflector|^Trim •/.test(mat.name)
-        if ((!paint && !glass && !chrome) || !capture(mat)) continue
-        mat.customProgramCacheKey = () => (glass ? 'tinted' : paint ? 'vinyl' : 'plating')
+        const fixed = source === 'environment'
+        let profile
+        if (fixed) {
+          if (mat.name === 'Privacy glass') profile = 'privacy'
+          if (mat.name === 'MAN • Чёрный глянец') profile = 'piano'
+          if (['MAN • Панорамное стекло', 'MAN • Стекло кабины'].includes(mat.name))
+            profile = 'coach'
+        } else if (/^Patrol|^Bumper/.test(mat.name)) profile = 'vinyl'
+        else if (mat.name === 'Solar glass') profile = 'tinted'
+        else if (/^Grille • bright|^Mirror silver|^Reflector|^Trim •/.test(mat.name))
+          profile = 'plating'
+        if (!profile || !capture(mat)) continue
+        const [lod, coat, scale] = coatings[profile]
+        mat.customProgramCacheKey = () => profile
         mat.onBeforeCompile = (shader) => {
-          shader.uniforms.streetReflection = uniform
+          shader.uniforms.streetReflection = fixed ? environment : uniform
           shader.fragmentShader =
             'uniform samplerCube streetReflection;\n' +
             shader.fragmentShader.replace(
@@ -72,9 +98,9 @@ export function reflections(gl, scene, models) {
           vec3 reflectedDir=inverseTransformDirection(reflect(-look,normal),viewMatrix);
           float angle=1.-clamp(dot(normal,look),0.,1.);
           float fresnel=angle*angle*angle*angle;
-          vec3 sharp=textureLod(streetReflection,reflectedDir,${glass ? '0.32' : paint ? '0.88' : '0.60'}).rgb;
-          float coat=${glass ? '0.36+0.55*fresnel' : paint ? '(.145+.49*fresnel)*(1.-smoothstep(.32,.55,roughnessFactor))' : 'metalnessFactor*.58*(1.-smoothstep(.29,.64,roughnessFactor))'};
-          outgoingLight=mix(outgoingLight,sharp*${glass ? '1.45' : paint ? '1.22' : '1.33'},coat);
+          vec3 sharp=textureLod(streetReflection,reflectedDir,${lod}).rgb;
+          float coat=${coat};
+          outgoingLight=mix(outgoingLight,sharp*${scale},coat);
           #include <opaque_fragment>
         `,
             )

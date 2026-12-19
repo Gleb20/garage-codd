@@ -104,3 +104,39 @@ test('Reusing the cached Poer restores shader hooks between mounts', () => {
     )
   }
 })
+
+test('MAN · стекло и чёрный лак используют текущую карту света, плёнка остаётся матовой', () => {
+  const cabin = new Group()
+  const names = [
+    'MAN • Панорамное стекло',
+    'MAN • Стекло кабины',
+    'MAN • Чёрный глянец',
+    'Privacy glass',
+    'MAN • Серая плёнка',
+  ]
+  const surfaces = names.map((name) => new MeshStandardMaterial({ name }))
+  for (const mat of surfaces) cabin.add(new Mesh(undefined, mat))
+  const original = surfaces.map((m) => m.onBeforeCompile)
+  const scene = { environment: { time: 'day' } }
+  const mirror = reflections({}, scene, cabin)
+  const bus = fleet.find((vehicle) => vehicle.id === 'bus')
+  assert.equal(bus.reflections, 'environment')
+  const restore = mirror.apply(cabin, bus.reflections)
+  const maps = surfaces.map((mat) => {
+    const shader = { uniforms: {}, fragmentShader: '#include <opaque_fragment>' }
+    mat.onBeforeCompile(shader, {})
+    return shader.uniforms.streetReflection
+  })
+  assert.equal(maps.pop(), undefined)
+  for (const time of ['day', 'night']) {
+    if (time === 'night') scene.environment = { time }
+    for (const map of maps) assert.equal(map.value, scene.environment)
+  }
+  restore()
+  assert.equal(mirror.bindings, 0)
+  assert.deepEqual(
+    surfaces.map((m) => m.onBeforeCompile),
+    original,
+  )
+  mirror.dispose()
+})

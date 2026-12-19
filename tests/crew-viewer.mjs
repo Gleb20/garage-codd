@@ -101,7 +101,10 @@ async function capture({ id, night }) {
   const glass = new Set()
   car.group.traverse((o) => {
     const m = o.material
-    if (m?.transparent && m.visible && ['Solar glass', 'Glass1.001'].includes(m.name)) glass.add(m)
+    if (!m?.transparent || !m.visible) return
+    const busGlass =
+      id === 'bus' && ['MAN • Панорамное стекло', 'MAN • Стекло кабины'].includes(m.name)
+    if (busGlass || ['Solar glass', 'Glass1.001'].includes(m.name)) glass.add(m)
   })
   if (!glass.size) throw Error(id + ' · не найдено стекло')
   const center = crew.position.clone()

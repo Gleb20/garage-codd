@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3, Quaternion, PropertyBinding, Raycaster, DoubleSide } from 'three'
+import { Box3, Vector3, Quaternion, PropertyBinding, Ray, Raycaster, DoubleSide } from 'three'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import sharp from 'sharp'
@@ -77,6 +77,61 @@ test('MAN · карты кузова, табличка, площадь гран�
         assert.ok(Math.abs((x - s) * (v - t) - (u - s) * (y - t)) > 1e-12, mesh.getName())
       }
     }
+})
+
+test('MAN · изгиб панорамного стекла и непрерывность блика на стыках с глянцем', async () => {
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + bus.model)
+  const nodes = doc.getRoot().listNodes()
+  const surface = (node, material) => {
+    const mesh = nodes.find((n) => n.getName() === node)?.getMesh()
+    const part = mesh?.listPrimitives().find((p) => p.getMaterial()?.getName() === material)
+    assert.ok(part, `${node} · ${material}`)
+    const pos = part.getAttribute('POSITION')
+    return {
+      indices: part.getIndices().getArray(),
+      points: Array.from(
+        { length: pos.getCount() },
+        (_, i) => new Vector3(...pos.getElement(i, [])),
+      ),
+      normal: (i) => new Vector3(...part.getAttribute('NORMAL').getElement(i, [])),
+    }
+  }
+  const glass = surface('Windscreen', 'MAN • Панорамное стекло')
+  const gloss = surface('Body', 'MAN • Чёрный глянец')
+  // Глубина профиля в метрах. Лучи попадают и между вершинами при смене разбиения.
+  const depth = ({ points, indices }, x, y) => {
+    const ray = new Ray(new Vector3(x, y, -8), new Vector3(0, 0, 1))
+    const hit = new Vector3()
+    let z = Infinity
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = points[indices[i]],
+        b = points[indices[i + 1]],
+        c = points[indices[i + 2]]
+      if (ray.intersectTriangle(a, b, c, false, hit)) z = Math.min(z, hit.z)
+    }
+    return z
+  }
+  const lip = new Map(gloss.points.map((p, i) => [p.toArray().join(), gloss.normal(i)]))
+  const seam = glass.points.filter((p, i) => {
+    const n = lip.get(p.toArray().join())
+    if (!n) return false
+    near(n.distanceTo(glass.normal(i)), 0, 1e-4)
+    return true
+  })
+  // Нижняя граница глянца поднимается от центра к фарам.
+  near(depth(gloss, 0, 1.01), -7.2, 0.012)
+  for (const s of [-1, 0, 1]) {
+    const x = s * 1.15
+    assert.ok(depth(gloss, x, s ? 1.01 : 0.94) > -6.5)
+    near(depth(gloss, x, 1.5), s ? -6.992 : -7.195, 0.012)
+    near(depth(glass, x, 2.5), s ? -6.897 : -7.081, 0.012)
+    near(depth(glass, x, 3.17), s ? -6.757 : -6.919, 0.012)
+    for (const y of s ? [1.68, 3.31] : [1.642, 3.46])
+      assert.ok(
+        seam.some((p) => Math.abs(p.x - x) < 0.1 && Math.abs(p.y - y) < 0.03),
+        `Стык ${x}, ${y}`,
+      )
+  }
 })
 
 test('MAN · обратимость всех каналов, параллельность и свободный проём обеих дверей', async () => {
