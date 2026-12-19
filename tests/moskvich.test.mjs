@@ -169,3 +169,21 @@ test('Москвич · выезд и обмен с обоими соседям�
     assert.equal(car.clips.Beacons.t, 0)
   }
 })
+
+test('Москвич · треугольники и развёртки текстур имеют ненулевую площадь', async () => {
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + moskvich.model)
+  for (const mesh of doc.getRoot().listMeshes())
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION'),
+        uv = prim.getAttribute('TEXCOORD_0')
+      const index = prim.getIndices().getArray()
+      for (let i = 0; i < index.length; i += 3) {
+        const corners = [index[i], index[i + 1], index[i + 2]]
+        const [a, b, c] = corners.map((j) => new Vector3(...pos.getElement(j, [])))
+        assert.ok(b.sub(a).cross(c.sub(a)).lengthSq() >= 4e-20, mesh.getName())
+        if (!uv) continue
+        const [[x, y], [u, v], [s, t]] = corners.map((j) => uv.getElement(j, []))
+        assert.ok(Math.abs((x - s) * (v - t) - (u - s) * (y - t)) > 1e-12, mesh.getName())
+      }
+    }
+})

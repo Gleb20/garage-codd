@@ -8,7 +8,7 @@ import { geometry } from './vehicle.mjs'
 const x = new Vector3(1, 0, 0)
 const columns = {
   poer: [0.359, 1, 722, 79074],
-  moskvich: [0.505, 1, 3088, 69389],
+  moskvich: [0.505, 1, 3088, 68997],
   kamaz: [1, 0.325, 615, 41826],
 }
 for (const definition of fleet) {

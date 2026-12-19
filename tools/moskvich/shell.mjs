@@ -116,6 +116,27 @@ function refine(tris) {
   return refined
 }
 
+// В исходнике часть однотонных кромок развёрнута в точку или отрезок.
+// Проецируем в плоскости грани у прежнего образца цвета. Так у normal
+// остаётся определённый базис даже на узких фасках.
+function edgeUV([a, b, c]) {
+  const u = b.uv.clone().sub(a.uv),
+    v = c.uv.clone().sub(a.uv)
+  if (Math.abs(u.cross(v)) > 1e-12) return
+  const ab = b.p.clone().sub(a.p),
+    ac = c.p.clone().sub(a.p)
+  const scale = 0.5 / (1024 * Math.max(ab.length(), ac.length(), 1e-6))
+  const origin = a.uv
+    .clone()
+    .add(b.uv)
+    .add(c.uv)
+    .multiplyScalar(1 / 3)
+  const x = ab.length() * scale
+  const y = ac.dot(ab.normalize()) * scale
+  const h = ac.cross(ab).length() * scale
+  return [origin, origin.clone().add(new T.Vector2(x, 0)), origin.clone().add(new T.Vector2(y, h))]
+}
+
 export function shell(w, geom, mat, id) {
   const { position, normal, uv } = geom.attributes
   const vertices = Array.from({ length: position.count }, (_, i) => ({
@@ -203,10 +224,11 @@ export function shell(w, geom, mat, id) {
       tex = []
     const origin = new V(...n.getTranslation())
     for (const tri of id === 9 && name === 'Body' ? refine(tris) : tris) {
-      for (const v of tri) {
+      const patch = id === 9 ? edgeUV(tri) : null
+      for (const [i, v] of tri.entries()) {
         p.push(...v.p.clone().sub(origin).toArray())
         norm.push(...v.n.toArray())
-        tex.push(...v.uv.toArray())
+        tex.push(...(patch?.[i] ?? v.uv).toArray())
         if (name === 'Charge') w.skin.push(v)
       }
     }

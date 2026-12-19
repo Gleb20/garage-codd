@@ -249,12 +249,24 @@ export async function build(id) {
     .flatMap((mesh) => mesh.listPrimitives())) {
     const indices = prim.getIndices(),
       arr = indices.getArray(),
-      clean = []
+      clean = [],
+      xyz = prim.getAttribute('POSITION').getArray()
+    const origin = new T.Vector3(),
+      ab = new T.Vector3(),
+      ac = new T.Vector3()
     for (let i = 0; i < arr.length; i += 3) {
       const a = arr[i],
         b = arr[i + 1],
         c = arr[i + 2]
-      if (a !== b && b !== c && a !== c) clean.push(a, b, c)
+      if (a === b || b === c || a === c) continue
+      // На срезе стекла и у оси ступицы совпадают позиции с разными нормалями.
+      if (!truck) {
+        origin.fromArray(xyz, 3 * a)
+        ab.fromArray(xyz, 3 * b).sub(origin)
+        ac.fromArray(xyz, 3 * c).sub(origin)
+        if (ab.cross(ac).lengthSq() < 4e-20) continue
+      }
+      clean.push(a, b, c)
     }
     if (clean.length !== arr.length) indices.setArray(Uint16Array.from(clean))
   }

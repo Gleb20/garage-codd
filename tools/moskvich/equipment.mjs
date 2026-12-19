@@ -25,7 +25,11 @@ function charge(w) {
   )
   const origin = new V(...Charge.getTranslation()).negate()
   const tab = (g, color = 0x202429) => paint(Charge, trim, color, g.translate(...origin.toArray()))
-  const under = lip.map(([x, y, z]) => [x + 0.009, y, z])
+  const under = lip.map(([x, y, z]) => [
+    x + 0.009,
+    0.854 + (y - 0.854) * 0.95,
+    -1.08 + (z + 1.08) * 0.95,
+  ])
   tab(strip(lip, under, true))
   tab(
     strip(
@@ -287,11 +291,15 @@ function boot(w) {
       const a = ys[j - 1],
         b = ys[j]
       add(
-        rod([x, 0.69 + a, 1.55], [x, 0.69 + b, 1.55], 0.084 - a * 0.228, 18, 0.084 - b * 0.228),
+        new T.CylinderGeometry(0.084 - b * 0.228, 0.084 - a * 0.228, b - a, 18, 1, true).translate(
+          x,
+          0.69 + (a + b) / 2,
+          1.55,
+        ),
         j % 2 ? 0xf35315 : 0xf1eddd,
       )
     }
-    add(rod([x, 0.975, 1.55], [x, 0.976, 1.55], 0.014), 0x5d2918)
+    add(rod([x, 0.974, 1.55], [x, 0.976, 1.55], 0.0191, 18), 0x5d2918)
   }
   for (let j = 0; j < 4; j++)
     add(
