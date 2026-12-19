@@ -43,7 +43,11 @@
     "test:smoke": "node tests/smoke.mjs",
     "test:moto": "node --test tests/moto.test.mjs tests/moto-clearance.test.mjs tests/steering.test.mjs tests/crew-drive.test.mjs tests/equipment.test.mjs",
     "moto:blend": "python3 tools/moto/scene.py build",
-    "moto:check-blend": "python3 tools/moto/scene.py check"
+    "moto:check-blend": "python3 tools/moto/scene.py check",
+    "test:velo": "node --test tests/velo*.test.mjs",
+    "test:velo-viewer": "node tests/velo-viewer.mjs",
+    "velo:blend": "python3 tools/velo/scene.py build",
+    "velo:check-blend": "python3 tools/velo/scene.py check"
   },
   "dependencies": {
     "@react-three/fiber": "9.8.2",

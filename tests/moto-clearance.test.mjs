@@ -2,77 +2,13 @@ import { test } from 'node:test'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import assert from 'node:assert/strict'
-import { Box3, Group, Ray, Texture, Vector3 } from 'three'
+import { Group, Texture, Vector3 } from 'three'
 import { geometry } from './vehicle.mjs'
 import { moto } from '../src/vehicles/moto/index.ts'
 import { traffic } from '../src/simulation/traffic.ts'
 import { mountVehicle } from '../src/rendering/vehicleEffects.js'
 
-// Сравниваем в системе рамы. Берём только собственные примитивы узла,
-// чтобы не посчитать шину препятствием для самой себя или крышку частью стенки.
-function faces(frame, name, bone) {
-  const local = frame.matrixWorld.clone().invert()
-  const node = typeof name === 'string' ? frame.getObjectByName(name) : name
-  const result = []
-  for (const mesh of node.isMesh
-    ? [node]
-    : node.children.filter((o) => o.isMesh && !['Stand', 'TopGear'].includes(o.name))) {
-    const {
-      index,
-      attributes: { position },
-    } = mesh.geometry
-    const matrix = local.clone().multiply(mesh.matrixWorld)
-    const points = Array.from({ length: position.count }, (_, i) =>
-      mesh.getVertexPosition(i, new Vector3()).applyMatrix4(matrix),
-    )
-    for (let i = 0; i < index.count; i += 3) {
-      const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
-      if (
-        bone &&
-        !ids.some(
-          (j) => mesh.skeleton.bones[mesh.geometry.attributes.skinIndex.getX(j)].name === bone,
-        )
-      )
-        continue
-      const vertices = ids.map((j) => points[j])
-      result.push({ vertices, bounds: new Box3().setFromPoints(vertices), name: bone ?? mesh.name })
-    }
-  }
-  assert.ok(result.length, name)
-  return result
-}
-
-// Только сквозное пересечение. Касание концом ребра и общая плоскость
-// не означают проникновения. AABB здесь служит только для отсечения.
-const ray = new Ray(),
-  hit = new Vector3()
-function cuts(edges, [a, b, c]) {
-  for (let i = 0; i < 3; i++) {
-    ray.origin.copy(edges[i])
-    ray.direction.subVectors(edges[(i + 1) % 3], ray.origin)
-    const length = ray.direction.length()
-    ray.direction.normalize()
-    if (!ray.intersectTriangle(a, b, c, false, hit)) continue
-    const d = hit.distanceTo(ray.origin)
-    if (d > 1e-8 && d < length - 1e-8) return true
-  }
-  return false
-}
-function intersections(moving, fixed) {
-  const area = new Box3()
-  for (const a of moving) area.union(a.bounds)
-  const nearby = fixed.filter((b) => area.intersectsBox(b.bounds))
-  const pairs = {}
-  for (const a of moving)
-    for (const b of nearby) {
-      if (!a.bounds.intersectsBox(b.bounds)) continue
-      if (cuts(a.vertices, b.vertices) || cuts(b.vertices, a.vertices)) {
-        const key = a.name + ' × ' + b.name
-        pairs[key] = (pairs[key] ?? 0) + 1
-      }
-    }
-  return pairs
-}
+import { faces, intersections } from './clearance.mjs'
 
 test('CF800-5 · задняя шина, маятник и цепь на прямой', async () => {
   const [, car] = await geometry(moto)
