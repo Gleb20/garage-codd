@@ -8,6 +8,7 @@ import { Document, NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, prune, tangents, unweld, weld } from '@gltf-transform/functions'
 import * as T from 'three'
+import { veloModel } from '../velo/model.mjs'
 import { motoModel } from '../moto/model.mjs'
 import { busModel } from '../bus/model.mjs'
 import { truckModel } from '../kamaz/model.mjs'
@@ -22,10 +23,11 @@ const io = new NodeIO()
   .registerDependencies({ 'draco3d.decoder': await draco.createDecoderModule() })
 const sha = (data) => createHash('sha256').update(data).digest('hex')
 function source(id) {
+  if (id === 'velo') return io.read(join(root, id, 'source-site', 'bicycle.gltf'))
   return io.read(join(root, id, id === 'moto' ? 'source-site' : 'source', id + '.gltf'))
 }
 
-export const converted = ['kamaz', 'moskvich', 'bus', 'moto']
+export const converted = ['kamaz', 'moskvich', 'bus', 'moto', 'velo']
 
 export async function build(id) {
   if (!converted.includes(id)) throw Error('Unsupported conversion: ' + id)
@@ -36,7 +38,7 @@ export async function build(id) {
     scene = out.createScene(id),
     buffer = out.createBuffer()
   out.getRoot().setDefaultScene(scene)
-  const coating = ['bus', 'moto'].includes(id) ? null : await finish(out, g, truck)
+  const coating = ['bus', 'moto', 'velo'].includes(id) ? null : await finish(out, g, truck)
   const body = out.createMesh('Shell')
   scene.addChild(out.createNode('Body').setMesh(body))
   const accessor = (type, arr) => out.createAccessor().setType(type).setArray(arr).setBuffer(buffer)
@@ -100,7 +102,9 @@ export async function build(id) {
     if (ids) prim.setIndices(accessor('SCALAR', Uint16Array.from(ids)))
     mesh.addPrimitive(prim)
   }
-  if (id === 'moto') {
+  if (id === 'velo') {
+    await veloModel(out, scene, buffer, emit, g, scene.listChildren()[0])
+  } else if (id === 'moto') {
     await motoModel(out, scene, buffer, emit, g, scene.listChildren()[0])
   } else if (id === 'bus') {
     await busModel(out, scene, buffer, emit, g, scene.listChildren()[0])

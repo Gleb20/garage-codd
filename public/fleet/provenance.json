@@ -197,6 +197,34 @@
       "adaptation": "База source-site. Новые спицованные колёса, тормоза, вилка, привод, кофры и оснащение. Раскладка условная. Ливрея #51BC33 и табличка «ЦОДД».",
       "metricSource": "https://www.cfmoto.com/content/dam/cfmoto/site/global/product/motorcycle/mt----mult-touring/800mt-touring/documentation/2021_800MT%20brochure_International.pdf",
       "equipmentSource": "https://transport.mos.ru/mostrans/all_news/119847"
+    },
+    "velo": {
+      "source": "assets/vehicles/velo/source-site/bicycle.gltf",
+      "inputs": [
+        {
+          "url": "https://garage-codd.ru/models/velo/Textures.png",
+          "bytes": 142733,
+          "sha256": "9e98585fb06af582deea2c7756db4ce517e741a0955ca064edb5adcd26c35a63"
+        },
+        {
+          "url": "https://garage-codd.ru/models/velo/bicycle.bin",
+          "bytes": 1871176,
+          "sha256": "453e2d13f5cfc2d413260ce7bcc20594732f1322460b78c6ca235806646f1d74"
+        },
+        {
+          "url": "https://garage-codd.ru/models/velo/bicycle.gltf",
+          "bytes": 147740,
+          "sha256": "72fae7ad30c482e8350fb4bcb5fca20a2c917ce82726798cdf555e97b8b1c70c"
+        }
+      ],
+      "output": {
+        "file": "velo.glb",
+        "bytes": 2083536,
+        "sha256": "a3fc11cc80eef8916c04a185ae57fab49844eaebe38265744c2c28892a691602"
+      },
+      "adaptation": "Седло, сумки и графика из source-site. Рама, трансмиссия, колёса, руль, оптика, крепления и кофр воссозданы по фото. Укладка примерная.",
+      "metricSource": "https://eltreco.ru/catalog/elektrovelosiped_gelbert_pegas_3_dual_pro/",
+      "equipmentSource": "https://transport.mos.ru/mostrans/all_news/106311"
     }
   }
 }
