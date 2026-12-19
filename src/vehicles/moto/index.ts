@@ -177,7 +177,7 @@ export const moto = {
   seats: {
     driver: {
       hat: 'motorcycle',
-      straddle: { hipOffset: 0.12, kneePole: 0.468 },
+      straddle: { hipOffset: 0.128, kneePole: 0.468 },
       hip: [0, 0.921, 0.309],
       scale: 1.025,
       lean: -0.29,

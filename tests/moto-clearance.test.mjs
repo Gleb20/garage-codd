@@ -1,4 +1,6 @@
 import { test } from 'node:test'
+import { NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import assert from 'node:assert/strict'
 import { Box3, Group, Ray, Texture, Vector3 } from 'three'
 import { geometry } from './vehicle.mjs'
@@ -8,9 +10,9 @@ import { mountVehicle } from '../src/rendering/vehicleEffects.js'
 
 // Сравниваем в системе рамы. Берём только собственные примитивы узла,
 // чтобы не посчитать шину препятствием для самой себя или крышку частью стенки.
-function faces(frame, name) {
+function faces(frame, name, bone) {
   const local = frame.matrixWorld.clone().invert()
-  const node = frame.getObjectByName(name)
+  const node = typeof name === 'string' ? frame.getObjectByName(name) : name
   const result = []
   for (const mesh of node.isMesh
     ? [node]
@@ -21,11 +23,19 @@ function faces(frame, name) {
     } = mesh.geometry
     const matrix = local.clone().multiply(mesh.matrixWorld)
     const points = Array.from({ length: position.count }, (_, i) =>
-      new Vector3().fromBufferAttribute(position, i).applyMatrix4(matrix),
+      mesh.getVertexPosition(i, new Vector3()).applyMatrix4(matrix),
     )
     for (let i = 0; i < index.count; i += 3) {
-      const vertices = [0, 1, 2].map((j) => points[index.getX(i + j)])
-      result.push({ vertices, bounds: new Box3().setFromPoints(vertices), name: mesh.name })
+      const ids = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
+      if (
+        bone &&
+        !ids.some(
+          (j) => mesh.skeleton.bones[mesh.geometry.attributes.skinIndex.getX(j)].name === bone,
+        )
+      )
+        continue
+      const vertices = ids.map((j) => points[j])
+      result.push({ vertices, bounds: new Box3().setFromPoints(vertices), name: bone ?? mesh.name })
     }
   }
   assert.ok(result.length, name)
@@ -138,4 +148,39 @@ test('CF800-5 · дуга крепления не проходит сквозь 
     }
   }
   assert.deepEqual(errors, {})
+})
+
+test('CF800-5 · внутренние поверхности обоих бёдер не пересекают обтекатель у седла', async () => {
+  const [, model] = await geometry(moto)
+  const hooks = { apply: () => () => {} }
+  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks, new Texture())
+  car.showCrew(1)
+  car.steer(0, 22, 0)
+  car.root.updateMatrixWorld(true)
+  const frame = car.riderFrame
+  const rider = frame.getObjectByName('Driver').children[0]
+  rider.skeleton.update()
+  const shell = faces(frame, 'Body')
+  // У мягкого седла контакт нужен. Получаем его индекс до удаления материалов
+  // в geometry(), чтобы не принять смену порядка примитивов за исправление.
+  const source = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + moto.model)
+  const body = source
+    .getRoot()
+    .listNodes()
+    .find((n) => n.getName() === 'Body')
+    .getMesh()
+  const seat = body.listPrimitives().findIndex((p) => p.getMaterial().getName() === 'Saddle')
+  assert.ok(seat >= 0)
+  const seatName = body.getName() + (seat ? '_' + seat : '')
+  const pairs = {}
+  for (const side of ['LeftHip', 'RightHip']) {
+    const leg = faces(frame, rider, side)
+    const contacts = intersections(leg, shell)
+    const saddle = side + ' × ' + seatName
+    assert.ok(contacts[saddle] > 0, side)
+    delete contacts[saddle]
+    Object.assign(pairs, contacts)
+  }
+  car.dispose()
+  assert.deepEqual(pairs, {})
 })
