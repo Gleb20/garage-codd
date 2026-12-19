@@ -99,6 +99,10 @@ test('MAN · обратимость всех каналов, параллель�
     const name = bus.points[id].node,
       leaf = car.group.getObjectByName(name)
     assert.equal(leaf.parent.name, name + 'Shaft')
+    // Учитываем только вал и рычаги. Полотно само по себе перекрывает зазор до опоры.
+    const shaft = new Box3().setFromBufferAttribute(leaf.parent.geometry.attributes.position)
+    near(shaft.min.y, 0.314)
+    near(shaft.max.y, id === 'entry' ? 2.791 : 3.296)
     const pos = () => leaf.getWorldPosition(new Vector3())
     const dt = car.clips[name + 'Door'].d / 64
     const on = { [id]: true },

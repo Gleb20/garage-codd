@@ -54,7 +54,9 @@ function door(w, front, z) {
     mark(box([1.241, (top + 0.18) / 2, z + sign * 0.462], [0.064, top - 0.18, 0.032]))
   mark(panel([1.283, 0.91, z + 0.188], [0.237, 0.119, 0.021], 0.049, 0, 0, Math.PI / 2))
   mark(rod([1.29, 0.91, z + 0.158], [1.303, 0.91, z + 0.158], 0.041, 16), 0xcd2731)
-  w.paint(pivot, w.metal, 0x44484c, rod([0, 0.36, 0], [0, top - 0.18, 0], 0.028, 14))
+  const foot = 0.314,
+    cap = top - 0.119
+  w.paint(pivot, w.metal, 0x44484c, rod([0, foot, 0], [0, cap, 0], 0.028, 14))
   for (const y of [0.425, top - 0.263]) {
     w.paint(pivot, w.metal, 0x767d82, rod([0, y, 0], [0.058, y, -0.535], 0.023, 10))
     w.paint(
@@ -65,7 +67,7 @@ function door(w, front, z) {
     )
   }
   // Подшипники вала и кронштейны закреплены в стойке, не вращаются.
-  for (const y of [0.252, top - 0.119]) {
+  for (const y of [foot, cap]) {
     w.paint(w.body, w.trim, black, box([1.165, y, z + 0.468], [0.12, 0.134, 0.122]))
     w.paint(
       w.body,
