@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { intensity } from './shadow.js'
 import { halfBlock, block } from './ring.ts'
 
 // Вся подсветка опор одной группы — один проход по точкам. На дороге
@@ -55,14 +56,38 @@ export function streetLights() {
         if (d2 < 6.25) light += (1 - d2 / 6.25) ** 3
       }
     }
-    for (const { part, straight, service, enabled, lot } of sections) {
+    for (const { part, straight, service, enabled, lot, park } of sections) {
       if (part.visible) gather(part, 0, part.position.z)
       const side = enabled ? service : straight
       if (!side.visible) continue
       gather(side, 0, side.position.z)
+      if (enabled && park) gather(park.group, 0, side.position.z)
       if (enabled) gather(lot, lot.position.x, side.position.z)
     }
     irradiance.value = Math.min(1.6, light)
+  }
+  function parkPools(group, { left, width }) {
+    const canvas = document.createElement('canvas'),
+      g = canvas.getContext('2d')
+    canvas.width = width * 3
+    canvas.height = block * 3
+    // R8 сохраняет красный канал. Сначала смешать прозрачные
+    // ореолы с чёрным, иначе полупрозрачный белый даст 255.
+    g.fillStyle = 'black'
+    g.fillRect(0, 0, canvas.width, canvas.height)
+    g.scale(3, 3)
+    g.translate(-left, halfBlock)
+    g.globalCompositeOperation = 'lighter'
+    for (const { x, y, z } of fixtures.get(group) ?? []) {
+      const reach = 2.52 * y
+      const pool = g.createRadialGradient(x, z, 0, x, z, reach)
+      pool.addColorStop(0, '#fffffffa')
+      pool.addColorStop(0.4, '#ffffff9a')
+      pool.addColorStop(1, '#ffffff00')
+      g.fillStyle = pool
+      g.fillRect(x - reach, z - reach, 2 * reach, 2 * reach)
+    }
+    return intensity(g)
   }
   function toggle(on) {
     const changed = new Set()
@@ -116,6 +141,7 @@ export function streetLights() {
     update,
     irradiance,
     pools,
+    parkPools,
     dispose() {
       for (const halo of halos) halo.geometry.dispose()
       material.dispose()

@@ -32,7 +32,8 @@ try {
     }
     world.dispose()
   })
-  if (parts.length !== sectors.length * 3) throw Error('Expected three masks per highway segment')
+  if (parts.length !== sectors.length * 3 + 1)
+    throw Error('Ожидались три карты на плиту и карта парка')
   const compressed = gzipSync(Buffer.concat(parts), { level: 9 })
   await writeFile('assets/environment/road-shadows.bin', compressed)
   console.log(parts.length, 'masks, compressed bytes:', compressed.length)

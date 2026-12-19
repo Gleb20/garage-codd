@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cycleStation } from './cycle.ts'
 import { batches } from './batches'
 import { random } from './surfaces'
 
@@ -159,7 +160,7 @@ function barrier(b, m, x, runs, palette) {
   }
 }
 
-export function verges(parent, m, { index: k, interchange }) {
+export function verges(parent, m, { index: k, interchange, crossing }) {
   const b = batches(parent, m),
     { box, face } = b
   const r = random(7543 + 319 * k)
@@ -209,6 +210,7 @@ export function verges(parent, m, { index: k, interchange }) {
   function plant(x, z, h, spread, tint) {
     const leaf = m.trees[Math.floor(r() * m.trees.length)]
     const angle = r() * quarter
+    if (x > 0 && Math.abs(crossing - z - cycleStation.s) < 108) return
     for (const yaw of [angle, angle + quarter])
       face(leaf, x, h * 0.49 - 0.13, z, h * spread, h, yaw, tint)
   }

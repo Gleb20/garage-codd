@@ -1,4 +1,4 @@
-import { block, halfBlock } from './ring.ts'
+import { block, halfBlock, sectors } from './ring.ts'
 import { batches } from './batches.js'
 import { edge } from './roadbed.js'
 import { random } from './surfaces.js'
@@ -167,7 +167,7 @@ export function roadside(parent, m, k, exit) {
       }
       for (let i = 0; i < 14; i++) {
         const z = side * (27 + r() * 39)
-        trees(b, m, r, 57 + 16 * r(), z, 8 + r() * 10)
+        trees(b, m, r, 57 + (sectors[k].station ? 6 : 16) * r(), z, 8 + r() * 10)
       }
     }
     // A cantilever on the approach and a confirmation sign after the fork.

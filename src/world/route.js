@@ -1,4 +1,4 @@
-import { unpack } from './masks.ts'
+import { unpack, parkBounds } from './masks.ts'
 import * as T from 'three'
 import { facade, foliage, sign, parking } from './surfaces'
 import { sectors, ownsTile, lane, ground, relativeZ, serviceActive } from './ring.ts'
@@ -8,6 +8,7 @@ import { parkingLot } from './parking'
 import { verges } from './verges'
 import { sideLight, underpass } from './shadow'
 import { streetLights } from './night.js'
+import { cyclePark } from './cyclePark.js'
 import { roadbed } from './roadbed'
 
 export const haze = '#c8d5de'
@@ -158,7 +159,10 @@ export function route([diff, normal, arm], atlas) {
     world.add(part, service, straight)
     const light = baked?.[k].sides ?? [sideLight(straight, m), sideLight(service, m)]
     owned.push(...light)
-    return { sector, part, service, straight, lot, ...mark, light, enabled: !!sector.station }
+    const park = sector.station
+      ? cyclePark(service, m, [diff, normal, arm], night, baked?.[k].park, owned)
+      : null
+    return { sector, part, service, straight, lot, ...mark, light, park, enabled: !!sector.station }
   })
   m.lights.finish()
   const land = new T.Mesh(
@@ -183,6 +187,11 @@ export function route([diff, normal, arm], atlas) {
       v.service.visible = v.enabled && Math.abs(dz) < 355
       v.straight.visible = !v.enabled && Math.abs(dz) < 355
     })
+    if (x >= parkBounds.left) {
+      const station = sections.find((v) => v.park)
+      const z = station.service.position.z
+      if (ownsTile(z)) sun.update(station.park.shade, x, z, true)
+    }
     updateLightMaps()
   }
   function updateLightMaps() {
@@ -198,6 +207,7 @@ export function route([diff, normal, arm], atlas) {
   function setNight(on) {
     night.value = on
     m.lights.toggle(on)
+    for (const section of sections) section.park?.setNight(on)
     for (const mat of m.trees) mat.color.set(on ? '#435471' : '#ffffff')
     for (const mat of [...m.signs, ...m.km, m.nose, m.bend, m.reverse, m.park])
       mat.color.set(on ? '#b3c2d5' : '#ffffff')
@@ -221,7 +231,7 @@ export function route([diff, normal, arm], atlas) {
       return night.value
     },
     lightCars: bed.lights.update,
-    masks: sections.flatMap((v) => [v.shade, ...v.light]),
+    masks: sections.flatMap((v) => [v.shade, ...v.light, ...(v.park ? [v.park.shade] : [])]),
     update,
     apply: sun.apply,
     get bindings() {

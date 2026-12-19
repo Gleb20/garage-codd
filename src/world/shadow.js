@@ -1,4 +1,4 @@
-import { mask } from './masks.ts'
+import { mask, parkBounds } from './masks.ts'
 import { materialHooks } from '../rendering/materialHooks.ts'
 import * as T from 'three'
 
@@ -83,7 +83,7 @@ export function sideLight(group, m) {
 // Project each shaded point on the moving model to the same position in
 // the bridge shadow as its sun ray on the pavement, including roof equipment.
 export function underpass(night = { value: false }, street = { value: 0 }) {
-  const crossing = { value: new T.Vector2() },
+  const crossing = { value: new T.Vector3() },
     lightMap = { value: null }
   const hooks = materialHooks()
   function apply(car) {
@@ -104,14 +104,14 @@ export function underpass(night = { value: false }, street = { value: 0 }) {
             hit + '\n directLight.color*=skyVisibility;',
           )
           shader.fragmentShader =
-            'uniform sampler2D bridgeMap;uniform vec2 crossing;uniform bool night;uniform float street;\n' +
+            'uniform sampler2D bridgeMap;uniform vec3 crossing;uniform bool night;uniform float street;\n' +
             shader.fragmentShader
               .replace(
                 '#include <lights_fragment_begin>',
                 `
             vec3 worldPos=cameraPosition-vec3(vec4(vViewPosition,0.)*viewMatrix);
-            vec2 spot=worldPos.xz+worldPos.y*vec2(-.746,.505)+crossing;
-            float skyVisibility=smoothstep(.48,.92,texture2D(bridgeMap,spot/216.).r);
+            vec2 spot=worldPos.xz+worldPos.y*vec2(-.746,.505)+crossing.xy;
+            float skyVisibility=smoothstep(.48,.92,texture2D(bridgeMap,spot/vec2(crossing.z,216.)).r);
             if(night) skyVisibility=mix(1.,skyVisibility,.12);
             ` + lighting,
               )
@@ -138,9 +138,13 @@ export function underpass(night = { value: false }, street = { value: 0 }) {
       return hooks.size
     },
     dispose: hooks.restore,
-    update(map, x, z) {
+    update(map, x, z, park = false) {
       lightMap.value = map
-      crossing.value.set(130 + x, 108 - z)
+      crossing.value.set(
+        park ? x - parkBounds.left : 130 + x,
+        108 - z,
+        park ? parkBounds.width : 216,
+      )
     },
   }
 }

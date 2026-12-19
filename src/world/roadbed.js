@@ -2,6 +2,8 @@ import * as T from 'three'
 import { beamShader, pavementLights } from './night.js'
 import { bakeVerge, intensity } from './shadow.js'
 import { block, lane, laneWidth, ground } from './ring.ts'
+import { parkBounds } from './masks.ts'
+import { cycleStation } from './cycle.ts'
 import { branch } from '../simulation/journey.ts'
 
 // Local parking coordinates (x, ±r). Every offset is measured in the plane
@@ -192,6 +194,33 @@ export function roadbed(m, diff, normal, arm, owned) {
   })
   // Ground plane is centered on the *crossing*, so a mask covers the second
   // half of the previous service area and first half of the next one.
+  // Две половины плит примыкают к парку ребром без наложения.
+  function border(crossing) {
+    if (Math.abs(crossing - cycleStation.s) !== block / 2) return tile
+    const parkSide = crossing < cycleStation.s ? 1 : -1
+    const vertices = [],
+      coords = []
+    for (const sign of [1, -1]) {
+      const right = sign === parkSide ? parkBounds.left : 86
+      for (const [x, v] of [
+        [-130, 1],
+        [-130, 0],
+        [right, 1],
+        [-130, 0],
+        [right, 0],
+        [right, 1],
+      ]) {
+        const y = ((sign - 1 + 2 * v) * block) / 4
+        vertices.push(x + 22, y, 0)
+        coords.push((x + 130) / 216, 0.5 + y / block)
+      }
+    }
+    const out = new T.BufferGeometry()
+    out.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
+    out.setAttribute('uv', new T.Float32BufferAttribute(coords, 2))
+    out.computeVertexNormals()
+    return out
+  }
   function add(parent, paths, baked) {
     const mat = base.clone(),
       shade = baked ?? bridgeLight(paths, parent, m)
@@ -266,7 +295,7 @@ export function roadbed(m, diff, normal, arm, owned) {
       `,
         )
     }
-    const mesh = new T.Mesh(tile, mat)
+    const mesh = new T.Mesh(border(parent.userData.sector.crossing), mat)
     mesh.position.set(-22, ground.roadY, 0)
     mesh.rotation.x = -Math.PI / 2
     mesh.receiveShadow = true

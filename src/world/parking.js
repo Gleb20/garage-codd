@@ -11,7 +11,7 @@ const white = '#e0e3de',
   amber = '#f1b537'
 const left = -Math.PI / 2
 
-function texture(w, h, paint) {
+export function texture(w, h, paint) {
   const c = document.createElement('canvas')
   c.width = w
   c.height = h
@@ -149,7 +149,7 @@ function paintSigns(g) {
 }
 
 // Pack only the printed faces. Steel, concrete and glazing use the road's instances.
-function labels(parent, material) {
+export function labels(parent, material, name = 'Depot_Signs') {
   const positions = [],
     indices = [],
     uv = []
@@ -174,7 +174,7 @@ function labels(parent, material) {
     geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
     geo.setIndex(indices)
     const mesh = new T.Mesh(geo, material)
-    mesh.name = 'Depot_Signs'
+    mesh.name = name
     parent.add(mesh)
   }
   return { panel, finish }
