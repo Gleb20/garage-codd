@@ -225,6 +225,37 @@
       "adaptation": "Седло, сумки и графика из source-site. Рама, трансмиссия, колёса, руль, оптика, крепления и кофр воссозданы по фото. Укладка примерная.",
       "metricSource": "https://eltreco.ru/catalog/elektrovelosiped_gelbert_pegas_3_dual_pro/",
       "equipmentSource": "https://transport.mos.ru/mostrans/all_news/106311"
+    },
+    "kater": {
+      "source": "assets/vehicles/kater/source/kater.gltf",
+      "inputs": [
+        {
+          "file": "STEELP_1.jpg",
+          "bytes": 106947,
+          "sha256": "50368b21fea0e5a7b9bc1eb79a3e608d0597a57473b5a064cd6f90e454526581"
+        },
+        {
+          "file": "Zelenka_2.png",
+          "bytes": 282688,
+          "sha256": "13771409b2ee4f1ea85017c4a9df79b55a2b6e2270c76bdf70abc149f801f882"
+        },
+        {
+          "file": "kater.bin",
+          "bytes": 958416,
+          "sha256": "ff9730e14e65c983ac7a4bc505d21417797143fd04ff434b65dc5d7f1a865397"
+        },
+        {
+          "file": "kater.gltf",
+          "bytes": 26347,
+          "sha256": "74c3dcca0360f0525b9f94dd6740123390f2e91ffd3d71e991af3e02aee78412"
+        }
+      ],
+      "output": {
+        "file": "kater.glb",
+        "bytes": 2181372,
+        "sha256": "ee75ca4dfc90fbc884b63cd81979de57e221a7c275dac745675abae309a43852"
+      },
+      "adaptation": "Корпус, остекление, ограждения и оборудование донора. Новые пост управления, интерьер, механика, отделка и бортовая маркировка. Размеры оценочные."
     }
   }
 }
