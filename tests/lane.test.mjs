@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { branch, cruise, journey } from '../src/simulation/journey.ts'
+import { branch, cruise, entry, journey } from '../src/simulation/journey.ts'
 import { sectors, loop, approach } from '../src/world/ring.ts'
 import { fleet } from '../src/vehicles/registry.ts'
 
@@ -28,14 +28,21 @@ test('Две полосы соединены гладко, до и после о
 
 test('Оба манёвра на каждом участке и шве кольца зависят от шасси, путь не зависит от FPS', () => {
   // Независимая сверка длины по хордам с шагом 1 мм.
-  let length = 0,
-    previous = 46
-  for (let i = 1; i <= 149000; i++) {
-    const x = branch(i / 1000).x
-    length += Math.hypot(0.001, x - previous)
-    previous = x
+  function arcLength(path) {
+    let length = 0,
+      previous = 46
+    for (let i = 1; i <= 149000; i++) {
+      const x = path(i / 1000).x
+      length += Math.hypot(0.001, x - previous)
+      previous = x
+    }
+    assert.ok(length > 149)
+    return length
   }
-  assert.ok(length > 149)
+  const arrival = arcLength(entry)
+  const departure = arcLength(branch)
+  assert.ok(Math.abs(departure - 167.7) < 0.001)
+  assert.notEqual(arrival, departure)
   for (const { chassis } of fleet) {
     for (const { stop, exit, merge } of sectors) {
       for (const lap of [0, loop]) {
@@ -43,6 +50,7 @@ test('Оба манёвра на каждом участке и шве коль�
           const { road, begin, step } = journey(lap + exit - 53)
           assert.deepEqual([road.mode, road.x, road.speed], ['drive', -3.75, cruise])
           for (const entering of [true, false]) {
+            const length = entering ? arrival : departure
             const start = road.travel
             const duration = begin()
             const turns = new Set()
@@ -52,7 +60,7 @@ test('Оба манёвра на каждом участке и шве коль�
               if (!entering) extra = Math.max(0, dt - road.remaining) * cruise
               const d = step(dt, chassis.wheelbase)
               const r = Math.abs(road.s - lap - stop)
-              const { angle, curvature, x } = branch(r)
+              const { angle, curvature, x } = entering ? entry(r) : branch(r)
               assert.ok(Math.abs(x - road.x) < 1e-9)
               assert.ok(Math.abs(road.turn + Math.atan(chassis.wheelbase * curvature)) < 1e-9)
               assert.ok(Math.abs(road.yaw - (entering ? -angle : angle)) < 1e-9)
@@ -76,5 +84,28 @@ test('Оба манёвра на каждом участке и шве коль�
         }
       }
     }
+  }
+})
+
+test('От прямой до вершины поворота машина набирает курс без контрруления', () => {
+  for (const [s, stop] of [
+    [174.999, 324],
+    [175.001, 540],
+  ]) {
+    const { road, begin, step } = journey(s)
+    const duration = begin()
+    assert.ok(Math.abs(duration - road.approach - 6.9) < 1e-12)
+    step(road.approach)
+    assert.ok(Math.abs(road.s - (stop - approach)) < 1e-9)
+    let heading = 0
+    while (road.s < stop - 51) {
+      step(0.001)
+      if (road.s > stop - 51) break
+      assert.ok(-road.yaw > heading && road.turn < 0, 'Контрруление при r = ' + (stop - road.s))
+      heading = -road.yaw
+    }
+    assert.ok(heading > (55.4 * Math.PI) / 180)
+    step(road.remaining)
+    assert.deepEqual([road.mode, road.s, road.speed, road.indicator], ['park', stop, 0, null])
   }
 })

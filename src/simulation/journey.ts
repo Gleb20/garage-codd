@@ -23,30 +23,64 @@ export function branch(r: number) {
   const curve =
     (width / (span * span)) * 60 * u * (1 - u) * (1 - 2 * u) +
     ((lane - 4.2) / (54 * 54)) * 60 * v * (1 - v) * (1 - 2 * v)
+  return pose(x, slope, curve)
+}
+
+function pose(x: number, slope: number, curve: number) {
   const cos = 1 / Math.hypot(1, slope)
   return { x, cos, sin: cos * slope, angle: Math.atan(slope), curvature: curve * cos ** 3 }
 }
 
-// Arc length lookup keeps wheel travel and speed independent of the yaw.
-// Brake earlier for the bends, then roll to a stop on the straight apron.
+// Первые 28 м входа машина проходит по кривой Эрмита пятой степени.
+// При u = 0 смещение и обе производные нулевые. При u = 1 берём их с
+// основной дуги, переводя наклон и кривизну в производные x по u.
+const entrySpan = 28
+const join = branch(approach - entrySpan)
+const dx = (entrySpan * join.sin) / join.cos
+const ddx = (entrySpan ** 2 * join.curvature) / join.cos ** 3
+const a = 10 * join.x - 4 * dx + ddx / 2
+const b = -15 * join.x + 7 * dx - ddx
+const c = 6 * join.x - 3 * dx + ddx / 2
+
+export function entry(r: number) {
+  if (r >= approach || r <= approach - entrySpan) return branch(r)
+  const u = (approach - r) / entrySpan
+  return pose(
+    u ** 3 * (a + u * (b + u * c)),
+    (u ** 2 * (3 * a + u * (4 * b + u * 5 * c))) / entrySpan,
+    (u * (6 * a + u * (12 * b + u * 20 * c))) / entrySpan ** 2,
+  )
+}
+
 const resolution = 64,
   samples = reach * resolution
-const lengths = [0],
-  times = [0]
 const velocity = (r: number) =>
   cruise *
   Math.min(1, Math.sqrt(Math.max(0, r / 22))) *
   (0.49 + 0.14 * smooth(clamp((r - 24) / 19)) + 0.37 * smooth(clamp((r - 61) / 32)))
-for (let i = 1; i <= samples; i++) {
-  const r = i / resolution
-  const d = Math.hypot(1 / resolution, branch(r).x - branch(r - 1 / resolution).x)
-  lengths.push(lengths[i - 1] + d)
-  times.push(times[i - 1] + (2 * d) / (velocity(r) + velocity(r - 1 / resolution)))
+// У заезда и выезда своя длина дуги. По одной таблице для направления
+// находим и позицию по времени, и пройденный колёсами путь.
+function track(path: typeof branch) {
+  const lengths = new Float64Array(samples + 1)
+  const times = new Float64Array(samples + 1)
+  let previous = path(0).x
+  for (let i = 1; i <= samples; i++) {
+    const r = i / resolution
+    const x = path(r).x
+    const d = Math.hypot(1 / resolution, x - previous)
+    previous = x
+    lengths[i] = lengths[i - 1] + d
+    times[i] = times[i - 1] + (2 * d) / (velocity(r) + velocity(r - 1 / resolution))
+  }
+  const rampTime = times[approach * resolution]
+  return { path, lengths, times, rampTime, changeSeconds: times[samples] - rampTime }
 }
-const rampTime = times[approach * resolution]
+
+const inbound = track(entry)
+const outbound = track(branch)
 const rampSeconds = 6.9
-const changeSeconds = times[samples] - rampTime
-function point(t: number) {
+
+function point(t: number, { times, lengths }: ReturnType<typeof track>) {
   if (t >= times[samples]) {
     const extra = (t - times[samples]) * cruise
     return { r: reach + extra, d: lengths[samples] + extra }
@@ -113,12 +147,12 @@ export function journey(start = 47) {
       const straight = anchor - reach - road.s
       const nominal = (anchor - approach - road.s) / cruise
       lead = Math.min(nominal, 1.82 + nominal * 0.2)
-      coast = changeSeconds + straight / cruise
-      previous = lengths[samples] + straight
+      coast = inbound.changeSeconds + straight / cruise
+      previous = inbound.lengths[samples] + straight
     } else {
       lead = previous = 0
     }
-    duration = rampSeconds + (entering ? lead : changeSeconds)
+    duration = rampSeconds + (entering ? lead : outbound.changeSeconds)
     road.approach = lead
     road.elapsed = 0
     elapsed = road.progress = 0
@@ -137,13 +171,15 @@ export function journey(start = 47) {
       road.elapsed = elapsed = Math.min(next, duration)
       const entering = road.mode === 'enter'
       const remaining = duration - elapsed
+      const route = entering ? inbound : outbound
+      const { rampTime, times } = route
       let t
       if (entering && elapsed < lead) t = rampTime + coast - approachClock(elapsed, lead, coast)
       // После перестроения point продолжает прямую на остаток кадра.
       else if (!entering && elapsed >= rampSeconds) t = times[samples] + (next - duration)
       else t = clock(entering ? remaining : elapsed, rampSeconds, rampTime)
-      const { r, d } = point(t)
-      const { x, angle, curvature } = branch(r)
+      const { r, d } = point(t, route)
+      const { x, angle, curvature } = route.path(r)
       if (entering && elapsed >= 0.9) road.station = anchor
       road.s = anchor + (entering ? -r : r)
       road.x = x

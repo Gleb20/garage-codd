@@ -1,5 +1,5 @@
 import { lane, block, approach, laneLead } from '../src/world/ring.ts'
-import { journey, cruise, branch } from '../src/simulation/journey.ts'
+import { journey, cruise, branch, entry } from '../src/simulation/journey.ts'
 import assert from 'node:assert/strict'
 
 // Sample every approach, including either side of the wrap. A cinematic
@@ -38,7 +38,7 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
         if (road.x > 0) {
           stop = road.station
           const r = Math.abs(road.s - stop)
-          assert(Math.abs(road.x - branch(r).x) < 1e-7)
+          assert(Math.abs(road.x - (mode === 'park' ? entry(r) : branch(r)).x) < 1e-7)
           assert(mode === 'park' ? road.s <= stop : road.s >= stop)
           assert(r <= approach)
           if (r <= 23) assert.equal(road.x, lane)
@@ -56,27 +56,28 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
 }
 
 // Test a conservative 7.7 x 2.8 m rectangle against roadside hard points,
-// for both mirrored connectors. The projected nose is wider than its posts.
+// on both paths. Fixed obstacles follow the road even where the car deviates.
 let minimum = Infinity
-for (let i = 0; i < approach * 40; i++) {
-  const r = i / 40,
-    { x, cos, sin } = branch(r)
-  function clear(a, z, margin) {
-    const u = Math.abs((a - x) * cos + (z - r) * sin) - 1.4
-    const v = Math.abs((a - x) * sin - (z - r) * cos) - 3.85
-    const distance = Math.hypot(Math.max(0, u), Math.max(0, v)) - margin
-    minimum = Math.min(minimum, distance)
-    assert(distance > 0, `intersection at x=${a}, z=${z}, station ${r}`)
-  }
-  for (const z of [60.75, 62.25, 63.75]) clear(4.44, z, 0.77)
-  for (const z of [80, 81, 82, 83, 84]) clear(6.5, z, 0.23)
-  for (const z of [72.69, 73.31]) clear(9.24, z, 0.15)
-  for (let n = 26; n <= 88; n += 0.1) {
-    const b = branch(n)
-    for (const shift of [3.16, -3.16]) {
-      if (shift < 0 && n > 63) continue
-      clear(b.x + shift * b.cos, n + shift * b.sin, 0.08)
+for (const path of [entry, branch])
+  for (let i = 0; i < approach * 40; i++) {
+    const r = i / 40,
+      { x, cos, sin } = path(r)
+    function clear(a, z, margin) {
+      const u = Math.abs((a - x) * cos + (z - r) * sin) - 1.4
+      const v = Math.abs((a - x) * sin - (z - r) * cos) - 3.85
+      const distance = Math.hypot(Math.max(0, u), Math.max(0, v)) - margin
+      minimum = Math.min(minimum, distance)
+      assert(distance > 0, `intersection at x=${a}, z=${z}, station ${r}`)
+    }
+    for (const z of [60.75, 62.25, 63.75]) clear(4.44, z, 0.77)
+    for (const z of [80, 81, 82, 83, 84]) clear(6.5, z, 0.23)
+    for (const z of [72.69, 73.31]) clear(9.24, z, 0.15)
+    for (let n = 26; n <= 88; n += 0.1) {
+      const b = branch(n)
+      for (const shift of [3.16, -3.16]) {
+        if (shift < 0 && n > 63) continue
+        clear(b.x + shift * b.cos, n + shift * b.sin, 0.08)
+      }
     }
   }
-}
 console.log({ runs, fastest, slowest, minimum })
