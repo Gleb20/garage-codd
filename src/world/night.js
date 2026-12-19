@@ -163,7 +163,8 @@ export function pavementLights() {
     let count = 0
     for (const id in cars) {
       const { root, width, length } = cars[id]
-      if (!root.visible || cars[id].definition?.route === 'cycle') continue
+      const route = cars[id].definition?.route
+      if (!root.visible || route === 'cycle' || route === 'water') continue
       const yaw = root.rotation.y
       beams[count].set(Math.cos(yaw), Math.sin(yaw), root.position.z, length * 0.5)
       uniforms.spread.value.setComponent(count, width * 0.32)
