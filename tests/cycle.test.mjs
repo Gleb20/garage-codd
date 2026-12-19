@@ -1,3 +1,7 @@
+import { cycleDuration, cycleView, rideStart, rideEnd } from '../src/camera/cycle.ts'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { unpack } from '../src/world/masks.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cyclePoint, cycleLength, cycleStation } from '../src/world/cycle.ts'
@@ -35,7 +39,6 @@ test('Отъезд и торможение сходятся на площадк�
   }
 })
 
-import { cycleDuration, cycleView, rideStart, rideEnd } from '../src/camera/cycle.ts'
 test('Камера замыкает путь и не делает скачка на стыках при разных экранах', () => {
   for (const aspect of [390 / 844, 1366 / 820]) {
     assert.deepEqual(cycleView(0, aspect).eye, cycleView(cycleDuration, aspect).eye)
@@ -58,4 +61,13 @@ test('Камера замыкает путь и не делает скачка �
       assert.equal(road.x, cycleStation.cycle.x)
     }
   }
+})
+
+test('Одна запечённая карта парка только на постоянной станции', () => {
+  const masks = unpack(gunzipSync(readFileSync('assets/environment/road-shadows.bin')))
+  assert.equal(masks.filter((m) => m.park).length, 1)
+  const { data, width, height } = masks[2].park.image
+  assert.deepEqual([width, height], [1152, 1728])
+  assert.ok(data.some((v) => v < 128) && data.some((v) => v === 255))
+  for (const m of masks) for (const tex of [m.bridge, ...m.sides, m.park]) tex?.dispose()
 })
