@@ -1,3 +1,4 @@
+import { patrol } from '../simulation/patrol.ts'
 import { pointAtHit } from '../vehicles/equipment.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
@@ -56,9 +57,10 @@ function startup(start, fail, tour) {
     Promise.all(asphalt.map((url) => loader.loadAsync(url).then(own))),
     readAtlas(),
     Promise.all(
-      (tour === 'wake' ? [ripples, reflection, wake] : [ripples, reflection]).map((url) =>
-        loader.loadAsync(url).then(own),
-      ),
+      (tour === 'wake' || tour === 'pier'
+        ? [ripples, reflection, wake]
+        : [ripples, reflection]
+      ).map((url) => loader.loadAsync(url).then(own)),
     ),
   ])
     .then(([, sky, maps, atlas, waterMaps]) => {
@@ -107,7 +109,7 @@ export default function Studio({
   useLayoutEffect(() => startup(start, fail, tour), [scene, gl, camera])
 
   function start(initial, sky, maps, atlas, waterMaps) {
-    const roadScene = route(maps, atlas, waterMaps)
+    const roadScene = route(maps, atlas, waterMaps, tour === 'pier' ? patrol.beam : undefined)
     scene.add(roadScene.world)
     sky.mapping = T.EquirectangularReflectionMapping
     const cap = T.DataUtils.toHalfFloat(5)

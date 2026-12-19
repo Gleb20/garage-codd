@@ -11,7 +11,13 @@ const params = new URLSearchParams(location.search)
 const debug = params.has('qa')
 const tour =
   debug &&
-  (params.has('river') ? (params.has('wake') ? 'wake' : 'river') : params.has('cycle') && 'cycle')
+  (params.has('river')
+    ? params.has('pier')
+      ? 'pier'
+      : params.has('wake')
+        ? 'wake'
+        : 'river'
+    : params.has('cycle') && 'cycle')
 class Boundary extends React.Component {
   state = { failed: false }
   static getDerivedStateFromError() {

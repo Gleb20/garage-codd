@@ -104,3 +104,38 @@ test('Сокращённое движение, сразу на стоянку, �
     end,
   )
 })
+test('Зацикленный показ проходит тот же путь, кромка не меняет сторону при seek', async () => {
+  const { pierDemo } = await import('../src/camera/pier.ts')
+  const { patrolPaths } = await import('../src/simulation/patrol.ts')
+  const { channel, approach } = patrolPaths()
+  const wake = createWake(new Texture(), new Texture(), { value: 0 }, patrol.beam)
+  const demo = pierDemo(wake)
+  const j = patrolJourney()
+  const t0 = demo.arrive - approach.duration
+  j.request(true)
+  j.step(channel.duration - t0)
+  const firstDistance = j.read().distance
+  const before = demo.view(0, 1.66)
+  const { uv, position } = wake.mesh.geometry.attributes
+  const start = uv.getY(0),
+    origin = position.array.slice(0, 300)
+  let last = 0
+  for (let i = 0; i <= demo.duration * 60; i++) {
+    const t = i / 60
+    demo.view(t, 0.46)
+    const p = demo.boat
+    const remaining = Math.max(0, t - demo.depart)
+    if (remaining > 0 && j.read().phase === 'park') j.request(false)
+    const r = j.step(i === 0 ? 0 : Math.min(1 / 60, remaining || 1 / 60))
+    assert.ok(Math.abs(r.distance - firstDistance - p.distance) < 1e-6)
+    assert.ok(Math.hypot(p.stern.x - r.stern.x, p.stern.z - r.stern.z) < 1e-6)
+    assert.ok(p.distance >= last - 1e-8 && p.distance - last < 0.093)
+    last = p.distance
+    check(wake.mesh, t)
+  }
+  const after = demo.view(demo.duration, 1.66)
+  assert.ok(after.eye.distanceTo(before.eye) < 1e-8 && after.aim.distanceTo(before.aim) < 1e-8)
+  const periods = uv.getY(0) - start
+  assert.ok(Math.abs(periods - Math.round(periods)) < 1e-5)
+  assert.deepEqual(position.array.slice(0, 300), origin)
+})

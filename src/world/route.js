@@ -64,7 +64,7 @@ function marker(type) {
   return map
 }
 
-export function route([diff, normal, arm], atlas, waterMaps = []) {
+export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   const baked = atlas && unpack(atlas)
   const world = new T.Group(),
     owned = [...waterMaps]
@@ -161,7 +161,7 @@ export function route([diff, normal, arm], atlas, waterMaps = []) {
       bank.shade.value = mark.shade
       water = bank.uniforms
       if (waterMaps[2]) {
-        wake = createWake(waterMaps[2], waterMaps[0], water.dusk)
+        wake = createWake(waterMaps[2], waterMaps[0], water.dusk, wakeBeam)
         part.add(wake.mesh)
       }
       crossing(part, m, night)

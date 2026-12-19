@@ -1,3 +1,4 @@
+import { pierDemo } from '../camera/pier.ts'
 import type { PerspectiveCamera } from 'three'
 import { wakeDemo, wakeDuration, wakeStill } from '../camera/wake.ts'
 import type { createWake } from '../world/wake.ts'
@@ -12,14 +13,17 @@ export function routePreview(
     update: (s: number, x: number, speed: number, station: undefined, time: number) => void
   },
   movie: boolean,
-  tour: 'cycle' | 'river' | 'wake',
+  tour: 'cycle' | 'river' | 'wake' | 'pier',
 ) {
   const demo = tour === 'wake' && route.wake ? wakeDemo(route.wake) : undefined
-  const [duration, still, view] = demo
-    ? ([wakeDuration, wakeStill, demo.view] as const)
-    : tour === 'river'
-      ? ([riverDuration, riverStill, riverView] as const)
-      : ([cycleDuration, rideStart - 3, cycleView] as const)
+  const pier = tour === 'pier' && route.wake ? pierDemo(route.wake) : undefined
+  const [duration, still, view] = pier
+    ? ([pier.duration, pier.still, pier.view] as const)
+    : demo
+      ? ([wakeDuration, wakeStill, demo.view] as const)
+      : tour === 'river'
+        ? ([riverDuration, riverStill, riverView] as const)
+        : ([cycleDuration, rideStart - 3, cycleView] as const)
   const buffer = riverPose()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let time = reduced.matches ? still : 0
@@ -37,7 +41,10 @@ export function routePreview(
   seek(time)
   return {
     duration,
-    stern: demo?.stern,
+    stern: pier?.stern ?? demo?.stern,
+    boat: pier?.boat,
+    arrive: pier?.arrive,
+    depart: pier?.depart,
     seek,
     get time() {
       return time
