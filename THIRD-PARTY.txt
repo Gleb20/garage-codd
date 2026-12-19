@@ -1,7 +1,7 @@
 Road • Aerial Asphalt 01 / Poly Haven / CC0 / https://polyhaven.com/a/aerial_asphalt_01
 Sky • Kloofendal 48d Partly Cloudy Pure Sky / Poly Haven / CC0 / https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
 Vehicle reference • user-supplied Great Wall Poer glTF, textures, 360 captures and photographs
-Additional vehicles • Garage CODD / https://garage-codd.ru/moskvich.html / https://garage-codd.ru/kamaz.html / https://garage-codd.ru/bus.html / https://garage-codd.ru/moto.html
+Additional vehicles • Garage CODD / https://garage-codd.ru/moskvich.html / https://garage-codd.ru/kamaz.html / https://garage-codd.ru/bus.html / https://garage-codd.ru/moto.html / https://garage-codd.ru/velo.html
 See public/fleet/provenance.json and assets/vehicles/fleet.json for individual sources. CC0 applies only to the listed Poly Haven maps.
 Lighting • Studio Small 09 / Poly Haven / CC0 / https://polyhaven.com/a/studio_small_09
 
