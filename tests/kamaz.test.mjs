@@ -1,0 +1,194 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Box3, Vector3, Quaternion, PropertyBinding } from 'three'
+import { NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { kamaz } from '../src/vehicles/kamaz/index.ts'
+import { drives } from '../src/vehicles/kamaz/rig.js'
+import { fleet } from '../src/vehicles/registry.ts'
+import { selectEquipment } from '../src/vehicles/equipment.ts'
+import { traffic } from '../src/simulation/traffic.ts'
+import { pixels } from '../tools/materials/vinyl.mjs'
+import { geometry } from './vehicle.mjs'
+
+const active = Object.fromEntries(Object.values(drives).map((id) => [id, true]))
+test('КамАЗ · габариты, радиус качения, колея и опора на дорогу', async () => {
+  const [, car] = await geometry(kamaz)
+  const size = new Box3().setFromObject(car.group, true).getSize(new Vector3())
+  for (const [axis, key] of [
+    ['z', 'length'],
+    ['x', 'width'],
+    ['y', 'height'],
+  ])
+    assert.ok(Math.abs(size[axis] - kamaz.dimensions[key]) < 0.000001, key)
+  for (const id of ['FL', 'FR', 'RL', 'RR']) {
+    const hub = car.group.getObjectByName('Steering_' + id)
+    assert.equal(hub.position.x, -0.04 + 1.013 * (id[1] === 'L' ? -1 : 1))
+    assert.equal(hub.position.y, 0.612)
+    for (let j = 0; j < 80; j++) {
+      car.roll(0.0075)
+      assert.ok(Math.abs(new Box3().setFromObject(hub, true).min.y) < 0.00076)
+    }
+  }
+  const span =
+    car.group.getObjectByName('Steering_RL').position.z -
+    car.group.getObjectByName('Steering_FL').position.z
+  assert.ok(Math.abs(span - kamaz.chassis.wheelbase) < 1e-6)
+})
+
+test('КамАЗ · рельеф протектора и настила, общая ORM', async () => {
+  const root = (
+    await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + kamaz.model)
+  ).getRoot()
+  for (const name of ['Cross-country', 'Diamond plate']) {
+    const m = root.listMaterials().find((m) => m.getName() === name)
+    const size = m.getBaseColorTexture().getSize()[0]
+    assert.equal(m.getOcclusionTexture(), m.getMetallicRoughnessTexture())
+    const ao = await pixels(m.getOcclusionTexture().getImage(), size)
+    assert.ok(ao.some((x, i) => i % 3 === 0 && x < 245))
+    assert.ok(ao.some((x, i) => i % 3 === 0 && x === 255))
+    const normals = await pixels(m.getNormalTexture().getImage(), size)
+    assert.ok(normals.some((x, i) => i % 3 !== 2 && x !== 128))
+  }
+})
+
+test('КамАЗ · все дорожки GLB вперёд и назад, промежуточный разворот механизмов', async () => {
+  const [, car] = await geometry(kamaz)
+  const get = (name) => car.group.getObjectByName(name)
+  for (const clip of car.animations) {
+    for (const track of clip.tracks) {
+      const key = PropertyBinding.parseTrackName(track.name)
+      assert.ok(get(key.nodeName)?.[key.propertyName], track.name)
+      const sample = track.createInterpolant()
+      const values = Array.from({ length: 101 }, (_, i) =>
+        Array.from(sample.evaluate((i * clip.duration) / 100)),
+      )
+      for (let i = 100; i >= 0; i--) {
+        assert.ok(values[i].every(Number.isFinite))
+        assert.deepEqual(Array.from(sample.evaluate((i * clip.duration) / 100)), values[i])
+        if (key.propertyName === 'quaternion')
+          assert.ok(Math.abs(new Quaternion(...values[i]).length() - 1) < 1e-5)
+      }
+    }
+  }
+  assert.deepEqual(car.animations.map((c) => c.name).sort(), [...kamaz.clips].sort())
+  for (const [name, id] of Object.entries(drives)) {
+    if (name === 'Beacons') continue
+    const clip = car.clips[name],
+      on = { [id]: true },
+      step = clip.d / 32
+    const tracks = car.animations
+      .find((c) => c.name === name)
+      .tracks.map((track) => {
+        const { nodeName, propertyName } = PropertyBinding.parseTrackName(track.name)
+        return get(nodeName)[propertyName]
+      })
+    const pose = () => tracks.flatMap((value) => value.toArray())
+    const match = (expected) =>
+      assert.ok(
+        pose().every((v, i) => Math.abs(v - expected[i]) < 1e-5),
+        name,
+      )
+    const poses = []
+    for (let i = 0; i < 32; i++) {
+      poses.push(pose())
+      car.step(step, on)
+      assert.ok(!car.closed())
+    }
+    assert.notDeepEqual(pose(), poses[0])
+    if (id === 'mast') {
+      assert.ok(Math.abs(get('MastCamera').getWorldPosition(new Vector3()).y - 7.108) < 0.001)
+      assert.ok(get('Spiral').scale.y > 23)
+    }
+    if (id === 'entry') assert.ok(get('Steps').position.x > 1.48)
+    for (let i = 31; i >= 0; i--) {
+      car.step(step, {})
+      match(poses[i])
+      if (i === 14) {
+        car.step(step, on)
+        car.step(step, {})
+        match(poses[i])
+      }
+    }
+    assert.ok(car.closed(), name)
+  }
+  const seen = new Set()
+  for (let i = 0; i < 90; i++) {
+    car.step(0.01, { lightbar: true })
+    const states = ['BeaconLeft', 'BeaconRight'].filter((id) => get(id).visible)
+    assert.ok(states.length <= 1)
+    if (states.length) seen.add(states[0])
+  }
+  assert.equal(seen.size, 2)
+  car.step(0.01, {})
+  assert.ok(!get('BeaconLeft').visible && !get('BeaconRight').visible)
+})
+
+test('КамАЗ · показ ждёт створки, крупные планы доступны напрямую', async () => {
+  const [, car] = await geometry(kamaz)
+  assert.equal(Object.keys(kamaz.points).length, 19)
+  for (const [id, point] of Object.entries(kamaz.points)) {
+    const key = point.access
+    if (!key) continue
+    const selected = selectEquipment(kamaz, id, { name: 'home', active: {} })
+    assert.deepEqual(selected.active, { [key]: true })
+    assert.equal(car.interimView(id), key)
+    car.step(4, selected.active)
+    assert.equal(car.interimView(id), undefined)
+    car.step(4, {})
+  }
+  const { cues, wait } = kamaz.tour
+  for (const fps of [24, 60]) {
+    car.step(4, active)
+    car.step(wait(active) / 1000, {})
+    assert.ok(car.closed())
+    for (const [i, [at, name, on]] of cues.entries()) {
+      assert.ok(car.views[name])
+      assert.equal(car.interimView(name), undefined)
+      if (name === 'cabin') assert.ok(car.closed())
+      const n = Math.round((((cues[i + 1]?.[0] ?? at) - at) * fps) / 1000)
+      for (let j = 0; j < n; j++) car.step(1 / fps, on)
+    }
+    assert.ok(car.closed())
+    assert.equal(car.step(0.1, {}), false)
+  }
+})
+
+test('КамАЗ · выезд и обмен с обоими соседями только после закрытия', async () => {
+  const cars = Object.fromEntries(await Promise.all(fleet.map(geometry)))
+  const car = cars.kamaz
+  for (const id of ['kamaz', 'poer', 'moskvich']) {
+    const sim = traffic(cars, 'kamaz', { focus() {}, vehicle() {}, exchange() {} }, () => {})
+    const park = { id: 'kamaz', park: true, name: 'home' }
+    for (let i = 0; i < 960; i++) sim.frame(1 / 60, park, active)
+    assert.equal(sim.mode, 'park')
+    assert.ok(!car.closed())
+    const req = { id, park: id !== 'kamaz', name: id === 'kamaz' ? 'drive' : 'home' }
+    for (let i = 0; i < 900; i++) {
+      sim.frame(1 / 60, req, {})
+      if (i === 0) assert.equal(sim.mode, 'closing')
+      if (sim.mode !== 'closing') assert.ok(car.closed())
+    }
+    assert.equal(sim.current, id)
+    assert.equal(sim.mode, req.park ? 'park' : 'drive')
+    assert.equal(car.clips.Beacons.t, 0)
+  }
+})
+
+test('КамАЗ · треугольники и развёртки текстур имеют ненулевую площадь', async () => {
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + kamaz.model)
+  for (const mesh of doc.getRoot().listMeshes())
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION'),
+        uv = prim.getAttribute('TEXCOORD_0')
+      const index = prim.getIndices().getArray()
+      for (let i = 0; i < index.length; i += 3) {
+        const corners = [index[i], index[i + 1], index[i + 2]]
+        const [a, b, c] = corners.map((j) => new Vector3(...pos.getElement(j, [])))
+        assert.ok(b.sub(a).cross(c.sub(a)).lengthSq() >= 4e-20, mesh.getName())
+        if (!uv) continue
+        const [[x, y], [u, v], [s, t]] = corners.map((j) => uv.getElement(j, []))
+        assert.ok(Math.abs((x - s) * (v - t) - (u - s) * (y - t)) > 1e-12, mesh.getName())
+      }
+    }
+})

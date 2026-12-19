@@ -35,6 +35,7 @@
     "fleet:verify": "node tools/fleet/verify.mjs",
     "kamaz:blend": "python3 tools/kamaz/scene.py build",
     "kamaz:check-blend": "python3 tools/kamaz/scene.py check",
+    "test:kamaz": "node --test tests/kamaz.test.mjs tests/steering.test.mjs tests/fleet-finish.test.mjs",
     "test:smoke": "node tests/smoke.mjs"
   },
   "dependencies": {

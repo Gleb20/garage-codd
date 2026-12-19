@@ -184,7 +184,7 @@ async function scenario() {
       .some((e) => e.name.endsWith('.glb') && !e.name.endsWith('/Poer.glb'))
   )
     throw Error('Unexpected request before selection')
-  for (const [i, car] of ['moskvich', 'kamaz', 'poer', 'moskvich', 'poer'].entries()) {
+  for (const [i, car] of ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer'].entries()) {
     const key = car + (i >= 3 ? '_repeat' : '')
     const from = sim.current
     await pick('[data-id=catalog]', '[data-car=' + car + ']', 'swapTo_' + key)

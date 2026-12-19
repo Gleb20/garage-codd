@@ -55,7 +55,7 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
   }
 }
 
-// Test a conservative 7 x 2.8 m rectangle against roadside hard points,
+// Test a conservative 7.7 x 2.8 m rectangle against roadside hard points,
 // for both mirrored connectors. The projected nose is wider than its posts.
 let minimum = Infinity
 for (let i = 0; i < approach * 40; i++) {
@@ -63,7 +63,7 @@ for (let i = 0; i < approach * 40; i++) {
     { x, cos, sin } = branch(r)
   function clear(a, z, margin) {
     const u = Math.abs((a - x) * cos + (z - r) * sin) - 1.4
-    const v = Math.abs((a - x) * sin - (z - r) * cos) - 3.5
+    const v = Math.abs((a - x) * sin - (z - r) * cos) - 3.85
     const distance = Math.hypot(Math.max(0, u), Math.max(0, v)) - margin
     minimum = Math.min(minimum, distance)
     assert(distance > 0, `intersection at x=${a}, z=${z}, station ${r}`)

@@ -248,13 +248,13 @@ try {
     // Сравниваем два полных цикла после прогрева, включая каждую машину.
     const cycles = night ? 3 : 4
     for (let cycle = 0; cycle < cycles; cycle++) {
-      for (const id of ['moskvich', 'kamaz', 'poer']) {
+      for (const id of ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']) {
         await hit('@' + id)
         await page.waitForFunction((id) => !!inspectPoer.vehicles[id], id, {
           timeout: remote ? 90000 : 20000,
         })
         await checkNight(night)
-        if (cycle === 0 && id === 'moskvich') {
+        if (cycle === 0 && id === 'moskvich' && checks.cycles.at(-1)?.id !== 'kamaz') {
           await page.evaluate((park) => {
             inspectPoer.advance(0.5, { id: 'moskvich', park, name: park ? 'home' : 'drive' }, {})
             const cars = Object.values(inspectPoer.vehicles)
@@ -301,9 +301,10 @@ try {
         checks.cycles.push({ phase, cycle, id, ...resources })
         assert.equal(resources.road, 1)
         assert.equal(resources.mirror, Number(id === 'poer'))
-        if (cycle === cycles - 2) warm.set(id, resources)
+        const pair = checks.cycles.at(-2)?.id + ' → ' + id
+        if (cycle === cycles - 2) warm.set(pair, resources)
         if (cycle === cycles - 1)
-          assert.deepEqual(resources, warm.get(id), phase + ' ' + id + ' resource growth')
+          assert.deepEqual(resources, warm.get(pair), phase + ' ' + pair + ' resource growth')
       }
     }
   }

@@ -221,7 +221,7 @@ function checkSites() {
   for (const tile of tiles) {
     const { stop } = tile.userData.sector
     for (const target of [null, stop])
-      inspect(stop, target, (a, b) => a.x > 1.98 || b.x < -5.625 || a.y > 3.3 || b.y <= 0)
+      inspect(stop, target, (a, b) => a.x > 1.98 || b.x < -5.625 || a.y > 3.65 || b.y <= 0)
   }
   const { cycle, flight } = station
   inspect(station.s, null, (a, b) => {
