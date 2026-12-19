@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { bankLimit, bankWidth, bridge } from './river.ts'
 import { bankside } from './bankside.js'
+import { random } from './surfaces.js'
 import { ground } from './ring.ts'
 
 const { minX, maxX, waterY, span } = bridge
@@ -63,14 +64,35 @@ function surface(parent, name, mat) {
   return { row, finish }
 }
 
+// Один канал мелкого зерна для травы, песка и влажной кромки.
+// Крупные пятна читаются из следующих уровней той же пирамиды.
+function grain() {
+  const size = 256
+  const r = random(907)
+  const map = new T.DataTexture(
+    Uint8Array.from({ length: size * size }, () => 255 * r()),
+    size,
+    size,
+    T.RedFormat,
+  )
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.generateMipmaps = true
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.magFilter = T.LinearFilter
+  map.needsUpdate = true
+  return map
+}
+
 // Маска плиты покрывает и верхние кромки берега. Вне плиты
 // оставляем только рассеянную тень у основания рощ.
 export function banks(parent, diff, m, night) {
   bankside(parent, m, profile)
   const shade = { value: null }
   const grass = new T.MeshStandardMaterial({ map: diff, vertexColors: true, roughness: 1 })
+  const soil = grain()
+  grass.addEventListener('dispose', () => soil.dispose())
   grass.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { shade, night })
+    Object.assign(shader.uniforms, { shade, night, soil: { value: soil } })
     shader.vertexShader =
       'varying vec3 bank;\n' +
       shader.vertexShader.replace(
@@ -81,11 +103,15 @@ export function banks(parent, diff, m, night) {
     `,
       )
     shader.fragmentShader =
-      'varying vec3 bank;uniform sampler2D shade;uniform bool night;\n' +
+      'varying vec3 bank;uniform sampler2D shade,soil;uniform bool night;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
-      #include <map_fragment>
+      vec2 p=vMapUv;
+      float moss=texture2D(soil,p*.025).r;
+      float fleck=texture2D(soil,p*.28).r;
+      float grit=texture2D(soil,p*1.6).r;
+      diffuseColor.rgb*=(.09+.06*moss+.085*fleck+.13*grit)*mix(vec3(.84,.9,.76),vec3(1.13,1.05,.94),moss);
       vec2 uv=(bank.xz+vec2(130.,108.))/216.;
       float fade=smoothstep(0.,.04,min(uv.x,1.-uv.x));
       float ao=texture2D(shade,uv).r;
@@ -102,7 +128,7 @@ export function banks(parent, diff, m, night) {
   // Вершины обеих половин воды совпадают на оси. Тень пролёта и
   // затемнение от берега заданы цветом вершин без прохода отражений.
   for (const d of [-1, 1]) {
-    for (let x = -r; x <= r; x += Math.abs(x) >= 160 && x !== -160 ? 8 : 1) {
+    for (let x = -r; x <= r; x += x < -160 || x >= 160 ? 8 : 1) {
       const w = bankWidth(x, d)
       const shadow = smooth(Math.max(minX - x - 5, x - maxX + 5), -1.6, 1.8)
       const g = 0.22 + 0.78 * shadow

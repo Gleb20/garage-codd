@@ -13,8 +13,8 @@ export function bankside(parent, m, profile) {
     stone = rocks.attributes.position
   const p = new T.Vector3(),
     color = new T.Color()
-  function pebble(x, y, z) {
-    const size = 0.16 + 0.55 * r() ** 2
+  function pebble(x, y, z, scale = 1) {
+    const size = (0.16 + 0.55 * r() ** 2) * scale
     const a = 6 * r(),
       dx = Math.cos(a),
       dz = Math.sin(a)
@@ -88,6 +88,25 @@ export function bankside(parent, m, profile) {
       if (r() < 0.25 + stand * 0.52) {
         sedge(x, y, d * z, d)
         if (r() < 0.7) sedge(x, bank[3][1], d * bank[3][0], d)
+      }
+    }
+  // Каменная наброска у подошвы конусов. Весь габарит остаётся
+  // за линией воды даже у самого узкого места рядом с устоем.
+  for (const start of [bridge.minX, bridge.maxX])
+    for (const d of [-1, 1]) {
+      for (let i = 1; i <= 11; i++) {
+        const x = start + Math.sign(start) * i
+        const row = profile(x, d)
+        for (let j = 0; j < 6; j++) {
+          const shift = r() - 0.5
+          const index = j < 3 ? 3 : 2
+          const [z, y] = row[index]
+          const [nextZ, nextY] = profile(x + Math.sign(shift), d)[index]
+          const side = T.MathUtils.lerp(z, nextZ, Math.abs(shift))
+          const height = T.MathUtils.lerp(y, nextY, Math.abs(shift))
+          pebble(x + shift, height - 0.035, d * side, j < 3 ? 0.63 : 0.31)
+        }
+        if (i % 2 === 0) sedge(x, row[3][1], d * row[3][0], d)
       }
     }
   // Геометрия камней и осоки объединена для обеих сторон.
