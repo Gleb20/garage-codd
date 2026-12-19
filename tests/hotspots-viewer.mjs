@@ -310,9 +310,17 @@ async function run(mobile) {
   )
   await hit('.tools')
   assert.equal((await shot('bus-middle-meeting')).title, 'Переговорная')
+  await hit(list('mast'))
+  await page.waitForFunction(
+    () => inspectPoer.rig.clips.MastLift.t === inspectPoer.rig.clips.MastLift.d,
+  )
+  assert.equal((await shot('bus-mast')).title, 'Телескопическая мачта')
+  await hit('.tools')
+  assert.equal((await shot('bus-camera')).title, 'Цифровая камера')
   await hit('[data-id=trip]')
   await waitMode('leave', 'bus')
   await done()
+  assert.equal(await page.evaluate(() => inspectPoer.rig.clips.MastLift.t), 0)
   await noPoints()
   await page.close()
 }

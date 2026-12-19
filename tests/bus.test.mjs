@@ -12,7 +12,7 @@ import { coachPath, journey, branch, cruise } from '../src/simulation/journey.ts
 import { plate } from '../tools/materials/vinyl.mjs'
 import { geometry } from './vehicle.mjs'
 
-const active = { entry: true, middle: true, lightbar: true }
+const active = { entry: true, middle: true, lightbar: true, mast: true }
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' ≠ ' + b)
 
 test('MAN · габариты, контакт трёх осей и система координат переднего правого колеса', async () => {
@@ -228,10 +228,60 @@ test('MAN · обратимость всех каналов, параллель�
   }
 })
 
+test('MAN · пять секций мачты поднимают и разворачивают камеру, ход обратим', async () => {
+  const [, car] = await geometry(bus)
+  const get = (name) => car.group.getObjectByName(name)
+  const mast = get('Mast')
+  const head = get('Camera')
+  const cable = get('MastCable')
+  const stages = Array.from({ length: 5 }, (_, i) => get('MastStage' + (i + 1)))
+  const lens = () => head.localToWorld(new Vector3(...bus.points.camera.position))
+  const axis = () => head.getWorldDirection(new Vector3())
+  const up = selectEquipment(bus, 'camera', { name: 'home', active: {} })
+  assert.deepEqual(up, { name: 'camera', active: { mast: true } })
+  assert.equal(car.clips.MastLift.d, 3)
+  for (const [i, stage] of stages.entries()) {
+    assert.equal(stage.parent, stages[i - 1] ?? mast)
+    assert.equal(bus.actionFor(stage), 'mast')
+  }
+  assert.equal(cable.parent, stages.at(-1))
+  assert.equal(head.parent, stages.at(-1))
+  assert.equal(bus.actionFor(cable), 'mast')
+  assert.equal(bus.actionFor(head), 'camera')
+  const folded = lens()
+  near(folded.distanceTo(new Vector3(-0.768, 3.612, 7.064)), 0)
+  near(axis().z, 1)
+  const start = stages.map((s) => s.position.y)
+  car.step(1.5, up.active)
+  const middle = lens()
+  assert.ok(middle.y > folded.y && middle.y < 6.202)
+  assert.equal(car.interimView('camera'), 'mast')
+  assert.ok(!car.closed())
+  car.step(0.5, {})
+  assert.ok(lens().y < middle.y)
+  car.step(0.5, up.active)
+  near(lens().distanceTo(middle), 0)
+  car.step(1.5, up.active)
+  for (const [i, stage] of stages.entries()) assert.ok(stage.position.y > start[i])
+  near(lens().y, 6.202)
+  near(lens().x, -0.72, 0.002)
+  near(lens().z, 6.782, 0.002)
+  near(axis().z, -0.943, 0.001)
+  assert.equal(car.interimView('camera'), undefined)
+  const down = selectEquipment(bus, 'mast', up)
+  assert.deepEqual(down, { name: 'mast', active: { mast: false } })
+  car.step(1.5, down.active)
+  near(lens().distanceTo(middle), 0)
+  car.step(1.5, down.active)
+  near(lens().distanceTo(folded), 0)
+  near(axis().z, 1)
+  assert.ok(car.closed())
+})
+
 test('MAN · точки на модели, входы, переходы и показ в двух частотах кадров', async () => {
   const [, car] = await geometry(bus)
   const { cues, wait } = bus.tour
-  assert.equal(Object.keys(bus.points).length, 13)
+  assert.equal(Object.keys(bus.points).length, 14)
   for (const [id, p] of Object.entries(bus.points)) {
     assert.equal(pointAtHit(bus, car.group.getObjectByName(p.node), new Vector3()), id)
     assert.ok(cues.some(([, name]) => name === id))
@@ -241,17 +291,19 @@ test('MAN · точки на модели, входы, переходы и по�
     if (!p.access) continue
     assert.deepEqual(selected.active, { [p.access]: true })
     assert.equal(car.interimView(id), p.access)
-    car.step(2, selected.active)
+    const duration = wait(selected.active) / 1000
+    car.step(duration, selected.active)
     assert.equal(car.interimView(id), undefined)
-    car.step(2, {})
+    car.step(duration, {})
   }
   for (const fps of [24, 60]) {
-    car.step(2, active)
+    car.step(3, active)
     car.step(wait(active) / 1000, {})
     assert.ok(car.closed())
     const lit = new Set()
     for (const [i, [start, name, on]] of cues.entries()) {
       assert.equal(car.interimView(name), undefined)
+      if (name === 'camera') assert.ok(on.mast)
       const end = cues[i + 1]?.[0] ?? start
       for (let j = 0; j < Math.round((fps * (end - start)) / 1000); j++) {
         car.step(1 / fps, on)
@@ -268,20 +320,38 @@ test('MAN · точки на модели, входы, переходы и по�
   }
 })
 
-test('MAN · до выезда и обмена с каждой машиной двери закрываются и балка гаснет', async () => {
+test('MAN · до выезда и обмена мачта складывается, двери закрываются и балка гаснет', async () => {
   const cars = Object.fromEntries(await Promise.all(fleet.map(geometry)))
   for (const { id } of fleet) {
-    const sim = traffic(cars, 'bus', { focus() {}, vehicle() {}, exchange() {} }, () => {})
-    const park = { id: 'bus', park: true, name: 'home' }
+    const views = []
+    const sim = traffic(
+      cars,
+      'bus',
+      {
+        focus(name) {
+          views.push(name)
+        },
+        vehicle() {},
+        exchange() {},
+      },
+      () => {},
+    )
+    const park = { id: 'bus', park: true, name: 'camera' }
     for (let i = 0; i < 960; i++) sim.frame(1 / 60, park, active)
     assert.equal(sim.mode, 'park')
     assert.ok(!cars.bus.closed())
+    assert.equal(views.at(-1), 'camera')
+    assert.equal(cars.bus.clips.MastLift.t, cars.bus.clips.MastLift.d)
     const req = { id, park: id !== 'bus', name: id === 'bus' ? 'drive' : 'home' }
     for (let i = 0; i < 900; i++) {
       sim.frame(1 / 60, req, {})
-      if (!i) assert.equal(sim.mode, 'closing')
+      if (!i) {
+        assert.equal(sim.mode, 'closing')
+        assert.equal(views.at(-1), id === 'bus' ? 'rear' : 'mast')
+      }
       if (sim.mode !== 'closing') {
         assert.ok(cars.bus.closed())
+        assert.equal(cars.bus.clips.MastLift.t, 0)
         assert.equal(cars.bus.clips.Beacons.t, 0)
       }
     }

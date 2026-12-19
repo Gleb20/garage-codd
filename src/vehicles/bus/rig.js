@@ -1,6 +1,11 @@
 import { equipmentRig } from '../equipmentRig.js'
 
-export const drives = { EntryDoor: 'entry', MiddleDoor: 'middle', Beacons: 'lightbar' }
+export const drives = {
+  EntryDoor: 'entry',
+  MiddleDoor: 'middle',
+  Beacons: 'lightbar',
+  MastLift: 'mast',
+}
 const roles = {
   Entry: 'entry',
   EntryShaft: 'entry',
@@ -14,6 +19,7 @@ const roles = {
   Beam: 'lightbar',
   Thermal: 'thermal',
   Survey: 'survey',
+  Mast: 'mast',
   Camera: 'camera',
   Canopy: 'canopy',
   Desks: 'desks',
@@ -38,6 +44,7 @@ export function busRig(model, chassis) {
       network: 'middle',
       meeting: 'middle',
       wall: 'middle',
+      camera: 'mast',
     },
     { x: [0.369, 0.478, 0.56], y: 3.824, z: -6.504, halfDepth: 0.224 },
   )

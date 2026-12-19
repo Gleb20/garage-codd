@@ -26,7 +26,7 @@ test('Точки привязаны к реальным узлам парка, �
         : model.id === 'moskvich'
           ? ['cargo', 'charge', 'lightbar']
           : model.id === 'bus'
-            ? ['entry', 'lightbar', 'middle']
+            ? ['entry', 'lightbar', 'mast', 'middle']
             : ['air', 'cargo', 'entry', 'lightbar', 'locker', 'mast', 'power', 'rescue', 'service'],
     )
   }

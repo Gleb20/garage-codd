@@ -1,8 +1,9 @@
 import type { Tour } from '../types.ts'
 const entry = { entry: true },
-  middle = { middle: true }
+  middle = { middle: true },
+  mast = { mast: true }
 export const tour = {
-  wait: (active) => (active.entry || active.middle ? 1700 : 0),
+  wait: (active) => (active.mast ? 3100 : active.entry || active.middle ? 1700 : 0),
   cues: [
     [0, 'home', {}],
     [1450, 'lightbar', { lightbar: true }],
@@ -24,7 +25,11 @@ export const tour = {
     [36500, 'meeting', middle],
     [38600, 'middle', middle],
     [40200, 'middle', {}],
-    [42100, 'camera', {}],
-    [45000, 'home', {}],
+    [42100, 'mast', {}],
+    [43500, 'mast', mast],
+    [46800, 'camera', mast],
+    [49100, 'mast', mast],
+    [50300, 'mast', {}],
+    [53600, 'home', {}],
   ],
 } as const satisfies Tour

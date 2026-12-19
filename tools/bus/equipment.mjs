@@ -1,11 +1,11 @@
 import { anthracite } from './finish.mjs'
 import { noseDepth } from './nose.mjs'
+import { cameraMast } from './camera.mjs'
 import { rear } from './rear.mjs'
 import * as T from 'three'
 import { box, panel, pipe, rod, sides } from '../moskvich/parts.mjs'
 const black = 0x141820,
-  steel = 0x929193,
-  silver = 0xdde1e0
+  steel = 0x929193
 const transport = [414, 133, 138, 165]
 
 function wiper(add, side) {
@@ -39,7 +39,6 @@ export function equipment(w) {
   const b = w.body,
     beam = w.node('Beam'),
     thermal = w.node('Thermal'),
-    camera = w.node('Camera'),
     eyes = w.node('Survey'),
     awn = w.node('Canopy')
   const add = (g, c = black, m = w.frame, n = b) => w.paint(n, m, c, g)
@@ -305,26 +304,7 @@ export function equipment(w) {
   add(panel([0, 0.283, -7.236], [0.545, 0.151, 0.034], 0.014))
   w.print(b, [0, 0.283, -7.254], 0.509, Math.PI)
   rear(w)
-  // Неповоротная в приложении камера на отдельном основании с вилкой.
-  const part = (g, c = silver, m = w.shell) => add(g, c, m, camera)
-  const x = -0.768,
-    z = 6.919
-  camera.setTranslation([0, 0.276, 0])
-  part(rod([x, 2.43, z], [x, 2.939, z], 0.113, 24), 0x494950, w.metal)
-  for (const y of [2.737, 2.923, 2.984])
-    part(rod([x, y - 0.012, z], [x, y + 0.012, z], 0.122, 24), black, w.trim)
-  part(rod([x, 2.923, z], [x, 3.027, z], 0.101, 24))
-  part(panel([x, 3.057, z], [0.2, 0.116, 0.216], 0.037))
-  for (const s of sides) {
-    part(box([x + s * 0.094, 3.176, z], [0.036, 0.274, 0.143]))
-    part(rod([x + s * 0.047, 3.294, z], [x + s * 0.124, 3.294, z], 0.052, 16), 0xbec1bc)
-    part(rod([x + s * 0.124, 3.294, z], [x + s * 0.132, 3.294, z], 0.029, 12), 0x51535b, w.metal)
-  }
-  part(rod([x, 3.297, 6.813], [x, 3.297, 7.079], 0.09, 24))
-  part(rod([x, 3.297, 7.076], [x, 3.297, 7.107], 0.097, 24), 0x2a2c31, w.frame)
-  part(rod([x, 3.297, 7.108], [x, 3.297, 7.126], 0.072, 24), 0x132537, w.glass)
-  part(rod([x, 3.297, 7.127], [x, 3.297, 7.132], 0.047, 20), 0x253847, w.glass)
-  part(box([x, 3.388, 6.995], [0.187, 0.013, 0.287]), 0xd9d8d6)
+  cameraMast(w)
   thermal.setTranslation([0, -0.07, 0.136])
   add(box([0, 3.514, -6.844], [0.178, 0.107, 0.232]), 0x1e2022, w.trim, thermal)
   add(box([0, 3.49, -6.938], [0.201, 0.13, 0.142]), 0x292a30, w.trim, thermal)

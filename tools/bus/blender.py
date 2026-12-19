@@ -1,4 +1,5 @@
 """Сборка и независимое повторное открытие сцены Blender 5.2."""
+from math import cos, pi, sin
 from pathlib import Path
 import hashlib
 import json
@@ -18,11 +19,13 @@ CUES = {
     'Beacons': (62, 5, None),
     'EntryDoor': (116, 1, 286),
     'MiddleDoor': (355, 1, 537),
+    'MastLift': (650, 1, 829),
 }
 MARKERS = {
     1:'В движении', 62:'Маячки', 116:'Передняя дверь', 178:'Место водителя',
     235:'Рабочие места', 286:'Закрытие', 355:'Средняя дверь', 430:'Связь',
-    475:'Переговорная', 510:'Экраны', 537:'Закрытие', 610:'Камера', 676:'Общий вид',
+    475:'Переговорная', 510:'Экраны', 537:'Закрытие', 610:'Кормовая камера',
+    650:'Подъём мачты', 765:'Объектив над крышей', 829:'Складывание', 954:'Общий вид',
 }
 SHOTS = [
     (1, -49, 23, 6.8, 0, 0, 1.94),
@@ -48,9 +51,17 @@ SHOTS = [
     (531, -90, 1.19, 2.47, .77, -.78, 2.52),
     (537, -98, 6.46, 2.58, 1.2, -1.12, 1.79),
     (580, -108, 6.87, 2.55, 1.2, -1.12, 1.79),
-    (610, -194, 2.18, 3.56, -.59, -6.99, 3.24),
-    (626, -201, 2.25, 3.68, -.59, -6.99, 3.24),
-    (676, -222, 23.8, 6.43, 0, 0, 1.94),
+    (610, -194, 2.68, 3.56, -.768, -6.919, 3.18),
+    (626, -201, 2.75, 3.72, -.768, -6.919, 3.18),
+    (650, -210, 9.35, 4.47, -.768, -6.919, 4.18),
+    (725, -232, 9.48, 5.56, -.768, -6.919, 4.45),
+    (747, -277, 4.55, 6.65, -.768, -6.919, 5.47),
+    (765, -321, 1.86, 6.57, -.768, -6.919, 6.0),
+    (789, -341, 1.78, 6.41, -.768, -6.919, 6.0),
+    (807, -293, 4.75, 6.54, -.768, -6.919, 5.42),
+    (829, -234, 9.55, 5.48, -.768, -6.919, 4.45),
+    (904, -207, 9.12, 4.38, -.768, -6.919, 4.07),
+    (954, -222, 23.8, 6.43, 0, 0, 1.94),
 ]
 
 
@@ -98,7 +109,7 @@ def check():
     assert triangles == expected <= 80000, (triangles, expected)
     objects = bpy.data.objects
     assert set(CUES).issubset({a.name for a in bpy.data.actions})
-    for f in (1, 13, 38, 90, 136, 178, 306, 340, 375, 475, 557, 676):
+    for f in (1, 13, 38, 90, 136, 178, 306, 340, 375, 475, 557, scene.frame_end):
         scene.frame_set(f)
         for name, opened in [('Entry', 178), ('Middle', 475)]:
             leaf = objects[name]
@@ -115,6 +126,19 @@ def check():
         assert abs(a - objects['Steering_FR'].rotation_quaternion.to_euler().z) < .0001
         q = Quaternion(Vector((0, -.48, 1)).normalized(), a*15)
         assert abs(objects['SteeringWheel'].rotation_quaternion.normalized().dot(q)) > .9999
+    up, _, down = CUES['MastLift']
+    assert scene.render.fps == 25
+    duration = 3 * scene.render.fps
+    for f in (610, *range(up, up+duration+1, 15), 765, 789, *range(down, down+duration+1, 15), scene.frame_end):
+        scene.frame_set(f)
+        t = max(0, min(f-up, down+duration-f, duration)) / duration
+        z = 3.110 + 2.590 * (1 - cos(pi*t)) / 2
+        head = objects['Camera'].matrix_world
+        assert (head.translation - Vector((-.768, -6.919, z))).length < .001, (f, head.translation)
+        if t in (0, 1):
+            lens = head.to_quaternion() @ Vector((0, -1, 0))
+            expected_axis = Vector((sin(-3.48*t), -cos(-3.48*t), 0))
+            assert (lens - expected_axis).length < .0001, (f, lens)
     for side in ['Left','Right']:
         sizes = []
         for f in range(62, 88):

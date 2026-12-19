@@ -86,8 +86,11 @@ export function traffic(
     if (!swap) {
       const next = cars[req.id]
       if (!next || car.closed?.() === false) {
-        if (camera.inRoom) {
-          camera.focus('home', false, 0.78)
+        // При складывании подвижная деталь уходит из крупного плана.
+        // Используем тот же ракурс механизма, что и при открытии.
+        const view = camera.inRoom ? 'home' : focused && car.interimView?.(focused.name)
+        if (view) {
+          camera.focus(view, false, 0.78)
           focused = undefined
         }
         status(next ? 'closing' : 'loading')
