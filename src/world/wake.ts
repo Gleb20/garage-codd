@@ -149,29 +149,51 @@ export function createWake(
     return true
   }
 
+  // Два соседних поперечника сходятся с внутренней стороны поворота.
+  // Их пересечение ограничивает полуширину, иначе один треугольник
+  // ленты разворачивается. У стоящего судна оставляем только один ряд.
+  const rowsInUse = new Uint8Array(capacity)
   function draw() {
     const now = path[head]
     let rows = 0,
       peak = 0
     for (let i = 0; i < count; i++) {
-      const point = path[(head + capacity - i) % capacity]
+      const index = (head + capacity - i) % capacity
+      if (now.time - path[index].time > wakeLifetime) break
+      if (rows && path[rowsInUse[rows - 1]].distance - path[index].distance < 0.0002) continue
+      rowsInUse[rows++] = index
+    }
+    for (let i = 0; i < rows; i++) {
+      const point = path[rowsInUse[i]]
       const age = now.time - point.time
-      if (age > wakeLifetime) break
       const speed = MathUtils.smoothstep(point.speed, 0.1, 7)
       const width = beam * 0.57 + age * (0.32 + 0.76 * speed)
-      const dx = -Math.sin(point.heading) * width,
-        dz = Math.cos(point.heading) * width
-      const j = rows * 2
-      position.setXYZ(j, point.x - dx, bridge.waterY, point.z - dz)
-      position.setXYZ(j + 1, point.x + dx, bridge.waterY, point.z + dz)
+      const dx = -Math.sin(point.heading),
+        dz = Math.cos(point.heading)
+      let left = width,
+        right = width
+      for (let k = i - 1; k <= i + 1; k += 2) {
+        if (k < 0 || k >= rows) continue
+        const adjacent = path[rowsInUse[k]]
+        const turn = Math.sin(adjacent.heading - point.heading)
+        if (Math.abs(turn) < 1e-6) continue
+        const along =
+          (adjacent.x - point.x) * Math.cos(adjacent.heading) +
+          (adjacent.z - point.z) * Math.sin(adjacent.heading)
+        const limit = (0.9 * along) / turn
+        if (limit > 0) right = Math.min(right, limit)
+        else left = Math.min(left, -limit)
+      }
+      const j = i * 2
+      position.setXYZ(j, point.x - dx * left, bridge.waterY, point.z - dz * left)
+      position.setXYZ(j + 1, point.x + dx * right, bridge.waterY, point.z + dz * right)
       // Привязка по пройденному пути сохраняет пятна пены на воде при торможении.
       const v = point.distance / 8 - age * 0.075
       uv.setXY(j, 0, v).setXY(j + 1, 1, v)
-      const tail = i === count - 1 ? 0 : 1 - MathUtils.smoothstep(age, 0, wakeLifetime)
+      const tail = i === rows - 1 ? 0 : 1 - MathUtils.smoothstep(age, 0, wakeLifetime)
       const gain = tail * speed
       strength.setX(j, gain).setX(j + 1, gain)
       peak = Math.max(peak, gain)
-      rows++
     }
     mesh.visible = rows > 1 && peak > 0.001
     geometry.setDrawRange(0, mesh.visible ? (rows - 1) * 6 : 0)
