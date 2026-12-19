@@ -24,6 +24,7 @@
     "test:pier": "node tests/pier-viewer.mjs",
     "test:cycle": "node tests/cycle-viewer.mjs",
     "test:route": "node tests/interchange.mjs",
+    "test:prism": "node tests/prism-viewer.mjs",
     "benchmark": "node tests/benchmark.mjs",
     "poer:build": "python3 tools/poer/build.py",
     "poer:validate": "node tools/poer/validate-glb.cjs",

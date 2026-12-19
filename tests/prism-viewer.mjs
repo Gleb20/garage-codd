@@ -1,0 +1,250 @@
+import { chromium } from 'playwright'
+import { mkdirSync, readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+import { projects, duration } from '../src/simulation/prism.ts'
+import { loop } from '../src/world/ring.ts'
+
+const url = process.env.GARAGE_URL || 'http://127.0.0.1:5189/'
+const dir = process.env.GARAGE_QA_DIR || '.cache/qa/prism'
+mkdirSync(dir, { recursive: true })
+const expected = readFileSync('docs/backlog.md', 'utf8')
+  .split('### Очерёдность проектов для 22')[1]
+  .split('## ')[0]
+assert.deepEqual(
+  projects.map((p) => p.url),
+  Array.from(expected.matchAll(/\]\((https:[^)]+)\)/g), (m) => m[1]),
+)
+
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--enable-gpu', '--use-angle=metal'],
+})
+const errors = []
+async function check(mobile, reduced = false) {
+  const width = mobile ? 390 : 1366
+  const page = await browser.newPage({
+    viewport: { width, height: mobile ? 844 : 820 },
+    reducedMotion: reduced ? 'reduce' : 'no-preference',
+    isMobile: mobile,
+    hasTouch: mobile,
+    deviceScaleFactor: mobile ? 2 : 1,
+  })
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error' || /WebGL: INVALID|GL_INVALID_/.test(m.text())) errors.push(m.text())
+  })
+  const client = await page.context().newCDPSession(page)
+  const safe = (insets) => client.send('Emulation.setSafeAreaInsetsOverride', { insets })
+  if (mobile) await safe({ top: 47, bottom: 34 })
+  const shot = (n) =>
+    page.screenshot({
+      path: dir + '/' + width + '-' + (reduced ? 'reduced-' : '') + n + '.jpg',
+      quality: 94,
+    })
+  const tick = (dt) =>
+    page.evaluate((dt) => {
+      const { advance } = inspectPoer
+      window.roadIntent ??= { id: 'poer', name: 'drive', park: false }
+      advance(dt, roadIntent, {})
+    }, dt)
+  const snap = () =>
+    page.evaluate(() => {
+      const { camera, sim } = inspectPoer
+      return [
+        sim.road.s,
+        sim.road.x,
+        sim.road.travel,
+        ...camera.position.toArray(),
+        ...camera.quaternion.toArray(),
+        camera.fov,
+        camera.view.offsetY,
+      ]
+    })
+  const hit = async (btn) => (mobile ? btn.tap() : btn.click())
+  const by = (s) => page.locator('.projects' + s)
+  const link = by(' a'),
+    back = by('-back'),
+    prev = by('-nav button').first(),
+    next = by('-nav button').last()
+  const trigger = by('-trigger'),
+    board = by('-hit')
+  const locked = async () => {
+    assert.equal(await link.getAttribute('href'), null)
+    for (const b of [prev, next, link]) assert.equal(await b.getAttribute('aria-disabled'), 'true')
+  }
+  const visible = async (i) => {
+    await page.locator('.projects a[href]').waitFor()
+    assert.equal(await link.getAttribute('href'), projects[i].url)
+    assert.equal(await link.getAttribute('target'), '_blank')
+    assert.equal(await by(' h2').textContent(), projects[i].title)
+    assert.equal(await by('-nav span').textContent(), '0' + (i + 1) + ' / 08')
+    assert.equal(await trigger.isVisible(), false)
+    assert.equal(await board.isVisible(), false)
+    const actual = await page.evaluate(() => {
+      const { roadScene, sim, camera } = inspectPoer
+      const { prism } = sim
+      const bars = roadScene.billboard.root.children.find((child) => child.isInstancedMesh)
+      const m = bars.matrix.clone()
+      for (let j = 0; j < bars.count; j++) {
+        bars.getMatrixAt(j, m)
+        const a = (prism.front * Math.PI * 2) / 3
+        if (
+          Math.abs(m.elements[0] - Math.cos(a)) > 1e-6 ||
+          Math.abs(m.elements[8] - Math.sin(a)) > 1e-6
+        )
+          throw Error('Полоса не встала на место')
+      }
+      return [prism.faces[prism.front], prism.moving, bars.visible]
+    })
+    assert.deepEqual(actual, [i, false, true])
+  }
+  async function bounds() {
+    const report = await page.evaluate(() => {
+      const { roadScene, camera } = inspectPoer
+      const b = roadScene.billboard.root
+      camera.updateMatrixWorld()
+      const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
+      const nav = rect('.projects-bar'),
+        top = rect('.projects-back')
+      const outside = []
+      for (const child of b.children) {
+        if (!child.visible || child.isInstancedMesh) continue
+        const attr = child.geometry.attributes.position
+        const point = camera.position.clone()
+        for (let i = 0; i < attr.count; i++) {
+          point.fromBufferAttribute(attr, i)
+          if (point.y < -2.04) continue
+          point.applyMatrix4(child.matrixWorld).project(camera)
+          const x = ((1 + point.x) * innerWidth) / 2,
+            y = ((1 - point.y) * innerHeight) / 2
+          if (y < top.bottom || y > nav.top || x < 0 || x > innerWidth)
+            outside.push([child.name, x, y])
+        }
+      }
+      for (const el of document.querySelectorAll('.projects button,.projects a,.projects h2')) {
+        const r = el.getBoundingClientRect()
+        if (
+          r.left < 0 ||
+          r.right > innerWidth ||
+          r.top < 0 ||
+          r.bottom > innerHeight ||
+          el.scrollWidth > el.clientWidth + 1 ||
+          (!el.matches('h2') && (r.height < 44 || r.width < 44))
+        )
+          outside.push([el.outerHTML.slice(0, 90), r])
+      }
+      return outside.slice(0, 5)
+    })
+    assert.deepEqual(report, [])
+  }
+  await page.goto(url + '?qa&movie')
+  await page.locator('main.ready').waitFor()
+  if (mobile) await hit(page.locator('[data-id=night]'))
+  await tick(((165 - 47) * 3.6) / 80)
+  const initial = await snap()
+  await shot('road')
+  if (reduced) {
+    await trigger.focus()
+    await page.keyboard.press('Enter')
+  } else await hit(board)
+  await back.waitFor()
+  assert.equal(await back.evaluate((el) => document.activeElement === el), true)
+  if (!reduced) {
+    await locked()
+    await tick(0.64)
+    await shot('flight')
+  }
+  await tick(reduced ? 0 : 1)
+  await visible(0)
+  await bounds()
+  await shot('0')
+  let i = 0
+  for (const d of [1, -1]) {
+    for (let k = 0; k < 8; k++) {
+      const before = await page.evaluate(() => inspectPoer.sim.prism.faces.slice())
+      if (mobile) await hit(d === 1 ? next : prev)
+      else await page.keyboard.press(d === 1 ? 'ArrowRight' : 'ArrowLeft')
+      if (!reduced) {
+        await locked()
+        await tick(0.68)
+        await page.keyboard.press('ArrowRight')
+        await page.keyboard.press('ArrowLeft')
+        if (!k) await shot(d === 1 ? 'wave' : 'reverse')
+        await tick(duration - 0.681)
+        await locked()
+        assert.deepEqual(await page.evaluate(() => inspectPoer.sim.prism.faces), before)
+      }
+      await tick(reduced ? 0 : 0.002)
+      i = (i + d + 8) % 8
+      await visible(i)
+      assert.equal((await snap())[0], initial[0])
+      if (d === 1 && !reduced) await shot(String(i))
+    }
+  }
+  if (mobile && !reduced) {
+    await hit(next)
+    await tick(1.5)
+    for (const [w, h, insets] of [
+      [320, 568, { top: 20, bottom: 20 }],
+      [640, 320, { left: 44, right: 44, bottom: 21 }],
+      [844, 390, { left: 59, right: 59, bottom: 21 }],
+      [390, 844, { top: 47, bottom: 34 }],
+    ]) {
+      await safe(insets)
+      await page.setViewportSize({ width: w, height: h })
+      await page.waitForTimeout(220)
+      await tick(0)
+      await bounds()
+      await shot('safe-' + w)
+    }
+    await hit(prev)
+    await tick(1.5)
+  }
+  if (!mobile) {
+    // Проверяем новую вкладку, не делая доступность стороннего сервера условием CI.
+    const dest = projects[0].url
+    await page
+      .context()
+      .route(dest, (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
+    const [tab] = await Promise.all([page.waitForEvent('popup'), link.click()])
+    await tab.waitForURL(dest)
+    assert.equal(await tab.evaluate(() => opener === null), true)
+    await tab.close()
+  }
+  await hit(prev)
+  await tick(1.5)
+  await visible(7)
+  if (mobile) await hit(back)
+  else await page.keyboard.press('Escape')
+  await tick(1.5)
+  await by('').waitFor({ state: 'detached' })
+  assert.equal(await trigger.evaluate((el) => document.activeElement === el), true)
+  const end = await snap()
+  assert.ok(
+    end.every((v, n) => Math.abs(v - initial[n]) < 1e-6),
+    JSON.stringify({ initial, end }),
+  )
+  await tick((3 * loop * 3.6) / 80)
+  await hit(trigger)
+  await tick(1.5)
+  await visible(2)
+  await shot('three-laps')
+  await hit(next)
+  await tick(0.36)
+  await page.keyboard.press('Escape')
+  await tick(1.5)
+  await tick((loop * 3.6) / 80)
+  await hit(trigger)
+  await tick(1.5)
+  await visible(4)
+  await page.close()
+  console.log(width, reduced ? 'уменьшенное движение' : 'волна', '16 поворотов, 4 круга, возврат')
+}
+try {
+  await check(false)
+  await check(true)
+  await check(true, true)
+  assert.deepEqual(errors, [])
+} finally {
+  await browser.close()
+}
