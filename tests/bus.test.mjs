@@ -91,7 +91,7 @@ test('MAN · карты кузова, табличка, площадь гран�
   assert.equal(wordmarks, 8)
 })
 
-test('MAN · изгиб панорамного стекла и непрерывность блика на стыках с глянцем', async () => {
+test('MAN · изгиб панорамного стекла, стыки с глянцем и положение дворников', async () => {
   const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + bus.model)
   const nodes = doc.getRoot().listNodes()
   const surface = (node, material) => {
@@ -110,6 +110,15 @@ test('MAN · изгиб панорамного стекла и непрерыв�
   }
   const glass = surface('Windscreen', 'MAN • Панорамное стекло')
   const gloss = surface('Body', 'MAN • Чёрный глянец')
+  // За зоной перекрытия щёток верхняя идёт к входу (+X), нижняя к водителю.
+  const frame = surface('Body', 'Anthracite')
+  for (const side of [-1, 1]) {
+    const blade = frame.points.filter(
+      (p) => p.x * side > 0.4 && p.x * side < 0.55 && p.z < -7.14 && p.y > 1.4 && p.y < 1.7,
+    )
+    assert.ok(blade.length > 0)
+    for (const p of blade) near(p.y, side > 0 ? 1.62 : 1.46, 0.045)
+  }
   // Глубина профиля в метрах. Лучи попадают и между вершинами при смене разбиения.
   const depth = ({ points, indices }, x, y) => {
     const ray = new Ray(new Vector3(x, y, -8), new Vector3(0, 0, 1))

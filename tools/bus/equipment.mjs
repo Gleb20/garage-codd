@@ -6,6 +6,34 @@ const black = 0x141820,
   steel = 0x929193,
   silver = 0xdde1e0
 const transport = [414, 133, 138, 165]
+
+function wiper(add, side) {
+  // На фото анфас слева находится вход (+X), его щётка лежит выше водительской.
+  const height = side > 0 ? 1.62 : 1.465
+  const point = (x, y, d) => [side * x, y, noseDepth(x, y) - d]
+  const pivot = point(0.96, 1.288, 0.057)
+  const joint = point(0.89, T.MathUtils.lerp(1.288, height, 0.17), 0.06)
+  const elbow = point(0.556, height - 0.007, 0.048)
+  add(rod(point(0.96, 1.288, -0.01), pivot, 0.036, 10))
+  add(rod(pivot, joint, 0.021, 6))
+  add(rod(joint, elbow, 0.025, 10, 0.012))
+  add(rod(elbow, point(0.16, height, 0.041), 0.011, 6))
+  add(box(point(0.16, height, 0.033), [0.081, 0.033, 0.044], 0, side * 0.036), 0x303439)
+
+  // От центрального зажима щётка сужается к концам и огибает стекло.
+  const blade = new T.CylinderGeometry(1, 1, 2, 6, 6)
+  const p = blade.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const t = p.getY(i)
+    const radius = 0.013 - 0.008 * Math.abs(t)
+    const x = side * 0.16 + 0.52 * t
+    const y = height - 0.014 * t * t - radius * p.getX(i)
+    p.setXYZ(i, x, y, noseDepth(x, y) - 0.003 - radius * (1 - p.getZ(i)))
+  }
+  blade.computeVertexNormals()
+  add(blade, 0x1d2125)
+}
+
 export function equipment(w) {
   const b = w.body,
     beam = w.node('Beam'),
@@ -88,30 +116,7 @@ export function equipment(w) {
         0xbbcfd5,
         w.metal,
       )
-    const blade = (x, y, d) => [s * x, y, noseDepth(x, y) - d]
-    const dy = s > 0 ? 0 : 0.126
-    add(rod(blade(0.96, 1.296, -0.01), blade(0.96, 1.296, 0.057), 0.038, 12))
-    add(
-      pipe(
-        [
-          blade(0.96, 1.296, 0.054),
-          blade(0.564, 1.497 + dy, 0.047),
-          blade(0.38, 1.501 + dy, 0.036),
-        ],
-        0.016,
-      ),
-    )
-    add(
-      pipe(
-        [
-          blade(0.565, 1.499 + dy, 0.016),
-          blade(0.22, 1.513 + dy, 0.012),
-          blade(-0.34, 1.499 + dy, 0.012),
-        ],
-        0.014,
-      ),
-    )
-    add(rod(blade(0.941, 1.322, 0.041), blade(0.583, 1.52 + dy, 0.043), 0.008))
+    wiper(add, s)
     // Секции повторяют радиус обода маски. Размеры задаются в плоскости XY.
     const wrap = (g, depth, tint, material) => {
       const p = g.attributes.position
