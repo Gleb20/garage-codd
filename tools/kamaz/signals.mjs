@@ -101,7 +101,7 @@ export function signals(w) {
   add(mast, grey, box([0, 1.307, 0.166], [0.282, 0.05, 0.59]))
   add(mast, grey, rod([0, 1.331, 0], [0, 1.396, 0], 0.129, 20))
   add(mast, grey, box([0, 2.207, 0.451], [0.221, 1.931, 0.024]))
-  for (const y of [1.525, 2.819, 3.132]) {
+  for (const y of [1.525, 2.819, 3.04]) {
     add(mast, grey, rod([0, y, 0], [0, y + 0.078, 0], 0.132, 16))
     add(mast, grey, box([0, y, 0.242], [0.152, 0.06, 0.436]))
     for (const s of sides) {
@@ -113,6 +113,15 @@ export function signals(w) {
       )
     }
   }
+  // Виды с крыши и слева показывают отдельную спираль со стороны кунга.
+  // Нижний ввод закреплён на кронштейне, верхний движется вместе с камерой.
+  const socket = w.node('CableSocket', undefined, mast)
+  const offset = 0.178,
+    radius = 0.043,
+    base = 3.153,
+    rest = 0.169,
+    travel = 3.776
+  add(socket, grey, rod([radius, 3.067, offset], [radius, base, offset], 0.014, 8))
   const extend = w.animation('MastLift')
   for (let j = 1; j <= 4; j++) {
     const n = w.node('Stage' + j, [0, 3.12 + j * 0.053, 0], mast),
@@ -129,6 +138,8 @@ export function signals(w) {
     )
     if (j === 4) {
       const head = w.node('MastCamera', undefined, n)
+      add(head, grey, box([radius, 0.055, 0.111], [0.034, 0.028, 0.16]))
+      add(head, grey, rod([radius, -0.01, offset], [radius, 0.045, offset], 0.014, 8))
       add(head, silver, rod([0, -0.015, 0], [0, 0.081, 0], 0.047, 12))
       add(head, grey, box([0, 0.068, 0], [0.422, 0.066, 0.094]))
       add(head, 0xdedede, box([-0.133, 0.128, -0.066], [0.167, 0.131, 0.275]))
@@ -144,20 +155,25 @@ export function signals(w) {
           add(head, silver, rod([x, y, -0.041], [x, y, -0.054], 0.019, 8))
     }
   }
-  const cable = w.node('Spiral', [0, 3.153, 0], mast)
+  const cable = w.node('Spiral', [0, base, offset], mast)
+  const segments = 15 * 12
   const path = Array.from(
-    { length: 121 },
+    { length: segments + 1 },
     (_, i) =>
       new Vector3(
-        0.136 * Math.cos((tau * i) / 8),
-        ((i / 120) * 0.169) / 0.055,
-        0.136 * Math.sin((tau * i) / 8),
+        radius * Math.cos((tau * i) / 12),
+        (i / segments) * (rest + travel),
+        radius * Math.sin((tau * i) / 12),
       ),
   )
   add(
     cable,
-    0x1d4722,
-    new TubeGeometry(new CatmullRomCurve3(path), 120, 0.006, 4).scale(1, 0.055, 1),
+    0x217434,
+    new TubeGeometry(new CatmullRomCurve3(path), segments, 0.0065, 4).scale(
+      1,
+      rest / (rest + travel),
+      1,
+    ),
     w.trim,
   )
   extend(
@@ -165,7 +181,7 @@ export function signals(w) {
     'scale',
     Array.from({ length: 31 }, (_, i) => [
       i * 0.1,
-      [1, 1 + (3.776 * (0.5 - 0.5 * Math.cos((i * Math.PI) / 30))) / 0.169, 1],
+      [1, 1 + (travel * (0.5 - 0.5 * Math.cos((i * Math.PI) / 30))) / rest, 1],
     ]),
   )
 }
