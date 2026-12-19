@@ -258,6 +258,7 @@ export default function Studio({
       if (meter) meter.textContent = kmh
     }
     if (ctrl.frame(dt, sim.road) || moving) invalidate()
+    roadScene.billboard.update(camera, sim.prism)
   }
   useFrame((_, d) => {
     if (state.current?.preview) return state.current.preview.frame(Math.min(0.09, d))

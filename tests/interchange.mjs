@@ -155,6 +155,7 @@ try {
 // общий габарит целого ряда ограждений или деревьев закроет свободный проход.
 function checkSites() {
   const { world, update } = inspectPoer.roadScene
+  const board = inspectPoer.roadScene.billboard.root
   const tiles = world.children.filter((o) => o.userData.sector)
   const [{ prismatron }, { station }, { bridge }] = [1, 2, 5].map((i) => tiles[i].userData.sector)
   function inspect(s, target, check) {
@@ -171,18 +172,48 @@ function checkSites() {
           throw Error('Смещена стоянка')
       }
       if (!mesh.isInstancedMesh) return
+      // Резерв занят самим щитом. Проверяем его габарит отдельно от окружения.
+      const blade = mesh.parent === board
+      if (blade) {
+        if (mesh.name !== 'Тривижн · ламели' || mesh.count !== 40) throw Error('Неверные ламели')
+      }
       const geometry = mesh.geometry
       if (!geometry.boundingBox) geometry.computeBoundingBox()
       const box = geometry.boundingBox.clone()
       for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i, matrix)
         box.copy(geometry.boundingBox).applyMatrix4(matrix.premultiply(mesh.matrixWorld))
-        if (!check(box.min, box.max))
+        if (blade) {
+          const [x, y, z] = board.matrixWorld.elements.slice(12, 15)
+          if (
+            box.min.x < x - 3.015 ||
+            box.max.x > x + 3.015 ||
+            box.min.z < z - 0.14 ||
+            box.max.z > z + 0.05 ||
+            box.min.y < y - 1.501 ||
+            box.max.y > y + 1.501
+          )
+            throw Error('Ламель за пределами рамы')
+        } else if (!check(box.min, box.max))
           throw Error('Занятый резерв s=' + s + ' цель ' + target + ' ' + JSON.stringify(box))
       }
     })
     const expected = target != null || s === station.s ? 1 : 0
     if (nearby !== expected) throw Error('Неверное число стоянок у s=' + s)
+  }
+  if (
+    board.parent !== tiles[1] ||
+    board.position.z !== -prismatron.offset ||
+    board.position.x !== prismatron.x ||
+    board.position.y !== prismatron.y
+  )
+    throw Error('Смещён щит')
+  for (const part of board.children) {
+    if (part.isInstancedMesh) continue
+    part.geometry.computeBoundingBox()
+    const { min: a, max: b } = part.geometry.boundingBox
+    if (a.x < -3.16 || b.x > 3.16 || a.y < -9.2 || b.y > 2.01 || a.z < -1 || b.z > 1)
+      throw Error('Выход за край рамы ' + part.name)
   }
   for (const [index, site] of [
     [1, prismatron],
@@ -200,9 +231,9 @@ function checkSites() {
           (a, b) =>
             a.z > 1 ||
             b.z < -1 ||
-            a.x > x + width / 2 ||
-            b.x < x - width / 2 ||
-            a.y > y + height / 2 ||
+            a.x > x + width / 2 + 0.16 ||
+            b.x < x - width / 2 - 0.16 ||
+            a.y > y + height / 2 + 0.51 ||
             b.y < 0,
         )
       } else {

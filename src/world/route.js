@@ -1,3 +1,4 @@
+import { prismatron } from './prismatron.js'
 import { unpack, parkBounds } from './masks.ts'
 import * as T from 'three'
 import { facade, foliage, sign, parking } from './surfaces'
@@ -144,7 +145,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   const bed = roadbed(m, diff, normal, arm, owned)
   const { night } = bed.lights.uniforms
   const sun = underpass(night, m.lights.irradiance)
-  let water, wake
+  let water, wake, billboard
   const sections = sectors.map((sector) => {
     const k = sector.index
     const part = new T.Group(),
@@ -153,6 +154,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       lot = new T.Group()
     part.userData.sector = sector
     mainline(part, m, sector)
+    if (sector.prismatron) billboard = prismatron(part, night, owned)
     verges(part, m, sector)
     const bank = sector.bridge && banks(part, diff, m, night, waterMaps)
     const paths = interchange(part, m, sector),
@@ -241,6 +243,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   }
   return {
     world,
+    billboard,
     get wake() {
       return wake
     },

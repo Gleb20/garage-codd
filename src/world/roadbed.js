@@ -164,6 +164,18 @@ export function bridgeLight(paths, parent, m) {
   g.lineJoin = 'round'
   g.lineCap = 'round'
   bakeVerge(g, parent, m)
+  // Общая тень плиты, включая прямую и временную обочины.
+  const site = parent.userData.sector?.prismatron
+  if (site) {
+    g.save()
+    g.translate(site.x, -site.offset + 0.28)
+    g.transform(1, 0, -0.746, 0.505, 0, 0)
+    g.filter = 'blur(1px)'
+    g.fillStyle = '#777'
+    g.fillRect(-0.36, 0, 0.72, site.y - 1.8)
+    g.fillRect(-site.width / 2 - 0.15, site.y - 1.83, site.width + 0.3, 3.66)
+    g.restore()
+  }
   const contour = (path, factor, color, blur) => {
     g.filter = blur ? 'blur(' + blur + 'px)' : 'none'
     g.strokeStyle = color
