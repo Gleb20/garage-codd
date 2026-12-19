@@ -43,7 +43,7 @@ test('Оба манёвра на каждом участке и шве коль�
   const departure = arcLength(branch)
   assert.ok(Math.abs(departure - 167.7) < 0.001)
   assert.ok(Math.abs(arrival - 167.724) < 0.001)
-  for (const { chassis } of fleet) {
+  for (const { chassis } of fleet.filter((v) => v.route !== 'water')) {
     for (const { stop, exit, merge } of sectors) {
       for (const lap of [0, loop]) {
         for (const dt of [1 / 120, 1 / 60, 1 / 30, 1 / 24, 0.09]) {

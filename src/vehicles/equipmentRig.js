@@ -6,7 +6,9 @@ export function equipmentRig(model, chassis, mapping, access, beam) {
   const { scene, animations } = model
   const road = rollingRig(model, chassis)
   const turn = steeringWheel(scene)
-  const hubs = ['FL', 'FR'].map((id) => scene.getObjectByName('Steering_' + id))
+  const hubs = (chassis.pivots.length ? ['FL', 'FR'] : []).map((id) =>
+    scene.getObjectByName('Steering_' + id),
+  )
   const clips = {}
   for (const clip of animations) {
     if (['Wheels', 'Steering'].includes(clip.name)) continue

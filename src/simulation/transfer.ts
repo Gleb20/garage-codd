@@ -5,7 +5,9 @@ import { cruise, journey } from './journey.ts'
 import type { Vehicle } from '../vehicles/types.ts'
 import type { Camera } from './traffic.ts'
 
-export type Motion = ReturnType<typeof journey> | ReturnType<typeof cycleJourney>
+import type { voyage } from './voyage.ts'
+export type Motion =
+  ReturnType<typeof voyage> | ReturnType<typeof journey> | ReturnType<typeof cycleJourney>
 
 export function transfer(
   motion: Motion,

@@ -59,7 +59,7 @@ export interface VehicleDefinition {
   indicators?: LampLayout
   runningLights?: LampLayout
   views: Views
-  actionFor?: (part: Object3D) => string | undefined
+  actionFor?: (part: Object3D, hit?: import('three').Vector3) => string | undefined
   highlight?: (part: Object3D, action: string) => boolean
   select?: (action: string, previous: Selection) => Selection | undefined
   detail?: {
@@ -90,6 +90,7 @@ export interface Rig {
 }
 
 export interface Vehicle extends Rig {
+  wake?: import('../world/wake.ts').Wake
   root: Group
   showCrew?: (visibility: number) => void
   indicate?: (side: Indicator | null) => void

@@ -43,10 +43,15 @@ export function bindModel(definition: VehicleDefinition, model: Model) {
   }
 }
 
-export async function loadFleet(definition: VehicleDefinition) {
+export async function loadFleet(
+  definition: VehicleDefinition,
+  loadWake?: () => Promise<import('three').Texture>,
+) {
   const model = await new GLTFLoader().loadAsync(asset(definition.model))
   try {
-    return bindModel(definition, model)
+    const rig = bindModel(definition, model)
+    const wakeMap = definition.route === 'water' && loadWake ? await loadWake() : undefined
+    return { ...rig, wakeMap }
   } catch (error) {
     disposeModel(model.scene)
     throw error

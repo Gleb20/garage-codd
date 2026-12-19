@@ -717,6 +717,15 @@ dialog::backdrop {
     width: auto;
     gap: 10px;
   }
+  /* Четыре ряда в портрете. Для более длинного списка остаётся прокрутка. */
+  .fleet:has(> :nth-child(7)) img {
+    max-height: clamp(54px, calc((100dvh - var(--top) - var(--bottom) - 332px) / 4), 108px);
+    object-fit: contain;
+    margin-bottom: 2px;
+  }
+  .fleet:has(> :nth-child(7)) button {
+    padding-bottom: 8px;
+  }
   @media (prefers-reduced-motion: no-preference) {
     :is(.catalog, .equipment)[open] {
       animation: rise 0.2s ease-out;

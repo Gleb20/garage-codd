@@ -99,7 +99,7 @@ function clearance(path, halfWidth, halfLength, tireEnvelope) {
 // Сохраняем контрольный прямоугольник 7,7 × 2,8 м. Для реальных GLB учитываем
 // больший из двух свесов и выступы с обеих сторон относительно центра вращения.
 const envelopes = [['7.7 × 2.8', 1.4, 3.85]]
-for (const model of fleet) {
+for (const model of fleet.filter((v) => v.route !== 'water')) {
   const [id, car] = await geometry(model)
   const envelope = new Box3().setFromObject(car.root, true)
   if (id === 'moto') {

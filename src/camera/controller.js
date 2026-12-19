@@ -1,3 +1,5 @@
+import { bridge } from '../world/river.ts'
+import { boatView, inCabin, riverEye } from './boat.ts'
 import { frameView } from './views.ts'
 import { liftView, ridingView } from './transfer.ts'
 import { block } from '../world/ring.ts'
@@ -24,6 +26,8 @@ export function cameraRig(ctrl, camera, size, cameras) {
   let aerial,
     length = 5.31,
     cycle = false,
+    afloat = false,
+    riverX = 0,
     heading = 0
   let leavingCabin = false
   let seated = false,
@@ -65,9 +69,12 @@ export function cameraRig(ctrl, camera, size, cameras) {
     const gaze = camera.quaternion.clone()
     seated = false
     const door = cameras[name]?.door
+    const wheelhouse = afloat && inCabin(name)
+    const cutaway = afloat && (wheelhouse || leaving || inCabin(current))
+    if (afloat && canvas.style) canvas.style.opacity = ''
     const inside = name === 'cabin' || door !== undefined
     const exit = leaving ? cameras[current]?.door : undefined
-    ctrl.enabled = !exchanging && !leaving && !inside
+    ctrl.enabled = !exchanging && !leaving && !inside && !wheelhouse
     release()
     if (name === 'exchange' || name === 'overtake') pairScale = scale
     const previous = current
@@ -80,18 +87,23 @@ export function cameraRig(ctrl, camera, size, cameras) {
     const from = orient(),
       start = ctrl.target.clone()
     const resolve = () =>
-      name === 'lift'
-        ? liftView(size, length, cycle)
-        : cycle && (name === 'drive' || name === 'home' || name === 'boarding')
-          ? ridingView(size, cameras, name)
-          : frameView(name, cameras, size, scale, raise, opening)
+      afloat
+        ? boatView(name, cameras, size, heading, opening, riverX)
+        : name === 'lift'
+          ? liftView(size, length, cycle)
+          : cycle && (name === 'drive' || name === 'home' || name === 'boarding')
+            ? ridingView(size, cameras, name)
+            : frameView(name, cameras, size, scale, raise, opening)
     const tangent = cycle && (name === 'drive' || name === 'lift')
     const initialHeading = tangent ? heading : 0
     let to = resolve()
     let prevFov = camera.fov
     let prevShift = camera.view?.offsetY / camera.view?.fullHeight || 0
     let az = wrap(to.azimuth + initialHeading - from.theta)
-    const duration = seconds ?? (inside || leaving ? 1.28 : 0.56 + 0.2 * Math.abs(az))
+    const duration =
+      seconds ??
+      (cutaway ? 0.48 : undefined) ??
+      (inside || leaving ? 1.28 : 0.56 + 0.2 * Math.abs(az))
     const moving = ['merge', 'return', 'depart'].includes(name)
     ctrl.minDistance = 0.36
     const side = (leaving ? to.azimuth : from.theta) < 0 ? -1 : 1
@@ -139,6 +151,10 @@ export function cameraRig(ctrl, camera, size, cameras) {
         }
         az = wrap(to.azimuth + initialHeading - from.theta)
       } else time = motion.matches ? duration : time + dt
+      if (afloat && name === 'drive') {
+        to = resolve()
+        az += wrap(to.azimuth - from.theta - az)
+      }
       const { radius, fov, offset, target: end } = to
       const u = Math.min(time / duration, 1),
         t = u * u * u * (10 + u * (6 * u - 15))
@@ -149,7 +165,14 @@ export function cameraRig(ctrl, camera, size, cameras) {
       const dolly = cycle ? 0.26 : push ? -1.35 : moving ? 1.62 : 1.35
       const field = MathUtils.lerp(prevFov, fov, t) + (push ? arc * 12 : 0),
         shift = MathUtils.lerp(prevShift, offset, t)
-      if (path) {
+      if (cutaway) {
+        const closed = u >= 0.5
+        if (canvas.style)
+          canvas.style.opacity = String(
+            instant || motion.matches ? 1 : MathUtils.smoothstep(Math.abs(u - 0.5), 0.09, 0.5),
+          )
+        if (closed) place(to.azimuth, Math.PI / 2 - to.elevation, radius, end, fov, offset)
+      } else if (path) {
         place(to.azimuth, Math.PI / 2 - to.elevation, radius, end, field, shift)
         const look = camera.quaternion.clone()
         path.curve.getPoint(t, camera.position)
@@ -202,6 +225,12 @@ export function cameraRig(ctrl, camera, size, cameras) {
           field,
           shift,
         )
+      if (u === 1 && wheelhouse) {
+        seated = true
+        const e = new Euler().setFromQuaternion(camera.quaternion, 'YXZ')
+        yaw = e.y
+        pitch = e.x
+      }
       if (u === 1 && inside) {
         seated = true
         yaw = door === undefined ? 0 : to.azimuth
@@ -212,7 +241,9 @@ export function cameraRig(ctrl, camera, size, cameras) {
         driveRadius = radius
         tracking = name === 'merge' || name === 'depart'
         flight = null
-        follow = tangent || ((name === 'drive' || name === 'return') && !motion.matches)
+        follow = afloat
+          ? name === 'drive'
+          : tangent || ((name === 'drive' || name === 'return') && !motion.matches)
         ctrl.minDistance = inside ? 0.36 : 0.52
       }
     }
@@ -243,6 +274,9 @@ export function cameraRig(ctrl, camera, size, cameras) {
   focus('drive', true)
   return {
     focus,
+    cover(opacity) {
+      if (canvas.style) canvas.style.opacity = String(1 - opacity)
+    },
     get reducedMotion() {
       return motion.matches
     },
@@ -269,7 +303,10 @@ export function cameraRig(ctrl, camera, size, cameras) {
     flyover(view) {
       aerial = view
     },
-    vehicle(len, h, views, riding = false, rotation = 0) {
+    vehicle(len, h, views, riding = false, rotation = 0, water = false) {
+      afloat = water
+      ctrl.maxDistance = water ? 16 : 44
+      if (canvas.style) canvas.style.opacity = ''
       length = len
       cycle = riding
       heading = rotation
@@ -293,10 +330,17 @@ export function cameraRig(ctrl, camera, size, cameras) {
         paintFlight()
         return true
       }
+      if (afloat && road) {
+        heading = road.yaw
+        riverX = road.x
+      }
       if (cycle && road) heading += wrap(road.yaw - heading)
-      if (motion.matches && !cycle) follow = tracking = false
+      if (motion.matches && !cycle && !afloat) follow = tracking = false
       if (flight) flight(dt)
-      else if (tracking && road) {
+      else if (afloat && follow) {
+        const v = boatView('drive', cameras, size, heading, undefined, road.x)
+        place(v.azimuth, Math.PI / 2 - v.elevation, v.radius, v.target, v.fov, v.offset)
+      } else if (tracking && road) {
         const pose = orient(),
           view = cameras[current]
         const yaw = road.yaw
@@ -362,6 +406,10 @@ export function cameraRig(ctrl, camera, size, cameras) {
           (narrow ? 0.055 : 0.051) - 0.095 * facing - 0.09 * crane,
         )
       } else if (!seated) ctrl.update()
+      if (afloat && road && !seated) {
+        riverEye(camera.position, road.x, bridge.s - road.s, true)
+        camera.lookAt(ctrl.target)
+      }
       return !!flight
     },
     dispose() {

@@ -1,3 +1,5 @@
+import { voyage } from './voyage.ts'
+import { riverTransfer } from './riverTransfer.ts'
 import { journey, type RoadMode } from './journey.ts'
 import { vehicleById, type VehicleId } from '../vehicles/registry.ts'
 import { cycleJourney, standTime } from './cycle.ts'
@@ -13,7 +15,15 @@ export interface Camera {
   readonly inRoom?: boolean
   exchange(active: boolean): void
   focus(name: string, instant?: boolean, seconds?: number): void
-  vehicle(length: number, height: number, views?: Views, cycle?: boolean, yaw?: number): void
+  vehicle(
+    length: number,
+    height: number,
+    views?: Views,
+    cycle?: boolean,
+    yaw?: number,
+    water?: boolean,
+  ): void
+  cover?(opacity: number): void
   flyover?(frame?: ReturnType<typeof flyover>['frame']): void
 }
 type Garage = Partial<Record<VehicleId, Vehicle>>
@@ -45,9 +55,14 @@ export function traffic(
   notify: (mode: Mode, id: VehicleId) => void,
 ) {
   const isCycle = (id: VehicleId) => vehicleById[id]?.route === 'cycle'
-  let motion: Motion = isCycle(initial) ? cycleJourney() : journey()
+  const water = (id: VehicleId) => vehicleById[id]?.route === 'water'
+  let motion: Motion = water(initial)
+    ? voyage(cars[initial]!, camera)
+    : isCycle(initial)
+      ? cycleJourney()
+      : journey()
   let road = motion.road
-  let crossing: ReturnType<typeof transfer> | undefined
+  let crossing: ReturnType<typeof transfer> | ReturnType<typeof riverTransfer> | undefined
   let origin: { x: number; s: number } | undefined
   let current = initial
   let phase: Mode | undefined
@@ -77,6 +92,7 @@ export function traffic(
 
   function followRamp(req: Request) {
     status(road.mode)
+    if (water(current)) return
     if (isCycle(current)) {
       if (road.mode === 'enter' && road.remaining < 2.45 && !chasing) {
         camera.focus('boarding', false, 1.64)
@@ -113,7 +129,16 @@ export function traffic(
       }
       swap = { id: req.id, next, time: 0, incoming: stagingDistance, outgoing: 0, focused: false }
       camera.exchange(true)
-      if (isCycle(current) !== isCycle(req.id)) {
+      if (water(current) || water(req.id)) {
+        crossing = riverTransfer(
+          motion,
+          car,
+          next,
+          water(req.id),
+          isCycle(current) || isCycle(req.id),
+          camera,
+        )
+      } else if (isCycle(current) !== isCycle(req.id)) {
         crossing = transfer(motion, car, next, isCycle(req.id), camera)
       } else {
         camera.vehicle(Math.max(car.length, next.length), Math.max(car.height, next.height))
@@ -172,6 +197,7 @@ export function traffic(
   function frame(dt: number, req: Request, active: EquipmentState) {
     const car = cars[current]!
     const cycle = isCycle(current)
+    if ('target' in motion && road.mode !== 'park' && !swap) motion.target(req.park)
     const delta = motion.step(dt, car.wheelbase)
     const parked = road.mode === 'park'
     const changing = current !== req.id || !!swap
@@ -183,7 +209,9 @@ export function traffic(
       if (cycle) car.support?.(road.mode === 'enter' ? fade(road.remaining - fadeSeconds) : 1)
     } else {
       // Время до выезда обратимо, если во время посадки снова выбрали осмотр.
-      const leaving = changing ? !!cars[req.id] && !cycle && !isCycle(req.id) : !req.park
+      const leaving = changing
+        ? !!cars[req.id] && !cycle && !isCycle(req.id) && !water(current) && !water(req.id)
+        : !req.park
       const ready = leaving && car.closed?.() !== false
       boarding = Math.max(
         0,
@@ -192,7 +220,7 @@ export function traffic(
       car.showCrew?.(fade(boarding))
       if (cycle) car.support?.(fade(boarding - fadeSeconds))
     }
-    car.root.rotation.y = road.yaw
+    if (!water(current)) car.root.rotation.y = road.yaw
     car.steer?.(road.turn, road.speed, dt)
     if (road.mode === 'enter' || road.mode === 'leave') followRamp(req)
     else if (changing) exchange(dt, delta, req, car, parked)
@@ -200,13 +228,18 @@ export function traffic(
       if (car.closed?.() === false) {
         status('closing')
         if (camera.inRoom) camera.focus('home', false, 0.78)
-        else if (focused !== req) camera.focus(cycle ? 'boarding' : 'rear')
+        else if (focused !== req)
+          camera.focus(water(current) ? 'home' : cycle ? 'boarding' : 'rear')
         focused = req
       } else if (
         parked &&
         (car.showCrew || cycle) &&
         boarding < fadeSeconds + (cycle ? standTime : 0)
       ) {
+        if (water(current) && focused !== req) {
+          camera.focus('home', false, 0.48)
+          focused = req
+        }
         if (cycle && focused !== req) {
           camera.focus('boarding', false, 0.42)
           focused = req
@@ -216,7 +249,8 @@ export function traffic(
         motion.begin(current === 'bus')
         chasing = false
         status(road.mode)
-        if (cycle) camera.focus('drive', false, 1.25)
+        if (water(current)) camera.focus('drive', false, 1.14)
+        else if (cycle) camera.focus('drive', false, 1.25)
         else camera.focus(parked ? 'depart' : 'approach', false, parked ? 2.36 : 0.88)
         focused = undefined
       }
@@ -231,9 +265,15 @@ export function traffic(
     // Обе лампы мигают по времени манёвра, включая прямые и контрруление.
     car.indicate?.(Math.floor(road.elapsed / 0.36) % 2 === 0 ? road.indicator : null)
     if ((!swap || crossing) && car === cars[current] && delta > 0) car.roll(delta)
-    return animating || phase !== 'park' || boarding > 0
+    return water(current) || animating || phase !== 'park' || boarding > 0
   }
   return {
+    get station() {
+      return crossing?.destination.road.station ?? road.station
+    },
+    get boat() {
+      return 'pose' in motion ? motion.pose : undefined
+    },
     get road() {
       return crossing?.landing ? crossing.destination.road : road
     },

@@ -24,6 +24,7 @@ export function fleetSession({ mount, selected, load = loadFleet }: Options) {
     if (!car) return
     delete vehicles[id]
     car.dispose()
+    car.wakeMap?.dispose()
     disposeModel(car.group)
   }
 
@@ -31,6 +32,7 @@ export function fleetSession({ mount, selected, load = loadFleet }: Options) {
     try {
       vehicles[id] = mount(car)
     } catch (error) {
+      car.wakeMap?.dispose()
       disposeModel(car.group)
       throw error
     }
@@ -40,6 +42,7 @@ export function fleetSession({ mount, selected, load = loadFleet }: Options) {
     try {
       const car = await load(vehicleById[id])
       if (disposed || wanted !== id) {
+        car.wakeMap?.dispose()
         disposeModel(car.group)
         return
       }

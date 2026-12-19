@@ -4,6 +4,7 @@ import { EquipmentCard } from './EquipmentCard.tsx'
 import { Panel } from './Panel.tsx'
 import { Route, List, Scan, Rotate3d } from 'lucide-react'
 
+const afloat = { drive: 'На реке', enter: 'К пирсу', leave: 'Отход', closing: 'Готовимся к отходу' }
 const status = {
   drive: 'МКАД',
   enter: 'На стоянку',
@@ -72,7 +73,9 @@ export function Hud({ controls, speedRef }) {
       <div className="roadbar" hidden={!ok}>
         <div className="mode" hidden={stopped}>
           <span aria-live="polite">
-            {model.route === 'cycle' && mode === 'drive' ? 'Велодорожка' : status[mode]}
+            {model.route === 'cycle' && mode === 'drive'
+              ? 'Велодорожка'
+              : (model.route === 'water' && afloat[mode]) || status[mode]}
           </span>
           <span className="speed" hidden={!moving}>
             {' '}
@@ -106,7 +109,7 @@ export function Hud({ controls, speedRef }) {
           onClick={() => drive(!park)}
         >
           {park ? <Route /> : <Scan />}
-          {park ? (model.route === 'cycle' ? 'В путь' : 'На МКАД') : 'Осмотреть'}
+          {park ? (model.route !== 'road' ? 'В путь' : 'На МКАД') : 'Осмотреть'}
         </button>
       </div>
       {list && (

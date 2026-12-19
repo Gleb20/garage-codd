@@ -147,7 +147,9 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
   const bicycle = definition.route === 'cycle'
   const contact = car.riderFrame && shadow.isCanvasTexture ? shadeFloor(true, bicycle) : shadow
   const floor = prepare(group, length, height, width, contact)
-  const undo = [floor.dispose]
+  const afloat = definition.route === 'water'
+  if (afloat) floor.dispose()
+  const undo = afloat ? [] : [floor.dispose]
   if (contact !== shadow) undo.push(() => contact.dispose())
   let clear
   function dispose() {
@@ -197,6 +199,7 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
           if (!bicycle) car.support?.(value)
         }),
       steer(angle, speed, dt) {
+        if (afloat) driver?.balance(floor.root.rotation.z, floor.root.rotation.x)
         car.steer?.(angle, speed, dt)
         if (bicycle) {
           velocity = speed ?? 0

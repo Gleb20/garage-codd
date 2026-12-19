@@ -241,7 +241,24 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   }
   return {
     world,
-    wake,
+    get wake() {
+      return wake
+    },
+    attachWake(map, beam) {
+      const trail = createWake(map, waterMaps[0], water.dusk, beam)
+      sections.find((v) => v.sector.bridge).part.add(trail.mesh)
+      wake = trail
+      return {
+        wake,
+        dispose() {
+          trail.reset()
+          trail.mesh.removeFromParent()
+          trail.mesh.material.dispose()
+          trail.mesh.geometry.dispose()
+          if (wake === trail) wake = undefined
+        },
+      }
+    },
     setNight,
     get night() {
       return night.value

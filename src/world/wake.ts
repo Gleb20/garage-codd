@@ -13,7 +13,8 @@ import {
 } from 'three'
 import { bridge } from './river.ts'
 
-// Пятикратный габарит исходника из проверки просвета. На этапе 20 подставить ширину по ватерлинии.
+export type Wake = ReturnType<typeof createWake>
+// Полный габарит диагностического пролёта. В рейсе передаём ширину по ватерлинии.
 export const patrolEnvelope = { length: 11.34, beam: 2.95, height: 4.98 }
 export const wakeLifetime = 5
 const capacity = 66 // до 12 отсчётов/с, текущая корма и запас

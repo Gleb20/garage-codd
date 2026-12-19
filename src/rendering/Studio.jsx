@@ -124,7 +124,20 @@ export default function Studio({
     const shadow = shadeFloor()
     const mirror = reflections(gl, scene, parent)
     const fleet = fleetSession({
-      mount: (car) => mountVehicle(car, parent, roadScene, mirror, shadow),
+      load: (model) => loadFleet(model, () => new T.TextureLoader().loadAsync(wake)),
+      mount: (car) => {
+        const rig = mountVehicle(car, parent, roadScene, mirror, shadow)
+        if (!car.wakeMap) return rig
+        const trail = roadScene.attachWake(car.wakeMap, patrol.beam)
+        return {
+          ...rig,
+          wake: trail.wake,
+          dispose() {
+            trail.dispose()
+            rig.dispose()
+          },
+        }
+      },
       selected,
     })
     const { vehicles } = fleet
@@ -235,7 +248,7 @@ export default function Studio({
     const { speed: velocity } = sim.road
     const { s, x } = sim.origin ?? sim.road
     if (!ctrl.reducedMotion) state.current.seconds += dt
-    roadScene.update(s, x, velocity, sim.road.station, state.current.seconds)
+    roadScene.update(s, x, velocity, sim.station, state.current.seconds)
     if (roadScene.night) roadScene.lightCars(fleet.vehicles)
     mirror.update(sim.road.mode === 'park', movie, reflective(fleet.vehicles))
     const kmh = Math.round(velocity * 3.6)
@@ -248,7 +261,7 @@ export default function Studio({
   }
   useFrame((_, d) => {
     if (state.current?.preview) return state.current.preview.frame(Math.min(0.09, d))
-    if (!movie) advance(Math.min(0.09, d), request, active)
+    if (!movie && !document.hidden) advance(Math.min(0.09, d), request, active)
     const place = hotspotRef.current
     if (!place) return
     const sim = state.current?.sim

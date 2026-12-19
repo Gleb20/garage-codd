@@ -35,5 +35,5 @@ export function pointAtHit(model: VehicleDefinition, object: Object3D, hit: Vect
         return id
     }
   }
-  return model.actionFor?.(object)
+  return model.actionFor?.(object, hit)
 }

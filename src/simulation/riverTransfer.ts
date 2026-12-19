@@ -1,0 +1,133 @@
+import { MathUtils, Vector3 } from 'three'
+import { liftView, flightPlan } from '../camera/transfer.ts'
+import { boatView, riverEye } from '../camera/boat.ts'
+import { bridge } from '../world/river.ts'
+import { relativeZ, halfBlock } from '../world/ring.ts'
+import { voyage } from './voyage.ts'
+import { cycleSpeed, cycleJourney } from './cycle.ts'
+import { cruise, journey } from './journey.ts'
+import type { Vehicle } from '../vehicles/types.ts'
+import type { Camera } from './traffic.ts'
+import type { Motion } from './transfer.ts'
+
+const { lerp, smootherstep: smooth } = MathUtils
+export function riverTransfer(
+  motion: Motion,
+  car: Vehicle,
+  next: Vehicle,
+  toWater: boolean,
+  bike: boolean,
+  camera: Camera,
+) {
+  const parked = motion.road.mode === 'park'
+  const view = parked ? 'home' : 'drive'
+  const land = toWater ? car : next,
+    boat = toWater ? next : car
+  const lead = toWater && !bike ? flightPlan(motion.road, true).lead : 1.28
+  const distance = Math.abs(relativeZ(motion.road.s, bridge.s))
+  const span = 5.1 + (bike ? 2.45 : distance / 232)
+  const end = lead + span + 1.08
+  const duration = camera.reducedMotion ? 0 : end
+  const destination = toWater
+    ? voyage(next, camera, parked, parked ? 0 : 27 - duration)
+    : bike
+      ? cycleJourney(parked ? 0 : -14 - cycleSpeed * duration, parked)
+      : journey(bridge.s + halfBlock + (parked ? 0 : 12 - cruise * duration), parked)
+  const ground = toWater ? motion.road : destination.road,
+    water = toWater ? destination.road : motion.road
+  // Разворачиваем координату кольца один раз. Иначе при пересечении
+  // противоположной плиты меняется знак кратчайшей дуги посреди полёта.
+  let outlet: number | undefined
+  const center = ground.s - relativeZ(ground.s, bridge.s)
+  let turn = 0,
+    time = 0,
+    landing = false
+  if (duration) camera.focus(toWater ? 'lift' : view, false, 1.28)
+  next.showCrew?.(parked ? 0 : 1)
+  next.support?.(parked ? 0 : 1)
+  function step(dt: number) {
+    const instant = camera.reducedMotion
+    time = instant ? end : Math.min(end, time + dt)
+    const road = destination.road
+    const delta = destination.step(instant ? 0 : dt, next.wheelbase)
+    if (!toWater) next.root.rotation.y = road.yaw
+    next.steer?.(road.turn, road.speed, dt)
+    next.roll(delta)
+    const t = MathUtils.clamp((time - lead) / span, 0, 1)
+    const u = toWater ? t : 1 - t
+    const across = smooth(u, 0.17, 0.57)
+    const open = smooth(u, 0.46, 0.66)
+    const dive = smooth(u, 0.69, 1)
+    // Подъём над своей полосой, пролёт над настилом, спуск за устоем.
+    // Выбор ближайшего края фиксируем при отрыве. Судно продолжает движение.
+    if (time >= lead && outlet === undefined)
+      outlet = !toWater && water.x < (bridge.minX + bridge.maxX) / 2 ? -64 : 32
+
+    const origin = {
+      x: lerp(lerp(lerp(ground.x, -6, across), outlet ?? 32, open), water.x, dive),
+      s: lerp(lerp(ground.s, center, across), center + (water.s - bridge.s), dive),
+    }
+    for (const [vehicle, state] of [
+      [boat, water],
+      [land, ground],
+    ] as const) {
+      const z = relativeZ(origin.s, state.s)
+      if (vehicle === land) vehicle.root.position.set(0, 0, 0)
+      vehicle.root.position.x += state.x - origin.x
+      vehicle.root.position.z += z
+      vehicle.root.visible = Math.abs(z) < 355
+    }
+    if (time >= lead + span) {
+      if (!landing || instant) {
+        landing = true
+        camera.flyover?.()
+        camera.vehicle(next.length, next.height, next.views, !toWater && bike, road.yaw, toWater)
+        if (!instant && !toWater) camera.focus('lift', true)
+        camera.focus(view, instant || toWater, 1.08)
+      }
+    } else if (time >= lead)
+      camera.flyover?.((size) => {
+        const a = liftView(size, land.length, bike)
+        const b = boatView(view, boat.views, size, water.yaw, undefined, water.x)
+        const rise = smooth(u, 0, 0.235)
+        const lower = smooth(u, 0.59, 0.79)
+        const descent = toWater ? smooth(u, 0.66, 0.97) : smooth(u, 0.53, 0.74)
+        const aim = a.target
+          .clone()
+          .lerp(new Vector3(0, 0, 0), rise)
+          .lerp(b.target, lower)
+        const angle = a.azimuth + (bike ? ground.yaw : 0)
+        const deltaYaw = b.azimuth - angle - turn
+        turn += Math.atan2(Math.sin(deltaYaw), Math.cos(deltaYaw))
+        const az = angle + turn * smooth(u, 0.18, 0.79)
+        const radius = lerp(
+          lerp(a.radius * Math.cos(a.elevation), 12, rise),
+          b.radius * Math.cos(b.elevation),
+          lower,
+        )
+        const top =
+          22 + Math.min(56, Math.abs(center - ground.s) * 0.097) * Math.sin(Math.PI * across)
+        const y = lerp(
+          lerp(a.target.y + a.radius * Math.sin(a.elevation), top, rise),
+          b.target.y + b.radius * Math.sin(b.elevation),
+          descent,
+        )
+        const eye = new Vector3(aim.x + radius * Math.sin(az), y, aim.z + radius * Math.cos(az))
+        if (u > 0.57) riverEye(eye, origin.x, center - origin.s)
+        return {
+          eye,
+          aim,
+          fov: lerp(lerp(a.fov, 54, rise), b.fov, lower),
+          shift: lerp(a.offset, b.offset, lower),
+        }
+      })
+    return { origin, complete: time === end }
+  }
+  return {
+    destination,
+    step,
+    get landing() {
+      return landing
+    },
+  }
+}

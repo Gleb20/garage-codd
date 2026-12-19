@@ -2,7 +2,7 @@ import { MathUtils } from 'three'
 import { berth, bridge } from '../world/river.ts'
 
 // Местные X,Z плиты 5. Нос исходника вдоль +Z, ноль курса — восток.
-// Ось вращения на ватерлинии. Посадка и масштаб примерочные.
+// Ось вращения на ватерлинии. Масштаб оценочный, сечение проверено на поставке.
 export const patrol = { scale: 5, waterline: 0.55, stern: 5.03, beam: 2.28 }
 const cruise = 5.5,
   slow = 3.2

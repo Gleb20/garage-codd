@@ -1,0 +1,53 @@
+import { equipmentRig } from '../equipmentRig.js'
+
+const roles = {
+  Skipper: 'seat',
+  Rescue: 'rescue',
+  Projector: 'search',
+  Radar: 'radar',
+  WiperPort: 'wipers',
+  WiperStarboard: 'wipers',
+  Windshield: 'wipers',
+  Sidelights: 'navigation',
+  Console: 'helm',
+  Windows: 'helm',
+  SteeringWheel: 'helm',
+  Cover: 'jet',
+  Jet: 'jet',
+  Saloon: 'saloon',
+}
+export function actionFor(obj, hit) {
+  for (let o = obj; o; o = o.parent)
+    if (Object.hasOwn(roles, o.name)) {
+      if (hit && o.name === 'Windows') {
+        const { x, z } = o.worldToLocal(hit.clone())
+        if (z > -0.32) return 'seat'
+        if (x < 0 && z > -1.9) return 'saloon'
+      }
+      return roles[o.name]
+    }
+}
+export function katerRig(model, chassis) {
+  const rig = equipmentRig(model, chassis, { Sweep: 'wipers', Search: 'search' }, {})
+  const lit = new Set(),
+    lens = new Set()
+  model.scene.traverse((o) => {
+    if (!o.isMesh) return
+    if (['Port', 'Starboard', 'White', 'Screen'].includes(o.material.name)) lit.add(o.material)
+    if (o.material.name === 'Lens') lens.add(o.material)
+  })
+  return {
+    ...rig,
+    mount: undefined,
+    setNight(on) {
+      for (const m of lit)
+        m.emissive.copy(m.color).multiplyScalar(on ? (m.name === 'Screen' ? 1 : 3.4) : 0)
+    },
+    step(dt, active) {
+      const moving = rig.step(dt, active)
+      const glow = Math.min(1, rig.clips.Search.t * 4)
+      for (const m of lens) m.emissive.setRGB(3 * glow, 2.85 * glow, 2.35 * glow)
+      return moving
+    },
+  }
+}

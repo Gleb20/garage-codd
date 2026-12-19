@@ -233,6 +233,12 @@ export function createCrew(seat: Seat, gripTilt = 0, frame?: Object3D) {
     root,
     turn,
     pedal,
+    balance(roll: number, pitch: number) {
+      if (seat.hat !== 'tricorn') return
+      chest.rotation.set((seat.lean ?? 0) - pitch * 0.42, 0, -roll * 0.56, 'ZXY')
+      head.quaternion.copy(chest.quaternion).invert()
+      posed = false
+    },
     ride: contacts ? ride : undefined,
     show(value: number) {
       root.visible = value > 0
