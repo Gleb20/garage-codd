@@ -22,7 +22,7 @@ function donor(w, geom, mat, i) {
     if ([18, 20, 21, 22, 24, 25, 26].includes(i)) continue
     if (i === 19 && y > 2.91) continue
     if (i === 1 && z > -1.05) continue
-    if (i === 0 && z > -1.05 && z < 3.41 && !(y <= 0.811 && z > 2.18)) continue
+    if (i === 0 && z > -1.05 && z < 3.41) continue
     if ([3, 4, 5, 10, 11, 13, 14].includes(i) && z > -1.05) continue
     if (i === 6 && z > -1.05 && y > 1.26) continue
     if (i === 6 && z > -1.57 && y > 2.99) continue

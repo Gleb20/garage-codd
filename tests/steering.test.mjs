@@ -10,7 +10,7 @@ const columns = {
   poer: [0.359, 1, 722, 79074],
   moskvich: [0.505, 1, 3088, 68997],
   bus: [1, 0.48, 1452, 78032],
-  kamaz: [1, 0.325, 1523, 74270],
+  kamaz: [1, 0.325, 1523, 74827],
 }
 for (const definition of fleet) {
   test(definition.title + ' · поворот ступиц и качение на настоящей GLB', async () => {

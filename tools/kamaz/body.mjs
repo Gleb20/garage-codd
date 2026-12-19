@@ -19,6 +19,98 @@ const rescue = [2.72, 3.461, 1.313, 1.891],
 const port = [-0.984, -0.621, 0.86, 1.174],
   fuel = [0.102, 0.448, 0.86, 1.174]
 
+// Один вырез для настила, плиты пола и двух ниш над задней осью.
+const arch = [1.035, 2.63, 0.55, 1.463]
+const [nose, tail, sill, crown] = arch
+const inner = 0.712
+export const floorPanels = [
+  [-1.217, 0.541, -1.276, nose],
+  [0.541, 1.134, -1.274, -1.142],
+  [0.541, 1.134, -0.271, nose],
+  [-0.04 - inner, -0.04 + inner, nose, tail],
+  [-1.217, 1.134, tail, 3.579],
+].map(([l, r, a, b]) => [(l + r) / 2, (a + b) / 2, r - l, b - a])
+
+// Цельный гнутый подкрылок. В сечении ZY верх короба служит основанием компрессора.
+function wheelhouse(w, hull, coat, s) {
+  function sheet(points, start, end, color, material = w.trim) {
+    const profile = new Shape()
+    for (const [i, [z, y]] of points.entries()) {
+      if (i) profile.lineTo(z, y)
+      else profile.moveTo(z, y)
+    }
+    profile.closePath()
+    const g = new ExtrudeGeometry(profile, { depth: end - start, bevelEnabled: false })
+      .rotateY(-Math.PI / 2)
+      .translate(-0.04 + (s > 0 ? end : -start), 0, 0)
+    w.paint(hull, material, color, g)
+  }
+  const lip = [
+    [nose, sill],
+    [nose, 1.128],
+    [nose + 0.336, crown],
+    [tail - 0.336, crown],
+    [tail, 1.128],
+    [tail, sill],
+  ]
+  const liner = [
+    [nose + 0.03, sill],
+    [nose + 0.03, 1.105],
+    [nose + 0.344, 1.405],
+    [tail - 0.344, 1.405],
+    [tail - 0.03, 1.105],
+    [tail - 0.03, sill],
+  ]
+  sheet(
+    [[nose, sill], [nose, 1.4335], [tail, 1.4335], [tail, sill], ...liner.slice().reverse()],
+    inner,
+    1.178,
+    0x15191c,
+  )
+  sheet(
+    [
+      [nose, 0.758],
+      [nose, 1.4335],
+      [tail, 1.4335],
+      [tail, 0.758],
+    ],
+    inner,
+    inner + 0.026,
+    0x11161a,
+  )
+  sheet([...lip, ...liner.slice().reverse()], 1.178, 1.232, 0x262b2c)
+  const flange = [
+    [nose - 0.032, sill],
+    [nose - 0.032, 1.142],
+    [nose + 0.323, crown + 0.032],
+    [tail - 0.323, crown + 0.032],
+    [tail + 0.032, 1.142],
+    [tail + 0.032, sill],
+  ]
+  sheet([...flange, ...lip.slice().reverse()], 1.23, 1.235, green, coat)
+  // Брызговик идёт вниз и назад от прижимной планки, за плоскостью проёма.
+  const x = -0.04 + s * 0.975
+  w.paint(hull, w.trim, 0x232629, box([x, 0.429, tail + 0.026], [0.488, 0.407, 0.016], -0.215))
+  w.paint(hull, w.metal, 0x494e50, box([x, 0.597, tail - 0.025], [0.489, 0.056, 0.021]))
+  for (const z of [nose, tail]) {
+    const d = z === nose ? 1 : -1
+    for (const [dz, y] of [
+      [-0.016, 0.624],
+      [-0.016, 1.1],
+      [0.146, 1.296],
+      [0.354, 1.479],
+    ]) {
+      const centre = z + d * dz
+      w.paint(
+        hull,
+        w.metal,
+        edge,
+        rod([-0.04 + s * 1.235, y, centre], [-0.04 + s * 1.239, y, centre], 0.007, 6),
+      )
+    }
+  }
+}
+
 function swing(w, name, origin, axis, angle, clip, time = 1.36) {
   const n = w.mesh(name, origin)
   clip(
@@ -90,7 +182,7 @@ export function workshopBody(w) {
     const openings = right
       ? [entry, air, rescue, locker, fuel]
       : [win, power, locker, port, fuel.map((v, i) => (i < 2 ? v - 0.53 : v))]
-    const arch = [1.035, 2.63, 0.55, 1.463]
+    wheelhouse(w, hull, coat, s)
     wallPanel(hull, x - s * 0.025, front, back, 0.55, 3.253, [...openings, arch])
     for (const sign of sides) {
       const shape = new Shape()
@@ -105,24 +197,13 @@ export function workshopBody(w) {
           .rotateY(-Math.PI / 2)
           .translate(x + (right ? 0 : 0.05), 1.463, sign > 0 ? 1.035 : 2.63),
       )
-      place(
-        hull,
-        seal,
-        [x - s * 0.137, 1.283, 1.832 + sign * 0.628],
-        [0.244, 0.034, 0.478],
-        (sign * Math.PI) / 4,
-      )
-      place(hull, seal, [x - s * 0.137, 0.837, 1.832 + sign * 0.792], [0.244, 0.587, 0.027])
     }
-    place(hull, seal, [x - s * 0.137, 1.449, 1.833], [0.244, 0.025, 0.926])
     place(hull, green, [x - s * 0.103, 3.335, 1.177], [0.266, 0.046, 5.006], 0, 0, -s * 0.78)
     place(hull, green, [x, 3.218, 1.177], [0.026, 0.041, 5.006])
     // Полки лонжерона, окантовки и крепёж.
     for (const z of [-1.238, 3.555]) {
       place(hull, green, [x + s * 0.004, 2.218, z], [0.011, 1.968, 0.037])
     }
-    for (const z of [1.035, 2.63])
-      place(hull, seal, [x - s * 0.028, 0.846, z], [0.053, 0.588, 0.031])
     for (const z of [0.598, 2.693, 3.509]) {
       place(hull, seal, [outer + s * 0.009, 1.146, z], [0.028, 0.051, 0.103])
       place(hull, 0xfc8d14, [outer + s * 0.025, 1.146, z], [0.023, 0.039, 0.083])
@@ -293,8 +374,6 @@ export function workshopBody(w) {
     }
     place(hull, seal, [-0.04 + s * 0.942, 0.835, 3.609], [0.547, 0.572, 0.119])
 
-    place(hull, seal, [-0.04 + s * 0.925, 1.385, 1.837], [0.59, 0.138, 0.962])
-    place(hull, seal, [-0.04 + s * 0.747, 0.996, 1.837], [0.054, 0.729, 1.429])
     place(hull, green, [-0.04 + s * 1.184, 2.201, back - 0.015], [0.018, 2.067, 0.041])
     for (const y of [2.556, 2.774])
       place(hull, edge, [-0.04 + s * 1.197, y, back + 0.023], [0.055, 0.186, 0.051])

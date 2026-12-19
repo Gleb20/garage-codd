@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3, Quaternion, PropertyBinding } from 'three'
+import { Box3, DoubleSide, Raycaster, Vector3, Quaternion, PropertyBinding } from 'three'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { kamaz } from '../src/vehicles/kamaz/index.ts'
@@ -34,6 +34,41 @@ test('КамАЗ · габариты, радиус качения, колея и
     car.group.getObjectByName('Steering_RL').position.z -
     car.group.getObjectByName('Steering_FL').position.z
   assert.ok(Math.abs(span - kamaz.chassis.wheelbase) < 1e-6)
+})
+
+test('КамАЗ · задние арки закрывают кузов и оставляют место для шин', async () => {
+  const [, car] = await geometry(kamaz)
+  const shell = car.group.getObjectByName('BoxBody')
+  const ray = new Raycaster()
+  car.group.updateMatrixWorld(true)
+  // geometry() снимает материалы. В поставке у обшивки видны обе стороны.
+  car.group.traverse((o) => {
+    if (o.isMesh) o.material.side = DoubleSide
+  })
+  for (const s of [-1, 1]) {
+    const hub = car.group.getObjectByName(s < 0 ? 'Steering_RL' : 'Steering_RR')
+    const { x, y, z } = hub.position
+    const radius = hub.getObjectByName(s < 0 ? 'WheelSpin_RL' : 'WheelSpin_RR').userData.radius
+    for (const height of [1.248, 1.292, 1.343, 1.382, 1.417]) {
+      for (let j = -26; j <= 26; j++) {
+        ray.set(new Vector3(x + s, height, z + j * 0.025), new Vector3(-s, 0, 0))
+        const hit = ray.intersectObject(car.group)[0]
+        assert.ok(hit?.object.parent === shell && hit.distance < 1.38, [s, height, j].join('/'))
+      }
+    }
+    for (const dx of [-0.16, 0, 0.16]) {
+      for (let i = -12; i <= 12; i++) {
+        const a = (i * Math.PI) / 24
+        ray.set(new Vector3(x + dx, y, z), new Vector3(0, Math.cos(a), Math.sin(a)))
+        const hit = ray.intersectObjects([
+          shell,
+          car.group.getObjectByName('Interior'),
+          car.group.getObjectByName('Deck'),
+        ])[0]
+        assert.ok(hit && hit.distance > radius + 0.05, [s, dx, i].join('/'))
+      }
+    }
+  }
 })
 
 test('КамАЗ · рельеф протектора и настила, общая ORM', async () => {

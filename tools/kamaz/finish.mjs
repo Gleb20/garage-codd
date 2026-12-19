@@ -1,3 +1,4 @@
+import { floorPanels } from './body.mjs'
 import { PlaneGeometry, Vector3 } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { png } from '../materials/vinyl.mjs'
@@ -119,10 +120,7 @@ export async function finishCabin(w) {
     .setNormalTexture(map('Deck normal', await png(normal, size)))
     .setOcclusionTexture(packed)
     .setMetallicRoughnessTexture(packed)
-  const panels = [
-    [-0.338, 1.275, 1.168, 1.758, 4.889],
-    [0.837, 1.275, 1.654, 0.593, 3.85],
-  ]
+  const panels = floorPanels.map(([x, z, width, length]) => [x, 1.275, z, width, length])
   for (let j = 0; j < 3; j++)
     panels.push([1.071 - j * 0.186, 0.735 + j * 0.188, -0.72, 0.191, 0.814])
   w.emit(

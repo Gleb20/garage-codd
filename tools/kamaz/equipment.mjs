@@ -1,3 +1,4 @@
+import { floorPanels } from './body.mjs'
 import { box, rod, pipe, panel, sides } from '../moskvich/parts.mjs'
 import { TorusGeometry } from 'three'
 
@@ -17,9 +18,8 @@ export function tools(w) {
   const bar = (n, c, p, q, r, k = 10, b = r) => part(n, c, rod(p, q, r, k, b))
   const room = w.node('Interior')
   // Порог, пол с нишей ступеней и два отделения.
-  block(room, steel, [-0.338, 1.235, 1.168], [1.758, 0.075, 4.889])
-  for (const z of [-1.208, 1.654])
-    block(room, steel, [0.837, 1.235, z], [0.593, 0.075, z < 0 ? 0.132 : 3.85])
+  for (const [x, z, width, length] of floorPanels)
+    block(room, steel, [x, 1.235, z], [width, 0.075, length])
   for (let i = 0; i < 3; i++) {
     const x = 1.071 - i * 0.186,
       y = 0.713 + i * 0.188
@@ -39,13 +39,16 @@ export function tools(w) {
     for (const [a, b, c, d] of x < 0
       ? [
           [-1.224, -0.74, 1.27, 3.257],
-          [-0.034, 2.68, 1.27, 3.257],
+          [-0.034, 1.035, 1.27, 3.257],
+          [1.035, 2.63, 1.4335, 3.257],
+          [2.63, 2.68, 1.27, 3.257],
           [-0.74, -0.034, 1.27, 2.29],
           [-0.74, -0.034, 2.722, 3.257],
           [2.68, 3.59, 2.123, 3.257],
         ]
       : [
-          [-0.297, 1.523, 1.27, 3.257],
+          [-0.297, 1.035, 1.27, 3.257],
+          [1.035, 1.523, 1.4335, 3.257],
           [1.523, 3.59, 2.153, 3.257],
         ]) {
       block(room, cream, [x, (c + d) / 2, (a + b) / 2], [0.016, d - c, b - a])
@@ -90,8 +93,15 @@ export function tools(w) {
   block(room, cream, [0.925, 2.146, 0.681], [0.382, 1.735, 0.41])
   block(room, black, [0.834, 2.223, 0.466], [0.032, 0.164, 0.035])
   // Накладки и контактные полосы, поручни и плинтус.
-  for (const x of [-1.184, 1.102])
-    for (const y of [1.32, 3.153]) block(room, steel, [x, y, 1.662], [0.027, 0.049, 3.862])
+  for (const x of [-1.184, 1.102]) {
+    block(room, steel, [x, 3.153, 1.662], [0.027, 0.049, 3.862])
+    for (const [a, b, y] of [
+      [-0.269, 1.035, 1.32],
+      [1.035, 2.63, 1.458],
+      [2.63, 3.593, 1.32],
+    ])
+      block(room, steel, [x, y, (a + b) / 2], [0.027, 0.049, b - a])
+  }
   for (const z of [1.017, 3.554]) {
     block(room, steel, [-0.04, 3.19, z], [2.322, 0.043, 0.037])
     for (const x of [-1.174, 1.095]) block(room, steel, [x, 2.239, z], [0.036, 1.928, 0.022])
@@ -124,7 +134,10 @@ export function tools(w) {
   // Полки, барабаны кабеля и ящик для инструмента по левой стене.
   const kit = w.node('Rack')
   for (const x of [-1.117, -0.568])
-    for (const z of [1.052, 2.531]) block(kit, steel, [x, 1.942, z], [0.036, 1.34, 0.036])
+    for (const z of [1.053, 2.531]) {
+      const base = x < -0.75 ? 1.4335 : 1.275
+      block(kit, steel, [x, (base + 2.612) / 2, z], [0.036, 2.612 - base, 0.036])
+    }
   for (const y of [1.594, 2.052, 2.522]) {
     block(kit, steel, [-0.844, y, 1.787], [0.617, 0.033, 1.577])
     block(kit, black, [-0.844, y + 0.021, 1.787], [0.605, 0.009, 1.546])
