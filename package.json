@@ -39,7 +39,10 @@
     "test:bus": "node --test tests/bus.test.mjs tests/steering.test.mjs tests/fleet-finish.test.mjs",
     "bus:blend": "python3 tools/bus/scene.py build",
     "bus:check-blend": "python3 tools/bus/scene.py check",
-    "test:smoke": "node tests/smoke.mjs"
+    "test:smoke": "node tests/smoke.mjs",
+    "test:moto": "node --test tests/moto.test.mjs tests/moto-clearance.test.mjs tests/steering.test.mjs tests/crew-drive.test.mjs tests/equipment.test.mjs",
+    "moto:blend": "python3 tools/moto/scene.py build",
+    "moto:check-blend": "python3 tools/moto/scene.py check"
   },
   "dependencies": {
     "@react-three/fiber": "9.8.2",
