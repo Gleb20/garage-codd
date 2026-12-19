@@ -63,6 +63,7 @@ test('MAN · карты кузова, табличка, площадь гран�
   assert.equal(sign.getNormalTexture(), null)
   assert.equal(sign.getOcclusionTexture(), null)
   assert.equal(sign.getMetallicRoughnessTexture(), null)
+  let wordmarks = 0
   for (const mesh of doc.getRoot().listMeshes())
     for (const prim of mesh.listPrimitives()) {
       const pos = prim.getAttribute('POSITION'),
@@ -75,8 +76,19 @@ test('MAN · карты кузова, табличка, площадь гран�
         if (!uv) continue
         const [[x, y], [u, v], [s, t]] = corners.map((j) => uv.getElement(j, []))
         assert.ok(Math.abs((x - s) * (v - t) - (u - s) * (y - t)) > 1e-12, mesh.getName())
+        // В этой строке Transparent.png буквы MAN занимают X 88…399, Y 613…673.
+        if (prim.getMaterial()?.getName() === 'Эмблемы' && y * 1024 > 550 && y * 1024 < 685) {
+          const left = Math.min(x, u, s) * 1024
+          const right = Math.max(x, u, s) * 1024
+          assert.ok(left < 88 && right > 400, mesh.getName() + ' · обрезана надпись MAN')
+          near((left + right) / 2, 244)
+          assert.ok(Math.min(y, v, t) * 1024 < 613 && Math.max(y, v, t) * 1024 > 674)
+          wordmarks++
+        }
       }
     }
+  // Два треугольника на каждом торце и на двух общих сетках ступиц.
+  assert.equal(wordmarks, 8)
 })
 
 test('MAN · изгиб панорамного стекла и непрерывность блика на стыках с глянцем', async () => {

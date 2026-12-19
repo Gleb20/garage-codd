@@ -233,4 +233,6 @@ export async function finishBus(w, source) {
       uv.setXY(i, (x + a * uv.getX(i)) / 1024, (y + b * (1 - uv.getY(i))) / (rect ? 1024 : 224))
     w.batch(node, rect ? badges : label, g)
   }
+  // Центр надписи на листе (244, 643.5). Размер области сохраняет пропорции шильдиков.
+  w.printMan = (node, pos, width, angle) => w.print(node, pos, width, angle, [78.5, 605, 331, 77])
 }

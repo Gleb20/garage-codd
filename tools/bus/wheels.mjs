@@ -142,7 +142,7 @@ export async function wheels(w) {
         add(box([0.171, 0.246, 0], [0.012, 0.036, 0.101], 0, 0, 0.44).rotateX(a), 0x252729)
         add(box([0.18, 0.201, 0], [0.021, 0.096, 0.073], 0, 0, 0.22).rotateX(a + tau / 16))
       }
-      w.print(rim, [0.191, 0, 0], 0.181, Math.PI / 2, [125, 603, 331, 77])
+      w.printMan(rim, [0.191, 0, 0], 0.181, Math.PI / 2)
     }
   }
 }

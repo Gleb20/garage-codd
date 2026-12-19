@@ -5,7 +5,6 @@ import { box, panel, pipe, rod, sides } from '../moskvich/parts.mjs'
 const black = 0x141820,
   steel = 0x929193,
   silver = 0xdde1e0
-const brand = [125, 603, 331, 77]
 const transport = [414, 133, 138, 165]
 export function equipment(w) {
   const b = w.body,
@@ -294,7 +293,7 @@ export function equipment(w) {
       w.frame,
     )
   }
-  w.print(b, [0, 0.603, -7.232], 0.532, Math.PI, brand)
+  w.printMan(b, [0, 0.603, -7.232], 0.532, Math.PI)
   w.print(b, [0, 1.16, -7.213], 0.208, Math.PI, transport)
   w.print(b, [0, 0.874, -7.239], 0.158, Math.PI, [187, 685, 117, 81])
   add(panel([0, 0.283, -7.236], [0.545, 0.151, 0.034], 0.014))
