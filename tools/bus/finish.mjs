@@ -4,6 +4,8 @@ import { KHRMaterialsClearcoat } from '@gltf-transform/extensions'
 import { coverageMap, filmMaps, pixels, plate, patrol } from '../materials/vinyl.mjs'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
+export const anthracite = 0x3d4142
+
 // У правого и левого бортов свои полосы UV. Надпись должна продолжаться
 // на подвижной двери, а шевроны идут от носа к корме.
 export async function finishBus(w, source) {
@@ -20,9 +22,7 @@ export async function finishBus(w, source) {
   const mask = new Uint8Array(n * n)
   const yellow = [255, 220, 12],
     dark = [20, 23, 25]
-  const grey = [84, 89, 91],
-    lower = [64, 71, 73],
-    bevel = [104, 112, 115]
+  const grey = [anthracite >> 16, (anthracite >> 8) & 255, anthracite & 255]
   const [front, middle, last] = w.axles
   const corner = 0.359
   const nose = 6.841 + 1.275 + corner / 3
@@ -53,7 +53,7 @@ export async function finishBus(w, source) {
       for (let row = 0; row < 384; row++) {
         const y = 2.56 - (row + 0.5) * step,
           i = (base + row) * n + u
-        let color = y > 1.42 ? grey : y > 1.325 ? bevel : lower
+        let color = grey
         if (y < stripTop) {
           color = stripe(z + y)
           mask[i] = 196
@@ -120,6 +120,7 @@ export async function finishBus(w, source) {
 
   const small = coverageMap(mask, n / 2)
   const { normal, orm } = filmMaps(small, n / 2)
+  const recessWidth = 0.089
   for (let i = 0; i < (n * n) / 8; i++) {
     orm.set([255, small[i] === 0 ? 172 : small[i] < 170 ? 102 : 66, 4], 3 * i)
     if (i >= n * 192) continue
@@ -127,8 +128,15 @@ export async function finishBus(w, source) {
       s = row < 192 ? 1 : -1
     const y = 2.56 - ((row % 192) + 0.5) * 2 * step
     const z = -s * ((i % 1024) + 0.5 - 512) * 2 * step
-    orm[3 * i] = 255 - Math.round(64 * Math.max(0, 1 - Math.abs(y - 1.42) * 28))
-    if (y > 1.325 && y < 1.414) normal[i * 3 + 1] = 163
+    // Под стыком плёнка следует впадине глубиной около 3 мм.
+    // Производная sin² даёт плавный переход от плоскости к обеим кромкам.
+    const t = (y - 1.325) / recessWidth
+    if (t > 0 && t < 1) {
+      const tilt = ((Math.PI * 0.003) / recessWidth) * Math.sin(2 * Math.PI * t)
+      const scale = 127.5 / Math.hypot(1, tilt)
+      normal[3 * i + 1] += Math.round(tilt * scale)
+      normal[3 * i + 2] = Math.round(127.5 + scale)
+    }
     // Отбортовка проходит по хорде над колесом и сходит на нет по краям.
     const d = Math.min(Math.abs(front - z), Math.abs(middle - z), Math.abs(last - z))
     if (d > 0.59 || y < 0.94 || y > 1.26) continue

@@ -1,3 +1,4 @@
+import { anthracite } from './finish.mjs'
 import { noseDepth } from './nose.mjs'
 import { rear } from './rear.mjs'
 import * as T from 'three'
@@ -146,7 +147,7 @@ export function equipment(w) {
       ],
       0.041,
       0.033,
-      0x404749,
+      anthracite,
       w.satin,
     )
     patch(
@@ -264,7 +265,7 @@ export function equipment(w) {
       ],
       0.038,
       0.033,
-      0x54595b,
+      anthracite,
       w.satin,
     )
     for (const z of [-3.28, 1.335, 5.75]) {

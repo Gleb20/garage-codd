@@ -58,6 +58,28 @@ test('MAN · карты кузова, табличка, площадь гран�
     .raw()
     .toBuffer()
   assert.equal(pixel.toString('hex'), '51bc33')
+  // Поперёк углубления под текстом меняется нормаль. Проверяем оба борта и дверь.
+  for (const [texture, expected] of [
+    [base, [61, 65, 66]],
+    [paint.getOcclusionTexture(), [255, 172, 4]],
+    [paint.getNormalTexture(), null],
+  ]) {
+    const [width] = texture.getSize()
+    const data = await sharp(texture.getImage()).removeAlpha().raw().toBuffer()
+    for (const side of [-1, 1]) {
+      const start = side > 0 ? 0 : (3 * width) / 16
+      for (const z of [-2, 1.1]) {
+        const x = Math.floor(width / 2 - (side * z * width) / 14)
+        const slopes = []
+        for (let row = Math.ceil((1.06 * width) / 14); row < (1.3 * width) / 14; row++) {
+          const i = ((start + row) * width + x) * 3
+          if (expected) assert.deepEqual([...data.subarray(i, i + 3)], expected)
+          else slopes.push(data[i + 1])
+        }
+        if (!expected) assert.ok(Math.min(...slopes) < 120 && Math.max(...slopes) > 136)
+      }
+    }
+  }
   const sign = root.listMaterials().find((m) => m.getName() === 'Plate • ЦОДД')
   assert.deepEqual(Buffer.from(sign.getBaseColorTexture().getImage()), Buffer.from(await plate()))
   assert.equal(sign.getNormalTexture(), null)

@@ -1,3 +1,4 @@
+import { anthracite as film } from './finish.mjs'
 import * as T from 'three'
 import { sides } from '../moskvich/parts.mjs'
 
@@ -79,8 +80,7 @@ function grid(rows, surface, bounds) {
 }
 
 export function nose(w, body, glass) {
-  const film = 0x54595b,
-    black = 0x090d11
+  const black = 0x090d11
   const strip = (k, n) => grid(n, section, (a) => heights(a).slice(k, k + 2))
   w.skin(body, strip(0, 3), 0, 0.751)
   w.paint(body, w.satin, film, strip(1, 2))

@@ -1,8 +1,8 @@
 import { nose } from './nose.mjs'
+import { anthracite as grey } from './finish.mjs'
 import * as T from 'three'
 import { box, panel, pipe, rod, rotation, sides } from '../moskvich/parts.mjs'
 const black = 0x141820,
-  grey = 0x54595b,
   silver = 0xd6d9db
 
 // Два равных рычага на общем вертикальном валу. Обратный угол

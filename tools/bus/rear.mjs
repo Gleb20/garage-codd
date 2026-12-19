@@ -1,3 +1,4 @@
+import { anthracite } from './finish.mjs'
 import * as T from 'three'
 import { box, panel, rod, sides } from '../moskvich/parts.mjs'
 
@@ -60,9 +61,9 @@ export function rear(w) {
     seam,
   ])
   const bumper = housing([band, [0.44, 1.134, 7.151], [0.395, 1.111, 7.132], [0.361, 1.054, 7.102]])
-  add(lid(top, true), 0x66696b, w.satin)
+  add(lid(top, true), anthracite, w.satin)
   add(lid(bumper, false), dark, w.trim)
-  add(top, 0x66696b, w.satin)
+  add(top, anthracite, w.satin)
   w.skin(
     b,
     housing([seam, [1.333, 1.14, 7.147], [0.631, 1.14, 7.153], [0.606, 1.14, 7.165], band]),
