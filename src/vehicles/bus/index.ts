@@ -39,7 +39,6 @@ export const bus = {
   shortName: 'MAN',
   service: 'Мобильный ситуационный центр',
   model: 'fleet/bus.glb',
-  download: 'bus.glb',
   route: 'road',
   reflections: 'environment',
   dimensions: { length: 14.929642, width: 3.296736, height: 3.8985 },

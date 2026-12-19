@@ -1,5 +1,4 @@
 import React, { useRef } from 'react'
-import { asset } from '../shared/assets.ts'
 import { fleet, vehicleById } from '../vehicles/registry.ts'
 import { Panel } from './Panel.tsx'
 import { Catalog } from './Catalog.tsx'
@@ -9,7 +8,6 @@ import {
   Scan,
   RotateCcw,
   Rotate3d,
-  ArrowDownToLine,
   Play,
   Square,
   Moon,
@@ -50,12 +48,6 @@ function Options({ controls, close }) {
           {full ? <Minimize /> : <Maximize />}
           {full ? 'Выйти из полного экрана' : 'На весь экран'}
         </button>
-      )}
-      {model.download && (
-        <a href={asset(model.model)} download={model.download} onClick={close}>
-          <ArrowDownToLine />
-          Скачать модель GLB
-        </a>
       )}
     </Panel>
   )

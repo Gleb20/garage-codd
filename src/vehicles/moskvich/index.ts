@@ -17,7 +17,6 @@ export const moskvich = {
   service: 'Служба помощи',
   shortName: 'Москвич',
   model: 'fleet/moskvich.glb',
-  download: 'moskvich.glb',
   route: 'road',
   dimensions: { length: 4.41, width: 2.02479, height: 1.781381 },
   chassis: {

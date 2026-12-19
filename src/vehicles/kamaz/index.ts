@@ -27,7 +27,6 @@ export const kamaz = {
   service: 'Дорожный патруль',
   shortName: 'КамАЗ',
   model: 'fleet/kamaz.glb',
-  download: 'kamaz.glb',
   route: 'road',
   dimensions: { length: 7.638512, width: 2.754371, height: 3.5755 },
   chassis: {

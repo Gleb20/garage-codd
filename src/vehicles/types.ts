@@ -72,7 +72,6 @@ export interface VehicleDefinition {
   points: Readonly<Record<string, EquipmentPoint>>
   seats: Readonly<Record<string, Seat>>
   tour?: Tour
-  download?: string
   reflections?: boolean | 'environment'
   createRig: (model: Model, chassis: Chassis) => Rig
 }

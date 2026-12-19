@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { fleet } from '../src/vehicles/registry.ts'
 
@@ -108,18 +108,16 @@ async function run(width, height, insets = {}) {
   await esc()
   await focus(trigger)
   await hit(byId('options'))
+  const options = page.getByRole('dialog', { name: 'Действия' })
+  await focus(options.getByRole('button', { name: 'Общий вид' }))
+  assert.equal(await options.getByText(/скачать/i).count(), 0)
+  assert.equal(await options.locator('[download], a[href$=".glb" i]').count(), 0)
   await bounds()
   await shot('options')
   if (!mobile) {
-    const download = page.waitForEvent('download')
-    await page.getByRole('link', { name: 'Скачать модель GLB' }).click()
-    const file = await download
-    assert.equal(file.suggestedFilename(), fleet[0].download)
-    assert.equal(await file.failure(), null)
-    assert.ok(readFileSync(await file.path()).equals(readFileSync('public/' + fleet[0].model)))
-    await hit(byId('options'))
     await page.getByText('На весь экран', { exact: true }).click()
     await page.waitForFunction(() => !!document.fullscreenElement)
+    await focus(byId('options'))
     await hit(byId('options'))
     await page.getByText('Выйти из полного экрана').click()
     await page.waitForFunction(() => !document.fullscreenElement)
@@ -127,6 +125,7 @@ async function run(width, height, insets = {}) {
     await page.touchscreen.tap(6, height - 50)
     await page.locator('dialog').waitFor({ state: 'detached' })
   }
+  await focus(byId('options'))
   await hit(byId('night'))
   await page.waitForFunction(() => inspectPoer.roadScene.night)
   await shot('night')

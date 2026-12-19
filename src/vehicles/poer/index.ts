@@ -44,7 +44,6 @@ export const poer = {
   },
   createRig: createPatrol,
   reflections: true,
-  download: 'Great-Wall-Poer.glb',
   points: {
     cargo: {
       label: 'Багажник',
