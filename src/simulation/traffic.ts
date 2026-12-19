@@ -7,6 +7,7 @@ export type Mode = RoadMode | 'loading' | 'closing' | 'swap'
 export type Request = { id: VehicleId; park: boolean; name: string; reset?: boolean }
 interface Camera {
   readonly reducedMotion: boolean
+  readonly inRoom?: boolean
   exchange(active: boolean): void
   focus(name: string, instant?: boolean, seconds?: number): void
   vehicle(length: number, height: number, views?: Views): void
@@ -57,7 +58,10 @@ export function traffic(
   // Пока отсек закрыт, показываем сам механизм. Крупный план зависит
   // от положения клипа, поэтому смена запроса не оставляет таймеров.
   function inspect(car: Vehicle, req: Request, duration?: number) {
-    const interim = car.interimView?.(req.name)
+    // Между зонами одного салона идём по проходу. Открывающуюся
+    // вторую дверь показываем снаружи только при новом входе.
+    const within = camera.inRoom && car.views[req.name]?.door !== undefined
+    const interim = within ? undefined : car.interimView?.(req.name)
     if (focused !== req || !interim) camera.focus(interim ?? req.name, false, duration)
     waiting = interim ? req : undefined
     focused = req
@@ -82,6 +86,10 @@ export function traffic(
     if (!swap) {
       const next = cars[req.id]
       if (!next || car.closed?.() === false) {
+        if (camera.inRoom) {
+          camera.focus('home', false, 0.78)
+          focused = undefined
+        }
         status(next ? 'closing' : 'loading')
         return
       }
@@ -147,7 +155,8 @@ export function traffic(
     else if (parked !== req.park) {
       if (car.closed?.() === false) {
         status('closing')
-        if (focused !== req) camera.focus('rear')
+        if (camera.inRoom) camera.focus('home', false, 0.78)
+        else if (focused !== req) camera.focus('rear')
         focused = req
       } else if (parked && car.showCrew && boarding < fadeSeconds) {
         status('leave')

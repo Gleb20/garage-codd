@@ -441,3 +441,26 @@ test('MAN · позднее изменение высоты не сужает п
     }
   }
 })
+
+test('MAN · из рабочих мест в переговорную без выхода на улицу и возврат до обмена', async (t) => {
+  setMotion(t)
+  const cars = await loadCars()
+  const { rig, camera, step, sim } = setup(cars, 1366, 820)
+  const desks = { ...stop, id: 'bus', name: 'desks' }
+  const meeting = { ...desks, name: 'meeting' }
+  const both = { entry: true, middle: true }
+  for (let i = 0; i < 1250; i++) step(desks, 1 / 60, { entry: true })
+  assert.ok(rig.inRoom)
+  for (let i = 0; i < 180; i++) {
+    step(meeting, 1 / 60, both)
+    assert.ok(Math.abs(camera.position.x) < 1.17, 'Камера вышла за борт')
+  }
+  assert.ok(rig.inRoom)
+  assert.ok(camera.position.z > 2)
+  step(stop)
+  assert.equal(sim.mode, 'closing')
+  for (let i = 0; i < 87; i++) step(stop)
+  assert.ok(camera.position.x > 1.5, 'Створка закрывается перед камерой')
+  for (let i = 0; i < 200; i++) step(stop)
+  assert.equal(sim.current, 'poer')
+})
