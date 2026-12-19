@@ -7,6 +7,7 @@ export async function checkManeuvers(page) {
     ['moskvich', [324, 540]],
     ['kamaz', [756, 972]],
     ['bus', [1188, 108]],
+    ['moto', [1188, 108]],
   ]) {
     if (id !== 'poer') {
       await page.locator('[data-id=catalog]').click()
@@ -24,7 +25,8 @@ async function drive({ id, stops }) {
   const { road } = sim
   const car = vehicles[id]
   const drive = { id, park: false, name: 'drive' }
-  const lamps = car.root.children.filter((o) => o.name.startsWith('Indicator_'))
+  const frame = car.riderFrame ?? car.root
+  const lamps = frame.children.filter((o) => o.name.startsWith('Indicator_'))
   const check = (ok, message) => {
     if (!ok) throw Error(id + ' s=' + road.s + ': ' + message)
   }
@@ -46,7 +48,7 @@ async function drive({ id, stops }) {
   const pixels = []
   const running = []
   const headlights = car.group.getObjectByName('HeadlightsOn')
-  const lenses = car.root.children.filter((o) => o.name.startsWith('Running_'))
+  const lenses = frame.children.filter((o) => o.name.startsWith('Running_'))
   if (headlights) check(headlights.visible === roadScene.night, 'фары Poer')
   else
     check(
