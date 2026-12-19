@@ -30,7 +30,7 @@ export async function exchanges(page, models, records, shot) {
       await page.locator('button[data-car=' + id + ']').click()
       await page.mouse.move(5, 5)
       await page.waitForFunction((id) => !!inspectPoer.vehicles[id], id)
-      const cross = id === 'velo' || from === 'velo'
+      const cross = [id, from].some((v) => v === 'velo' || v === 'kater')
       const sample = cross && (from === first || id === first)
       await page.evaluate(start, { from, id, park })
       await mode(from, 'swap')
@@ -90,6 +90,11 @@ function start({ from, id, park }) {
         for (const texture of Object.values(material)) if (texture?.isTexture) pending.add(texture)
     }
   })
+  if (old.wake) {
+    pending.add(old.wakeMap)
+    pending.add(old.wake.mesh.material)
+    pending.add(old.wake.mesh.geometry)
+  }
   const count = pending.size
   for (const resource of pending)
     resource.addEventListener('dispose', () => pending.delete(resource))
@@ -125,6 +130,9 @@ function start({ from, id, park }) {
       !next.root.visible ||
       Object.keys(vehicles).length !== 1 ||
       old.root.parent ||
+      old.wake?.mesh.parent ||
+      roadScene.wake !== next.wake ||
+      !!sim.boat !== (id === 'kater') ||
       old.root.getObjectByName('Driver') ||
       next.root.parent.children.length !== 1
     )

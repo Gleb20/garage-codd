@@ -135,7 +135,7 @@ function instrumentation() {
   })
 }
 
-async function scenario(velo) {
+async function scenario({ velo, water }) {
   const { gl, sim, advance, vehicles, roadScene, mirror } = window.inspectPoer
   const context = gl.getContext()
   const debug = context.getExtension('WEBGL_debug_renderer_info')
@@ -184,11 +184,13 @@ async function scenario(velo) {
       .some((e) => e.name.endsWith('.glb') && !e.name.endsWith('/Poer.glb'))
   )
     throw Error('Unexpected request before selection')
-  const route = velo
-    ? ['velo', 'poer', 'velo']
-    : ['moskvich', 'kamaz', 'bus', 'moto', 'poer', 'kamaz', 'moskvich', 'bus', 'moto', 'poer']
+  const route = water
+    ? ['kater', 'poer', 'kater']
+    : velo
+      ? ['velo', 'poer', 'velo']
+      : ['moskvich', 'kamaz', 'bus', 'moto', 'poer', 'kamaz', 'moskvich', 'bus', 'moto', 'poer']
   for (const [i, car] of route.entries()) {
-    const key = car + (i >= (velo ? 2 : 5) ? '_repeat' : '')
+    const key = car + (i >= (velo || water ? 2 : 5) ? '_repeat' : '')
     const from = sim.current
     await pick('[data-id=catalog]', '[data-car=' + car + ']', 'swapTo_' + key)
     const clickTime = window.selectionTime
@@ -220,12 +222,23 @@ async function scenario(velo) {
       ...window.bench.memory(),
     })
   }
-  await pick('[data-id=equipment]', velo ? '[data-id=case]' : '[data-id=cargo]', 'enterParking')
+  await pick(
+    '[data-id=equipment]',
+    water ? '[data-id=search]' : velo ? '[data-id=case]' : '[data-id=cargo]',
+    'enterParking',
+  )
   while (sim.mode !== 'park') await sample('enterParking')
   const parked = last
-  while (last - parked < 4000) await sample(velo ? 'parkCase' : 'parkCargo')
-  const clip = velo ? vehicles.velo.clips.OpenCase : vehicles.poer.clips.Tray
-  if (!document.querySelector('.equipment-card .tools') || !clip.t)
+  while (last - parked < 4000) await sample(water ? 'parkSearch' : velo ? 'parkCase' : 'parkCargo')
+  const clip = water
+    ? vehicles.kater.clips.Search
+    : velo
+      ? vehicles.velo.clips.OpenCase
+      : vehicles.poer.clips.Tray
+  if (
+    !document.querySelector(water ? '.equipment-card .toggle-point' : '.equipment-card .tools') ||
+    !clip.t
+  )
     throw Error('Equipment was not activated')
   return {
     gpu,
@@ -323,9 +336,12 @@ async function run(dpr) {
       await press(target)
     })
     const velo = process.env.GARAGE_VELO === '1'
-    const { readings, ...metrics } = await page.evaluate(scenario, velo)
+    const water = process.env.GARAGE_KATER === '1'
+    const { readings, ...metrics } = await page.evaluate(scenario, { velo, water })
     await page.locator('[data-id=equipment]').click()
-    await page.locator(`button[data-id=${velo ? 'case' : 'cargo'}][aria-pressed=true]`).waitFor()
+    await page
+      .locator(`button[data-id=${water ? 'search' : velo ? 'case' : 'cargo'}][aria-pressed=true]`)
+      .waitFor()
     assert.deepEqual(errors, [])
     const phases = Object.fromEntries(Object.entries(readings).map(([k, v]) => [k, summarize(v)]))
     console.error('DPR', dpr, metrics.gpu, 'route p95, ms', phases.drivePoer.p95Ms)
