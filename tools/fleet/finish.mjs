@@ -22,6 +22,12 @@ export async function finish(out, root, truck) {
     // Прозрачный оригинал графики совпадает с раскладкой JPEG, без зелёной каймы JPEG.
     const sheet = source('Transparent_png')
     const ink = await markings(sheet.getImage())
+    // Задние шевроны по фотографии, повтор с общим центром на двух створках.
+    for (let y = 436; y <= 504; y++)
+      for (let x = 23; x <= 411; x++) {
+        const red = (Math.abs(x - 216) + 3.36 * (502 - y)) % 79 < 39
+        ink.set(red ? [222, 34, 32, 255] : [255, 177, 20, 255], 4 * (y * 1024 + x))
+      }
     const body = Buffer.alloc(3 * mask.length)
     for (let i = 0; i < mask.length; i++) {
       const a = ink[4 * i + 3] / 255
@@ -94,8 +100,8 @@ export async function finish(out, root, truck) {
 export function plates(truck) {
   const locations = truck
     ? [
-        [-0.04, 1.064, -3.365, 0.396],
-        [-0.03, 0.66, 3.441, 0.48],
+        [-0.04, 1.064, -3.69208, 0.396],
+        [-0.03, 0.66, 3.76808, 0.48],
       ]
     : [
         [0, 0.456, -2.208, 0.43],

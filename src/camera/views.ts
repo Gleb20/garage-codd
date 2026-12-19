@@ -27,7 +27,7 @@ function exchangeView(parked: boolean, portrait: boolean) {
   const side = parked ? -1 : 1
   return portrait
     ? cue([0, 1.1, -5], side * 2.93, 0.288, 19.5, 9.2)
-    : cue([0, 1.1, 0], (side * Math.PI) / 2, parked ? 0.22 : 0.17, 15, 25.6)
+    : cue([0, 1.1, 0], (side * Math.PI) / 2, parked ? 0.22 : 0.17, 15, 26.4)
 }
 
 type Viewport = { width: number; height: number }

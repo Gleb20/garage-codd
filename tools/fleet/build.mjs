@@ -8,7 +8,7 @@ import { Document, NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, prune, tangents, unweld, weld } from '@gltf-transform/functions'
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { truckModel } from '../kamaz/model.mjs'
 import { generateTangents } from 'mikktspace'
 import draco from 'draco3dgltf'
 import { assemble } from '../moskvich/model.mjs'
@@ -21,66 +21,6 @@ const io = new NodeIO()
 const sha = (data) => createHash('sha256').update(data).digest('hex')
 function source(id) {
   return io.read(join(root, id, 'source', id + '.gltf'))
-}
-
-// Keep the truck's original UVs, tyre profile and hand-painted maps. The 19
-// original tread facets put the rotating tyre up to 8 mm through the floor.
-// Split only the long circumferential edges and round the two outer bands.
-function roundTread(geometry, ids, radius) {
-  const { position, normal, uv } = geometry.attributes
-  const V = T.Vector3
-  function vertex(i) {
-    const p = new V().fromBufferAttribute(position, i)
-    if (Math.hypot(p.y, p.z) > 0.615) {
-      const k = (radius - Math.abs(p.x) * 0.052) / Math.hypot(p.y, p.z)
-      p.y *= k
-      p.z *= k
-    }
-    return {
-      p,
-      n: new V().fromBufferAttribute(normal, i),
-      uv: new T.Vector2().fromBufferAttribute(uv, i),
-    }
-  }
-  const P = [],
-    N = [],
-    UV = []
-  function triangle(a, b, c) {
-    for (const [from, to, other] of [
-      [a, b, c],
-      [b, c, a],
-      [c, a, b],
-    ]) {
-      const p = from.p,
-        q = to.p,
-        r = Math.hypot(p.y, p.z),
-        s = Math.hypot(q.y, q.z)
-      if (r < 0.57 || s < 0.57 || (p.y * q.y + p.z * q.z) / (r * s) > 0.979) continue
-      const m = p.clone().lerp(q, 0.5)
-      const k = ((r + s) * 0.5) / Math.hypot(m.y, m.z)
-      m.y *= k
-      m.z *= k
-      const middle = {
-        p: m,
-        n: from.n.clone().lerp(to.n, 0.5).normalize(),
-        uv: from.uv.clone().lerp(to.uv, 0.5),
-      }
-      triangle(from, middle, other)
-      triangle(middle, to, other)
-      return
-    }
-    for (const v of [a, b, c]) {
-      P.push(...v.p.toArray())
-      N.push(...v.n.toArray())
-      UV.push(...v.uv.toArray())
-    }
-  }
-  for (let i = 0; i < ids.length; i += 3)
-    triangle(vertex(ids[i]), vertex(ids[i + 1]), vertex(ids[i + 2]))
-  return new T.BufferGeometry()
-    .setAttribute('position', new T.Float32BufferAttribute(P, 3))
-    .setAttribute('normal', new T.Float32BufferAttribute(N, 3))
-    .setAttribute('uv', new T.Float32BufferAttribute(UV, 2))
 }
 
 export const converted = ['kamaz', 'moskvich']
@@ -130,12 +70,6 @@ export async function build(id) {
     const glow = src.getEmissiveFactor()
     if (glow.some((v) => v > 0)) m.setEmissiveFactor(glow.map((v) => v * 0.6))
     if (i === (truck ? 1 : 9)) vinyl(m)
-    if (truck && i === 20)
-      m.setMetallicFactor(0.02)
-        .setRoughnessFactor(0.78)
-        .setBaseColorFactor([0.024, 0.025, 0.028, 1])
-    if (truck && i === 22)
-      m.setMetallicFactor(0.56).setRoughnessFactor(0.33).setBaseColorFactor([0.12, 0.13, 0.145, 1])
     if (!truck && [1, 3, 4, 6, 7, 11, 12, 19].includes(i))
       m.setBaseColorFactor([0.018, 0.021, 0.025, 1]).setMetallicFactor(i === 7 ? 0.65 : 0.19)
     if ((truck && i === 24) || pane)
@@ -193,53 +127,13 @@ export async function build(id) {
   const scale = truck ? 5.31 : 4.41 / (bounds.max.z - bounds.min.z)
   const centre = bounds.getCenter(new T.Vector3())
   centre.y = truck ? bounds.min.y : 0.127 - 0.32985 / scale
-  const pivots = []
   const panels = []
-  if (truck)
-    for (const front of [true, false])
-      for (const side of [-1, 1]) {
-        const name = 'WheelSpin_' + (front ? 'F' : 'R') + (side < 0 ? 'L' : 'R')
-        const radius = 0.11743 * scale
-        const x = side < 0 ? -0.19116 : 0.19039
-        const z = front ? -0.31992 : 0.34408
-        const pos = new T.Vector3((x - centre.x) * scale, radius, (z - centre.z) * scale)
-        const wheel = out.createNode(name).setTranslation(pos.toArray()).setExtras({ radius })
-        const mesh = out.createMesh(name + 'Parts')
-        scene.addChild(wheel)
-        wheel.setMesh(mesh)
-        pivots.push({ pos, wheel, mesh, side })
-      }
   for (const { geom, src, name } of objects) {
-    const mat = material(src, name)
-    const idx = g.listMaterials().indexOf(src)
     geom.translate(-centre.x, -centre.y, -centre.z).scale(scale, scale, scale)
-    if (truck && [20, 21, 22].includes(idx)) {
-      const { position: p } = geom.attributes,
-        indices = geom.index.array
-      const groups = new Map(pivots.map((w) => [w, []]))
-      const keep = []
-      for (let i = 0; i < indices.length; i += 3) {
-        const ids = indices.slice(i, i + 3)
-        const q = new T.Vector3()
-        for (const v of ids) q.add(new T.Vector3().fromBufferAttribute(p, v))
-        q.divideScalar(3)
-        const w = pivots.find(
-          ({ pos }) => Math.abs(pos.x - q.x) < 0.275 && Math.hypot(pos.y - q.y, pos.z - q.z) < 0.64,
-        )
-        ;(w ? groups.get(w) : keep).push(...ids)
-      }
-      for (const [w, arr] of groups) {
-        if (arr.length / 3 !== { 20: 360, 21: 220, 22: 434 }[idx])
-          throw Error('Check truck wheel split')
-        const part = geom.clone().translate(-w.pos.x, -w.pos.y, -w.pos.z)
-        if (idx === 20) emit(w.mesh, roundTread(part, arr, w.pos.y), mat)
-        else emit(w.mesh, part, mat, arr)
-      }
-      if (keep.length) emit(body, geom, mat, keep)
-    } else if (truck) emit(body, geom, mat)
-    else panels.push([geom, mat, panels.length])
+    panels.push([geom, material(src, name), panels.length])
   }
-  if (!truck) await assemble(out, scene, buffer, emit, panels)
+  if (truck) await truckModel(out, scene, buffer, emit, panels)
+  else await assemble(out, scene, buffer, emit, panels)
   emit(body, plates(truck), label)
   await out.transform(unweld(), tangents({ generateTangents }))
   await out.transform(prune(), weld(), dedup())
@@ -260,12 +154,10 @@ export async function build(id) {
         c = arr[i + 2]
       if (a === b || b === c || a === c) continue
       // На срезе стекла и у оси ступицы совпадают позиции с разными нормалями.
-      if (!truck) {
-        origin.fromArray(xyz, 3 * a)
-        ab.fromArray(xyz, 3 * b).sub(origin)
-        ac.fromArray(xyz, 3 * c).sub(origin)
-        if (ab.cross(ac).lengthSq() < 4e-20) continue
-      }
+      origin.fromArray(xyz, 3 * a)
+      ab.fromArray(xyz, 3 * b).sub(origin)
+      ac.fromArray(xyz, 3 * c).sub(origin)
+      if (ab.cross(ac).lengthSq() < 4e-20) continue
       clean.push(a, b, c)
     }
     if (clean.length !== arr.length) indices.setArray(Uint16Array.from(clean))

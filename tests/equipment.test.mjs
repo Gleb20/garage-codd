@@ -22,7 +22,7 @@ test('Точки привязаны к реальным узлам парка, �
         ? ['beacon', 'cargo', 'display', 'left', 'right']
         : model.id === 'moskvich'
           ? ['cargo', 'charge', 'lightbar']
-          : [],
+          : ['air', 'cargo', 'entry', 'lightbar', 'locker', 'mast', 'power', 'rescue', 'service'],
     )
   }
   assert.equal(primary.points.winch.action, undefined)

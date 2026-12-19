@@ -136,7 +136,8 @@ test('Неудачный монтаж снимает уже установлен
 
 test('Ракурс, программы и действия определяются активной моделью', () => {
   const { poer, moskvich, kamaz } = vehicleById
-  assert.ok(moskvich.tour && !kamaz.tour)
+  assert.ok(moskvich.tour && kamaz.tour)
+  assert.deepEqual(kamaz.tour.cues.at(-1), [52400, 'home', {}])
   assert.deepEqual(moskvich.tour.cues.at(-1), [24600, 'home', {}])
   assert.deepEqual(poer.select('display', { active: { cargo: true }, name: 'cargo' }), {
     name: 'all',

@@ -9,7 +9,7 @@ const x = new Vector3(1, 0, 0)
 const columns = {
   poer: [0.359, 1, 722, 79074],
   moskvich: [0.505, 1, 3088, 68997],
-  kamaz: [1, 0.325, 615, 41826],
+  kamaz: [1, 0.325, 1523, 74270],
 }
 for (const definition of fleet) {
   test(definition.title + ' · поворот ступиц и качение на настоящей GLB', async () => {
@@ -20,12 +20,10 @@ for (const definition of fleet) {
       const tag = name.slice(-2)
       const spin = get(name),
         hub = get('Steering_' + tag),
-        brake = get('BrakeCaliper_' + tag)
-      if (tag.startsWith('F') || id !== 'kamaz') {
-        assert.ok(hub)
-        assert.equal(spin.parent, hub)
-      }
-      if (id !== 'kamaz') assert.equal(brake.parent, hub)
+        brake = get((id === 'kamaz' ? 'BrakeShield_' : 'BrakeCaliper_') + tag)
+      assert.ok(hub)
+      assert.equal(spin.parent, hub)
+      assert.equal(brake.parent, hub)
       return { spin, hub, front: tag.startsWith('F'), brake, fixed: brake?.quaternion.clone() }
     })
     const wheel = get('SteeringWheel')

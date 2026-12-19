@@ -129,7 +129,7 @@ export async function wheels(w) {
         const a = ((i + (side > 0 ? 0.48 : 0)) * tau) / 32
         add(
           box(
-            [side * 0.158, 0.574, 0],
+            [side * 0.158, 0.563, 0],
             [0.102, 0.045, 0.073],
             0,
             side * 0.37,

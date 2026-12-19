@@ -158,7 +158,8 @@ test('Уменьшение движения до и во время обмена
   assert.equal(orbit.enabled, true)
   const staticView = camera.position.clone()
   step(next, 8)
-  assert.deepEqual(camera.position, staticView)
+  // OrbitControls пересчитывает сферические координаты даже в покое.
+  assert.ok(camera.position.distanceTo(staticView) < 1e-12, 'камера сдвинулась при остановке')
   preference.matches = false
   step(drive, 0.45)
   assert.equal(sim.mode, 'swap')
