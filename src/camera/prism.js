@@ -1,0 +1,127 @@
+import { MathUtils, Vector3 } from 'three'
+import { site } from '../simulation/prism.ts'
+import { relativeZ } from '../world/ring.ts'
+import { cameraAnchors } from './anchors.ts'
+
+const { lerp, smoothstep, smootherstep } = MathUtils
+const flightTime = 1.36
+
+// Не меняем цель, часы режиссуры и состояние OrbitControls во время паузы.
+export function projectView(camera, orbit, sim, ctrl, scene, getSize, invalidate, ui) {
+  const { prism } = sim
+  let flight,
+    shortcut = false
+  const corner = new Vector3()
+  function project() {
+    const layer = ui.current
+    if (!layer || flight) return
+    const { road } = sim
+    const ahead = relativeZ(site.s, road.s)
+    shortcut = sim.mode === 'drive' && ahead >= 6 && ahead <= 92 && !prism.moving
+    if (!shortcut) return layer.place(false)
+    camera.updateMatrixWorld()
+    const { width, height } = getSize()
+    let x = Infinity,
+      y = Infinity,
+      r = -Infinity,
+      b = -Infinity
+    for (const i of [-1, 1])
+      for (const j of [-1, 1]) {
+        corner.set(site.x - road.x + i * 3.15, site.y + j * 1.72, -ahead).project(camera)
+        if (Math.abs(corner.z) > 1) return layer.place(true)
+        const u = ((1 + corner.x) * width) / 2,
+          v = ((1 - corner.y) * height) / 2
+        x = Math.min(x, u)
+        y = Math.min(y, v)
+        r = Math.max(r, u)
+        b = Math.max(b, v)
+      }
+    const w = Math.max(52, r - x + 10),
+      h = Math.max(48, b - y + 10)
+    if (r < 0 || b < 0 || x > width || y > height || camera.position.z <= -ahead)
+      return layer.place(true)
+    layer.place(true, { x: (x + r - w) / 2, y: (y + b - h) / 2, w, h })
+  }
+
+  function publish() {
+    if (!flight) return ui.current?.show(null)
+    const { time, back } = flight
+    ui.current?.show({
+      index: prism.index,
+      ready: !back && time === flightTime && !prism.moving,
+      back,
+    })
+    invalidate()
+  }
+  function command(action) {
+    if (action === 'resize') {
+      if (flight) {
+        frame(0)
+        invalidate()
+      }
+      return
+    }
+    if (action === 'open') {
+      if (!shortcut || flight || !ui.current) return
+      flight = {
+        start: camera.position.clone(),
+        gaze: camera.quaternion.clone(),
+        fov: camera.fov,
+        offset: camera.view.offsetY / camera.view.fullHeight,
+        center: cameraAnchors(sim.road).prismatron,
+        time: 0,
+        back: false,
+        enabled: orbit.enabled,
+      }
+      orbit.enabled = false
+    } else if (!flight || flight.back) return
+    else if (action === 'back') flight.back = true
+    else if (flight.time !== flightTime || !prism.start(action)) return
+    publish()
+  }
+
+  function frame(dt) {
+    if (!flight) return false
+    const { start, gaze, center, fov, offset, back } = flight
+    const wasMoving = prism.moving
+    prism.step(dt, ctrl.reducedMotion)
+    const elapsed = flight.time
+    const step = ctrl.reducedMotion ? flightTime : dt
+    const time = (flight.time = MathUtils.clamp(elapsed + (back ? -step : step), 0, flightTime))
+    const u = smootherstep(time, 0, flightTime)
+    const { width, height } = getSize()
+    const { top, bottom } = ui.current.reserve()
+    const aspect = width / height
+    const span = Math.max(7.25 / aspect, (4.85 * height) / Math.max(110, height - top - bottom))
+    const z = Math.max(7.5, span * 0.76)
+    const finalFov = MathUtils.radToDeg(2 * Math.atan(span / (2 * z)))
+    // Вдоль проезжей части набираем высоту, лишь затем пересекаем шумозащитный экран.
+    camera.position.set(
+      lerp(start.x, center.x - 0.24, smoothstep(u, 0.32, 1)),
+      lerp(start.y, center.y - 0.38, u) + 2.4 * Math.sin(Math.PI * u),
+      lerp(start.z, center.z + z, u),
+    )
+    camera.lookAt(center)
+    camera.quaternion.slerp(gaze, 1 - smoothstep(u, 0, 0.62))
+    camera.fov = lerp(fov, finalFov, u)
+    const shift = lerp(offset, (bottom - top) / (2 * height), u)
+    camera.setViewOffset(width, height, 0, height * shift, width, height)
+    scene.cutaway.value = 1 - u
+    scene.billboard.update(camera, prism)
+    if (back && !time) {
+      orbit.enabled = flight.enabled
+      flight = undefined
+      publish()
+    } else if ((elapsed !== time && time === flightTime) || wasMoving !== prism.moving) publish()
+    if (back || prism.moving || time < flightTime) invalidate()
+    return true
+  }
+  return {
+    project,
+    command,
+    frame,
+    get paused() {
+      return !!flight
+    },
+  }
+}

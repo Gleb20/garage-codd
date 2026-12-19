@@ -2,7 +2,8 @@ import { bridge } from '../world/river.ts'
 import { boatView, inCabin, narrowRiverView, riverEye } from './boat.ts'
 import { frameView } from './views.ts'
 import { liftView, ridingView } from './transfer.ts'
-import { block } from '../world/ring.ts'
+import { site } from '../simulation/prism.ts'
+import { block, relativeZ } from '../world/ring.ts'
 import { Vector3, CatmullRomCurve3, Euler, Spherical, MathUtils } from 'three'
 
 const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))
@@ -334,8 +335,9 @@ export function cameraRig(ctrl, camera, size, cameras) {
       opening = bounds
       if (bounds && awaitingCard && current === name && !exchanging) focus(name, false, 0.24)
     },
-    resize(s) {
+    resize(s, paused = false) {
       size = s
+      if (paused) return
       if (aerial) paintFlight()
       else if (exchanging && flight) flight(0, true)
       else focus(current, true)
@@ -412,13 +414,18 @@ export function cameraRig(ctrl, camera, size, cameras) {
           -0.6 * facing - 4 * crane,
         )
         const narrow = size.width < 701 && size.width < size.height
+        // Только один подход за полный круг. Смотрим поверх машины вправо к щиту.
+        const ahead = relativeZ(site.s, road.s)
+        const pass = wave(0, 2.4, clock) * wave(-31, 21, ahead) * (1 - wave(70, 154, ahead))
+        const angle = -Math.atan2(site.x - road.x, Math.max(15, ahead)) + (narrow ? 0.105 : 0.29)
+        const shift = (narrow ? 0.055 : 0.051) - 0.095 * facing - 0.09 * crane
         place(
-          theta,
-          Math.PI / 2 - lift,
-          radius,
+          MathUtils.lerp(theta, angle, pass),
+          Math.PI / 2 - MathUtils.lerp(lift, 0.045, pass),
+          MathUtils.lerp(radius, Math.min(37, driveRadius * 1.37), pass),
           look,
           narrow ? 54 : 35.8 + 7.5 * crane,
-          (narrow ? 0.055 : 0.051) - 0.095 * facing - 0.09 * crane,
+          MathUtils.lerp(shift, narrow ? -0.1 : -0.172, pass),
         )
       } else if (!seated) ctrl.update()
       if (afloat && road && !wheelhouseEye) {

@@ -109,6 +109,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     bend: printed(marker('bend')),
     reverse: printed(marker('reverse')),
   }
+  const cutaway = { value: 1 }
   m.rail = m.solid.clone()
   for (const mat of [
     m.solid,
@@ -123,14 +124,17 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     m.reverse,
   ]) {
     mat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <clipping_planes_fragment>',
-        `
+      shader.uniforms.cutaway = cutaway
+      shader.fragmentShader =
+        'uniform float cutaway;\n' +
+        shader.fragmentShader.replace(
+          '#include <clipping_planes_fragment>',
+          `
         #include <clipping_planes_fragment>
         float depthToSubject=length(cameraPosition-vec3(0.,1.,0.));
-        if (depthToSubject>4. && cameraPosition.y<11. && 1./gl_FragCoord.w<depthToSubject-3.68) discard;
+        if (depthToSubject>4. && cameraPosition.y<11. && 1./gl_FragCoord.w<(depthToSubject-3.68)*cutaway) discard;
       `,
-      )
+        )
     }
   }
   m.rail.onBeforeCompile = (shader) => {
@@ -244,6 +248,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   return {
     world,
     billboard,
+    cutaway,
     get wake() {
       return wake
     },

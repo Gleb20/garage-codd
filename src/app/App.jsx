@@ -1,6 +1,7 @@
 import React, { Suspense, useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { NeutralToneMapping, PCFShadowMap } from 'three'
+import { Projects } from '../ui/Projects'
 import { Header } from '../ui/Header'
 import { Hotspots } from '../ui/Hotspots.tsx'
 import { Hud } from '../ui/Hud'
@@ -36,6 +37,8 @@ class Boundary extends React.Component {
 }
 export default function App() {
   const controls = useGarage()
+  const projectsRef = useRef(null)
+  const commandRef = useRef(null)
   const speedRef = useRef(null)
   const hotspotRef = useRef(null)
   const inspect = controls.inspecting && controls.request.name !== 'cabin'
@@ -97,6 +100,8 @@ export default function App() {
               <Studio
                 {...{
                   speedRef,
+                  projectsRef,
+                  commandRef,
                   hotspotRef,
                   inspect: controls.inspecting,
                   night: tour ? params.has('night') : controls.night,
@@ -115,6 +120,14 @@ export default function App() {
               />
             </Suspense>
           </Canvas>
+          {!tour &&
+            ok &&
+            controls.model.route === 'road' &&
+            !controls.pending &&
+            !controls.failure &&
+            !controls.switching &&
+            !controls.park &&
+            mode === 'drive' && <Projects ref={projectsRef} send={commandRef} />}
           {inspect && (
             <Hotspots
               ref={hotspotRef}

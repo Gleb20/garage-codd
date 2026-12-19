@@ -1,3 +1,4 @@
+import { projectView } from '../camera/prism.js'
 import { patrol } from '../simulation/patrol.ts'
 import { pointAtHit } from '../vehicles/equipment.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
@@ -81,6 +82,8 @@ function startup(start, fail, tour) {
 
 export default function Studio({
   speedRef,
+  projectsRef,
+  commandRef,
   hotspotRef,
   inspect,
   night,
@@ -154,6 +157,7 @@ export default function Studio({
     function dispose() {
       state.current = undefined
       selectRef.current = null
+      commandRef.current = null
       if (debug) delete window.inspectPoer
       fleet.dispose()
       light.dispose()
@@ -176,11 +180,34 @@ export default function Studio({
         light.apply(false)
         mirror.update(false, true)
       }
-      state.current = { sim, fleet, ctrl, mirror, roadScene, setNight, preview, seconds: 0 }
+      const projects = projectView(
+        camera,
+        orbit,
+        sim,
+        ctrl,
+        roadScene,
+        () => get().size,
+        invalidate,
+        projectsRef,
+      )
+      commandRef.current = projects.command
+      state.current = {
+        projects,
+        openBoard: debug && !tour && new URLSearchParams(location.search).has('prism'),
+        sim,
+        fleet,
+        ctrl,
+        mirror,
+        roadScene,
+        setNight,
+        preview,
+        seconds: 0,
+      }
       selectRef.current = fleet.select
       if (debug)
         window.inspectPoer = {
           GLTFLoader,
+          projects,
           preview,
           scene,
           gl,
@@ -227,7 +254,8 @@ export default function Studio({
     state.current?.ctrl.card(bounds, request.name)
   }, [gl, size, request, inspect])
   useLayoutEffect(() => {
-    state.current?.ctrl.resize(size)
+    state.current?.ctrl.resize(size, state.current.projects.paused)
+    if (state.current?.projects.paused) state.current.projects.frame(0)
   }, [size])
   useLayoutEffect(() => invalidate(), [request, hover, active, inspect])
   useLayoutEffect(() => {
@@ -237,6 +265,7 @@ export default function Studio({
   function advance(dt, request, active) {
     if (!state.current) return
     const { sim, ctrl, roadScene, mirror, fleet } = state.current
+    if (state.current.projects.frame(dt)) return
     const previous = sim.current
     const moving = sim.frame(dt, request, active)
     if (last.current && last.current.mode !== sim.mode) last.current = null
@@ -259,9 +288,15 @@ export default function Studio({
     }
     if (ctrl.frame(dt, sim.road) || moving) invalidate()
     roadScene.billboard.update(camera, sim.prism)
+    state.current.projects.project()
   }
   useFrame((_, d) => {
     if (state.current?.preview) return state.current.preview.frame(Math.min(0.09, d))
+    if (state.current?.openBoard && projectsRef.current) {
+      state.current.openBoard = false
+      advance((165 - state.current.sim.road.s) / state.current.sim.road.speed, request, active)
+      projectsRef.current.open()
+    }
     if (!movie && !document.hidden) advance(Math.min(0.09, d), request, active)
     const place = hotspotRef.current
     if (!place) return
