@@ -1,5 +1,14 @@
-import { fourWheels, rollingRig } from '../wheels.ts'
-import { Siren } from 'lucide-react'
+import { fourWheels } from '../wheels.ts'
+import { moskvichRig, actionFor } from './rig.js'
+import {
+  Siren,
+  Armchair,
+  PlugZap,
+  Camera,
+  PackageOpen,
+  BatteryCharging,
+  BriefcaseMedical,
+} from 'lucide-react'
 import { cue, exterior } from '../../camera/views.ts'
 import type { VehicleDefinition } from '../types.ts'
 export const moskvich = {
@@ -12,16 +21,8 @@ export const moskvich = {
   route: 'road',
   dimensions: { length: 4.41, width: 2.02479, height: 1.781381 },
   chassis: {
-    column: {
-      parent: 'Body',
-      center: [-0.3286, 1.0257, -0.417],
-      axis: [0, 0.505, 1],
-      radius: 0.19,
-      depth: 0.0418,
-    },
-    wheelbase: 2.62861,
+    wheelbase: 2.62,
     pivots: fourWheels,
-    steering: ['WheelSpin_FL', 'WheelSpin_FR'],
   },
   indicators: {
     front: {
@@ -51,27 +52,82 @@ export const moskvich = {
       tilt: 0.15,
     },
     rear: {
-      left: [-0.486, 1.028, 2.096],
-      right: [0.486, 1.028, 2.096],
-      width: 0.17,
+      left: [-0.661, 1.059, 2.011],
+      right: [0.661, 1.059, 2.011],
+      width: 0.115,
       height: 0.055,
-      outward: 0.33,
+      outward: 0.66,
       tilt: 0.19,
     },
   },
-  createRig: rollingRig,
+  createRig: moskvichRig,
+  actionFor,
   points: {
+    charge: {
+      label: 'Зарядный лючок',
+      icon: BatteryCharging,
+      view: 'charge',
+      node: 'Charge',
+      position: [-0.009, 0.017, 0.19],
+      action: ['Открыть', 'Закрыть'],
+      description: 'Под крышкой с молнией на левом крыле находится зарядный разъём.',
+    },
+    socket: {
+      label: 'Разъём зарядки',
+      icon: PlugZap,
+      view: 'socket',
+      node: 'Socket',
+      position: [-0.81, 0.868, -1.048],
+      access: 'charge',
+      description:
+        'Верхняя часть разъёма служит для зарядки переменным током. Два нижних контакта нужны для быстрой зарядки постоянным током.',
+    },
+    cargo: {
+      label: 'Багажник',
+      icon: PackageOpen,
+      view: 'cargo',
+      node: 'Lift',
+      position: [0, -0.57, 0.571],
+      action: ['Открыть', 'Закрыть'],
+      description: 'В багажнике экипаж возит оборудование для помощи водителям на дороге.',
+    },
+    kit: {
+      label: 'Комплект помощи',
+      icon: BriefcaseMedical,
+      view: 'kit',
+      node: 'RescueKit',
+      position: [0.224, 0.761, 1.9],
+      access: 'cargo',
+      description:
+        'Конусами обозначают место остановки. Под рукой у экипажа аптечка, буксировочный трос и пусковое устройство.',
+    },
     lightbar: {
       label: 'Сигнальная балка',
       icon: Siren,
       view: 'lightbar',
-      node: 'Body',
-      position: [-0.32, 1.775, 0.51],
-      bounds: [
-        [-0.55, 1.66, 0.43],
-        [0.55, 1.79, 0.75],
-      ],
-      description: 'На крыше Москвича установлена бело-зелёная балка с двумя секциями.',
+      node: 'Beam',
+      position: [-0.39, 1.777, 0.49],
+      action: ['Включить', 'Выключить'],
+      description:
+        'Жёлтые проблесковые маячки помогают другим водителям заметить машину службы помощи.',
+    },
+    cameras: {
+      label: 'Камеры',
+      icon: Camera,
+      view: 'cameras',
+      node: 'Cameras',
+      position: [0.046, 1.71, 0.395],
+      description:
+        'В балку встроены камеры. Они фиксируют нарушения правил движения и помогают находить автомобили в розыске.',
+    },
+    cabin: {
+      label: 'Салон',
+      icon: Armchair,
+      view: 'cabin',
+      node: 'Windows',
+      position: [-0.29, 1.31, -0.716],
+      description:
+        'Перед водителем цифровые приборы. На центральном экране показан пример обзора при парковке.',
     },
   },
   seats: {
@@ -88,7 +144,33 @@ export const moskvich = {
   },
   views: {
     ...exterior,
-    lightbar: { ...cue([0, 1.7, 0.57], -2.55, 0.28, 2.45, 1.95, 0.7), local: true },
+    charge: { ...cue([-0.935, 0.855, -1.083], -1.21, 0.19, 1.04, 0.81, 0.41), local: true },
+    socket: { ...cue([-0.817, 0.856, -1.062], -1.4, 0.136, 0.517, 0.433, 0.235), local: true },
+    cargo: { ...cue([0, 1.275, 1.96], -0.37, 0.103, 5.51, 3.83, 2.77), local: true },
+    kit: { ...cue([0, 0.854, 1.721], 0.14, 0.29, 1.97, 1.52, 0.83), local: true },
+    lightbar: { ...cue([0, 1.705, 0.58], -2.61, 0.26, 2.48, 1.94, 0.76), local: true },
+    cameras: { ...cue([0, 1.702, 0.437], 2.96, 0.132, 1.5, 1.43, 0.42), local: true },
+    cabin: { ...cue([-0.157, 1.01, -0.546], 0, 0.372, 0.977, 0.1), local: true },
   },
-  clips: [],
+  tour: {
+    wait: (active) => (active.cargo ? 1700 : active.charge ? 850 : 0),
+    cues: [
+      [0, 'home', {}],
+      [1150, 'charge', {}],
+      [2370, 'charge', { charge: true }],
+      [3500, 'socket', { charge: true }],
+      [5700, 'charge', { charge: true }],
+      [6630, 'charge', {}],
+      [7650, 'lightbar', { lightbar: true }],
+      [10100, 'cameras', { lightbar: true }],
+      [12400, 'cargo', {}],
+      [13800, 'cargo', { cargo: true }],
+      [16000, 'kit', { cargo: true }],
+      [18400, 'cargo', { cargo: true }],
+      [19500, 'cargo', {}],
+      [21300, 'cabin', {}],
+      [24600, 'home', {}],
+    ],
+  },
+  clips: ['ChargeDoor', 'Liftgate', 'Beacons', 'Wheels', 'Steering'],
 } as const satisfies VehicleDefinition

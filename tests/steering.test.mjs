@@ -8,7 +8,7 @@ import { geometry } from './vehicle.mjs'
 const x = new Vector3(1, 0, 0)
 const columns = {
   poer: [0.359, 1, 722, 79074],
-  moskvich: [0.505, 1, 394, 37927],
+  moskvich: [0.505, 1, 3088, 69389],
   kamaz: [1, 0.325, 615, 41826],
 }
 for (const definition of fleet) {
@@ -21,11 +21,11 @@ for (const definition of fleet) {
       const spin = get(name),
         hub = get('Steering_' + tag),
         brake = get('BrakeCaliper_' + tag)
-      if (tag.startsWith('F') || id === 'poer') {
+      if (tag.startsWith('F') || id !== 'kamaz') {
         assert.ok(hub)
         assert.equal(spin.parent, hub)
       }
-      if (id === 'poer') assert.equal(brake.parent, hub)
+      if (id !== 'kamaz') assert.equal(brake.parent, hub)
       return { spin, hub, front: tag.startsWith('F'), brake, fixed: brake?.quaternion.clone() }
     })
     const wheel = get('SteeringWheel')

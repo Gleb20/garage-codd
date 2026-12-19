@@ -2,7 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Group, AnimationClip } from 'three'
 import { bindModel } from '../src/vehicles/loadFleet.ts'
+import { rollingRig } from '../src/vehicles/wheels.ts'
 import { moskvich } from '../src/vehicles/moskvich/index.ts'
+
+const simple = { ...moskvich, clips: [], createRig: rollingRig }
 
 function model(pivots) {
   const scene = new Group()
@@ -20,7 +23,7 @@ for (const pivots of [[], ['WheelSpin_F', 'WheelSpin_R']]) {
     const gltf = model(pivots)
     const car = bindModel(
       {
-        ...moskvich,
+        ...simple,
         chassis: { pivots, wheelbase: pivots.length ? 1.4 : 0 },
       },
       gltf,
@@ -67,8 +70,8 @@ test('Свой контроллер получает клипы, управля�
 test('Обычное шасси отвергает подмену осей и неверный радиус', () => {
   const names = moskvich.chassis.pivots
   for (const pivots of [names.slice(1), [...names.slice(1), names[1]], [...names, 'WheelSpin_X']])
-    assert.throws(() => bindModel(moskvich, model(pivots)), /pivot/i)
+    assert.throws(() => bindModel(simple, model(pivots)), /pivot/i)
   const gltf = model(names)
   gltf.scene.children[0].userData.radius = 0
-  assert.throws(() => bindModel(moskvich, gltf), /radius/i)
+  assert.throws(() => bindModel(simple, gltf), /radius/i)
 })

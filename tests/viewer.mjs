@@ -146,9 +146,17 @@ try {
   await wait(650)
   await shot('moskvich')
   assert.equal(await toggle.getAttribute('aria-pressed'), String(night))
-  assert.equal(await page.locator('.tour').count(), 0)
+  assert.equal(await page.locator('.tour').count(), 1)
   await list()
-  assert.deepEqual(await page.locator('nav button').allTextContents(), ['Сигнальная балка'])
+  assert.deepEqual(await page.locator('nav button').allTextContents(), [
+    'Зарядный лючок',
+    'Разъём зарядки',
+    'Багажник',
+    'Комплект помощи',
+    'Сигнальная балка',
+    'Камеры',
+    'Салон',
+  ])
   await dismiss()
   await hit('trip')
   await mode('drive')

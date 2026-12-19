@@ -11,6 +11,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { generateTangents } from 'mikktspace'
 import draco from 'draco3dgltf'
+import { assemble } from '../moskvich/model.mjs'
 import { finish, plates } from './finish.mjs'
 
 const root = fileURLToPath(new URL('../../assets/vehicles/', import.meta.url))
@@ -20,143 +21,6 @@ const io = new NodeIO()
 const sha = (data) => createHash('sha256').update(data).digest('hex')
 function source(id) {
   return io.read(join(root, id, 'source', id + '.gltf'))
-}
-
-function castWheel() {
-  // A new 18-inch twin-spoke casting, a separate steel rotor and a grooved tyre.
-  const parts = { rubber: [], alloy: [] }
-  function add(kind, geom, color) {
-    const g = geom.index ? geom.toNonIndexed() : geom
-    g.deleteAttribute('uv')
-    const rgb = new T.Color(color)
-    const col = new Float32Array(g.attributes.position.count * 3)
-    for (let i = 0; i < col.length; i += 3) rgb.toArray(col, i)
-    g.setAttribute('color', new T.BufferAttribute(col, 3))
-    parts[kind].push(g)
-  }
-  function lathe(kind, profile, color, n = 40) {
-    const section = profile.map(([x, r]) => new T.Vector2(r, x))
-    add(kind, new T.LatheGeometry(section, n).rotateZ(-Math.PI / 2), color)
-  }
-  lathe(
-    'rubber',
-    [
-      [-0.1, 0.219],
-      [-0.111, 0.263],
-      [-0.105, 0.298],
-      [-0.091, 0.322],
-      [-0.083, 0.32985],
-      [-0.052, 0.32985],
-      [-0.049, 0.324],
-      [-0.045, 0.324],
-      [-0.042, 0.32985],
-      [0, 0.32985],
-      [0.003, 0.324],
-      [0.007, 0.324],
-      [0.01, 0.32985],
-      [0.05, 0.32985],
-      [0.054, 0.324],
-      [0.057, 0.324],
-      [0.061, 0.32985],
-      [0.083, 0.32985],
-      [0.091, 0.322],
-      [0.105, 0.298],
-      [0.111, 0.263],
-      [0.1, 0.219],
-    ],
-    '#292b2e',
-  )
-  lathe(
-    'alloy',
-    [
-      [-0.101, 0.219],
-      [-0.099, 0.203],
-      [0.092, 0.203],
-      [0.103, 0.214],
-      [0.1, 0.225],
-    ],
-    '#393e46',
-  )
-  lathe(
-    'alloy',
-    [
-      [0.1, 0.218],
-      [0.104, 0.219],
-      [0.104, 0.225],
-      [0.1, 0.228],
-    ],
-    '#c5c6cb',
-  )
-  lathe(
-    'alloy',
-    [
-      [0.048, 0.001],
-      [0.048, 0.166],
-      [0.055, 0.168],
-      [0.056, 0.001],
-    ],
-    '#62676b',
-    32,
-  )
-  lathe(
-    'alloy',
-    [
-      [0.04, 0.001],
-      [0.042, 0.069],
-      [0.09, 0.069],
-      [0.093, 0.055],
-      [0.093, 0.001],
-    ],
-    '#35393d',
-    24,
-  )
-  lathe(
-    'alloy',
-    [
-      [0.093, 0.021],
-      [0.096, 0.022],
-      [0.099, 0.019],
-      [0.099, 0.001],
-    ],
-    '#c4c6ca',
-    20,
-  )
-  for (let i = 0; i < 5; i++) {
-    const a = (2 * Math.PI * i) / 5
-    add(
-      'alloy',
-      new T.CylinderGeometry(0.008, 0.009, 0.009, 6)
-        .rotateZ(-Math.PI / 2)
-        .translate(0.096, 0.042, 0)
-        .rotateX(a),
-      '#a6aeb4',
-    )
-    for (const s of [-1, 1]) {
-      const ray = new T.BoxGeometry(0.023, 0.177, 0.034)
-      const p = ray.attributes.position
-      for (let j = 0; j < p.count; j++) {
-        const u = (p.getY(j) + 0.0885) / 0.177
-        p.setXYZ(
-          j,
-          0.078 + u * 0.012 + p.getX(j),
-          0.046 + 0.168 * u,
-          p.getZ(j) * (1 - 0.38 * u) + s * (0.008 + 0.053 * u),
-        )
-      }
-      ray.computeVertexNormals()
-      add('alloy', ray.rotateX(a), '#383e48')
-      add(
-        'alloy',
-        new T.BoxGeometry(0.005, 0.174, 0.011)
-          .rotateX(s * 0.306)
-          .rotateZ(-0.07)
-          .translate(0.098, 0.129, s * 0.034)
-          .rotateX(a),
-        '#cdd4db',
-      )
-    }
-  }
-  return Object.entries(parts).map(([name, items]) => [name, mergeGeometries(items)])
 }
 
 // Keep the truck's original UVs, tyre profile and hand-painted maps. The 19
@@ -282,6 +146,9 @@ export async function build(id) {
       m.setBaseColorFactor(truck && i === 27 ? [1, 0.29, 0.008, 0.68] : [0.18, 0.23, 0.27, 0.25])
       m.setMetallicFactor(0.12).setRoughnessFactor(0.13)
     }
+    if (!truck && pane) m.setBaseColorFactor([0.024, 0.043, 0.058, 0.49]).setRoughnessFactor(0.081)
+    if (!truck && i === 15 && !pane)
+      m.setBaseColorFactor([0.108, 0.158, 0.2, 0.19]).setRoughnessFactor(0.085)
     mats.set(key, m)
     return m
   }
@@ -327,23 +194,21 @@ export async function build(id) {
   const centre = bounds.getCenter(new T.Vector3())
   centre.y = truck ? bounds.min.y : 0.127 - 0.32985 / scale
   const pivots = []
-  for (const front of [true, false])
-    for (const side of [-1, 1]) {
-      const name = 'WheelSpin_' + (front ? 'F' : 'R') + (side < 0 ? 'L' : 'R')
-      const radius = truck ? 0.11743 * scale : 0.32985
-      const x = truck
-        ? side < 0
-          ? -0.19116
-          : 0.19039
-        : 0.000544 * -1 + (side * (front ? 0.755 : 0.75)) / scale
-      const z = truck ? (front ? -0.31992 : 0.34408) : front ? -0.488 : 0.388
-      const pos = new T.Vector3((x - centre.x) * scale, radius, (z - centre.z) * scale)
-      const wheel = out.createNode(name).setTranslation(pos.toArray()).setExtras({ radius })
-      const mesh = out.createMesh(name + 'Parts')
-      scene.addChild(wheel)
-      wheel.setMesh(mesh)
-      pivots.push({ pos, wheel, mesh, side })
-    }
+  const panels = []
+  if (truck)
+    for (const front of [true, false])
+      for (const side of [-1, 1]) {
+        const name = 'WheelSpin_' + (front ? 'F' : 'R') + (side < 0 ? 'L' : 'R')
+        const radius = 0.11743 * scale
+        const x = side < 0 ? -0.19116 : 0.19039
+        const z = front ? -0.31992 : 0.34408
+        const pos = new T.Vector3((x - centre.x) * scale, radius, (z - centre.z) * scale)
+        const wheel = out.createNode(name).setTranslation(pos.toArray()).setExtras({ radius })
+        const mesh = out.createMesh(name + 'Parts')
+        scene.addChild(wheel)
+        wheel.setMesh(mesh)
+        pivots.push({ pos, wheel, mesh, side })
+      }
   for (const { geom, src, name } of objects) {
     const mat = material(src, name)
     const idx = g.listMaterials().indexOf(src)
@@ -371,31 +236,17 @@ export async function build(id) {
         else emit(w.mesh, part, mat, arr)
       }
       if (keep.length) emit(body, geom, mat, keep)
-    } else emit(body, geom, mat)
+    } else if (truck) emit(body, geom, mat)
+    else panels.push([geom, mat, panels.length])
   }
-  if (!truck) {
-    const shared = pivots[0].mesh
-    for (const [name, geom] of castWheel()) {
-      const isMetal = name === 'alloy'
-      const m = out
-        .createMaterial(name)
-        .setDoubleSided(true)
-        .setMetallicFactor(isMetal ? 0.75 : 0)
-        .setRoughnessFactor(isMetal ? 0.27 : 0.74)
-      emit(shared, geom, m)
-    }
-    for (const { wheel, mesh, side } of pivots) {
-      if (mesh !== shared) mesh.dispose()
-      wheel.setMesh(null)
-      const visual = out.createNode(wheel.getName().slice(-2) + '_casting').setMesh(shared)
-      if (side < 0) visual.setRotation([0, 1, 0, 0])
-      wheel.addChild(visual)
-    }
-  }
+  if (!truck) await assemble(out, scene, buffer, emit, panels)
   emit(body, plates(truck), label)
   await out.transform(unweld(), tangents({ generateTangents }))
   await out.transform(prune(), weld(), dedup())
-  for (const prim of body.listPrimitives()) {
+  for (const prim of out
+    .getRoot()
+    .listMeshes()
+    .flatMap((mesh) => mesh.listPrimitives())) {
     const indices = prim.getIndices(),
       arr = indices.getArray(),
       clean = []

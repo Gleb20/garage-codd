@@ -18,7 +18,11 @@ test('Точки привязаны к реальным узлам парка, �
     }
     assert.deepEqual(
       actions.sort(),
-      model === primary ? ['beacon', 'cargo', 'display', 'left', 'right'] : [],
+      model === primary
+        ? ['beacon', 'cargo', 'display', 'left', 'right']
+        : model.id === 'moskvich'
+          ? ['cargo', 'charge', 'lightbar']
+          : [],
     )
   }
   assert.equal(primary.points.winch.action, undefined)
@@ -56,8 +60,9 @@ test('На общей сетке кузова зоны выбора локаль
     for (const [id, p] of Object.entries(model.points)) {
       const body = car.group.getObjectByName(p.node)
       const hit = body.localToWorld(new Vector3(...p.position))
-      assert.equal(pointAtHit(model, body.children[0], hit), id)
-      assert.equal(pointAtHit(model, body.children[0], new Vector3()), undefined)
+      assert.equal(pointAtHit(model, body.children[0] ?? body, hit), id)
+      if (p.bounds)
+        assert.equal(pointAtHit(model, body.children[0] ?? body, new Vector3()), undefined)
     }
   }
 })

@@ -50,6 +50,21 @@ export async function finish(out, root, truck) {
     replace(sheet, await png(data, 1024, 4))
   }
   const maps = filmMaps(coverageMap(mask, 512), 512)
+  if (!truck) {
+    // Полость шва крышки в UV. Затенение кромки не переносится на гнездо.
+    const film = await pixels(source('Zelenka').getImage(), 1024, 4)
+    for (let y = 141; y < 211; y++)
+      for (let x = 299; x < 420; x++) {
+        let shadow = 0
+        for (let j = -4; j <= 4; j++)
+          for (let i = -4; i <= 4; i++) {
+            const green = film[4 * ((2 * y + j) * 1024 + 2 * x + i) + 1]
+            const cavity = Math.max(0, 1 - green / 145)
+            shadow = Math.max(shadow, cavity * Math.max(0, 1 - Math.hypot(i, j) / 5))
+          }
+        maps.orm[3 * (512 * y + x)] -= Math.round(115 * shadow)
+      }
+  }
   const normal = texture('Vinyl normal', await png(maps.normal, 512))
   const orm = texture('Vinyl ORM', await png(maps.orm, 512))
   const coat = out
