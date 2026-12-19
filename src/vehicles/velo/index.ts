@@ -121,6 +121,7 @@ export const velo = {
     ...exterior,
     drive: ride,
     return: ride,
+    boarding: detail([0, 0.9, 0], -2.15, 0.18, 2.85, 2.39),
     home: detail([0, 0.61, 0], -2.15, 0.18, 2.47, 1.56),
     rear: detail([0, 0.641, 0.218], 0.79, 0.19, 2.48, 1.65),
     profile: detail([0, 0.61, 0], -1.57, 0.06, 2.42, 1.55),

@@ -82,7 +82,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
     const resolve = () =>
       name === 'lift'
         ? liftView(size, length, cycle)
-        : cycle && (name === 'drive' || name === 'home')
+        : cycle && (name === 'drive' || name === 'home' || name === 'boarding')
           ? ridingView(size, cameras, name)
           : frameView(name, cameras, size, scale, raise, opening)
     const tangent = cycle && (name === 'drive' || name === 'lift')

@@ -79,7 +79,7 @@ export function traffic(
     status(road.mode)
     if (isCycle(current)) {
       if (road.mode === 'enter' && road.remaining < 2.45 && !chasing) {
-        camera.focus('home', false, 1.64)
+        camera.focus('boarding', false, 1.64)
         chasing = true
       }
       return
@@ -200,13 +200,17 @@ export function traffic(
       if (car.closed?.() === false) {
         status('closing')
         if (camera.inRoom) camera.focus('home', false, 0.78)
-        else if (focused !== req) camera.focus('rear')
+        else if (focused !== req) camera.focus(cycle ? 'boarding' : 'rear')
         focused = req
       } else if (
         parked &&
         (car.showCrew || cycle) &&
         boarding < fadeSeconds + (cycle ? standTime : 0)
       ) {
+        if (cycle && focused !== req) {
+          camera.focus('boarding', false, 0.42)
+          focused = req
+        }
         status('leave')
       } else {
         motion.begin(current === 'bus')
