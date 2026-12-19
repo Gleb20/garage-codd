@@ -253,6 +253,10 @@ async function run(mobile) {
   await point('poer', 'display', { display: true })
   await point('poer', 'cargo', { display: true, cargo: true })
   await swap('kamaz', true, 'cargo')
+  await swap('moto', true, 'truck-to-bike')
+  await point('moto', 'starter', { right: true })
+  await swap('bus', true, 'bike-to-bus')
+  await swap('kamaz', true, 'bus-to-truck')
   // Смена настройки ОС во время обмена, затем новый выбор без перелёта.
   for (const id of ['poer', 'moskvich']) {
     await hit('[data-id=catalog]')

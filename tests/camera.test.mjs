@@ -43,6 +43,14 @@ test('At least one vehicle stays in frame throughout each portrait handover', as
     'moskvich',
     'bus',
     'poer',
+    'moto',
+    'bus',
+    'moto',
+    'kamaz',
+    'moto',
+    'moskvich',
+    'moto',
+    'poer',
   ]
   for (const touch of [false, true])
     for (const startView of ['home', 'drive', 'cabin']) {
@@ -216,6 +224,14 @@ for (const [width, height] of [
         'bus',
         'moskvich',
         'bus',
+        'poer',
+        'moto',
+        'bus',
+        'moto',
+        'kamaz',
+        'moto',
+        'moskvich',
+        'moto',
         'poer',
       ]) {
         const from = sim.current

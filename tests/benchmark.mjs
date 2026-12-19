@@ -188,13 +188,15 @@ async function scenario() {
     'moskvich',
     'kamaz',
     'bus',
+    'moto',
     'poer',
     'kamaz',
     'moskvich',
     'bus',
+    'moto',
     'poer',
   ].entries()) {
-    const key = car + (i >= 4 ? '_repeat' : '')
+    const key = car + (i >= 5 ? '_repeat' : '')
     const from = sim.current
     await pick('[data-id=catalog]', '[data-car=' + car + ']', 'swapTo_' + key)
     const clickTime = window.selectionTime

@@ -322,6 +322,41 @@ async function run(mobile) {
   await done()
   assert.equal(await page.evaluate(() => inspectPoer.rig.clips.MastLift.t), 0)
   await noPoints()
+  await waitMode('drive', 'bus')
+  await hit('button[data-car=moto]')
+  await waitMode('drive', 'moto')
+  await hit(list('left'))
+  await waitMode('park', 'moto')
+  for (const [key, clip, label, inside] of [
+    ['left', 'LeftCase', 'Левый кофр', 'Конусы и огнетушитель'],
+    ['top', 'TopCase', 'Верхний кофр', 'Аптечка и бланки'],
+    ['right', 'RightCase', 'Правый кофр', 'Помощь на дороге'],
+  ]) {
+    if (key !== 'left') await hit(list(key))
+    await page.waitForFunction((name) => {
+      const c = inspectPoer.rig.clips[name]
+      return c.t === c.d
+    }, clip)
+    assert.equal((await shot('moto-' + key)).title, label)
+    assert.equal(await page.locator('.tools').textContent(), inside)
+    if (mobile) await hit('.tools')
+    else await page.locator('.tools').press('Enter')
+    assert.equal((await shot('moto-' + key + '-gear')).title, inside)
+  }
+  for (const [id, title] of [
+    ['motor', 'Двигатель'],
+    ['dash', 'Место водителя'],
+    ['recorder', 'Задняя камера'],
+    ['lightbar', 'Маячки'],
+  ]) {
+    await hit(list(id))
+    assert.equal((await shot('moto-' + id)).title, title)
+  }
+  await hit('[data-id=trip]')
+  await waitMode('leave', 'moto')
+  await done()
+  await noPoints()
+  assert.equal(await page.evaluate(() => inspectPoer.rig.clips.Beacons.t), 0)
   await page.close()
 }
 // Фиксируем время, но down и up проходят через настоящий Canvas и пересечения R3F.

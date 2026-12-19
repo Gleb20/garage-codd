@@ -61,7 +61,7 @@ await page.exposeFunction('save', async (name, frame, reference, bare) => {
 try {
   await page.goto(url + '?qa&movie')
   await page.waitForSelector('main.ready', { timeout: 24000 })
-  for (const id of ['poer', 'moskvich', 'kamaz', 'bus']) {
+  for (const id of ['poer', 'moskvich', 'kamaz', 'bus', 'moto']) {
     if (id !== 'poer') {
       await page.locator('[data-id=catalog]').click()
       await page.locator('button[data-car=' + id + ']').click()
@@ -78,7 +78,7 @@ try {
   }
   writeFileSync(dir + '/pixels.json', JSON.stringify(checks, null, 2))
   assert.deepEqual(errors, [])
-  assert.equal(checks.length, 72)
+  assert.equal(checks.length, 90)
   for (const { name, changed, green, bright, glazed } of checks) {
     assert.ok(changed > 80 && green > changed * 0.12, name + ' · видимость водителя')
     assert.ok(bright < changed * 0.01, name + ' · пересвет')
@@ -137,7 +137,7 @@ async function capture({ id, night }) {
       empty = render()
       crew.visible = true
       // Третья экспозиция без тонировки нужна только для проверки композиции слоёв.
-      if (name === 'front-straight' || name === 'side-straight') {
+      if (id !== 'moto' && (name === 'front-straight' || name === 'side-straight')) {
         for (const pane of glass) pane.visible = false
         try {
           bare = render()

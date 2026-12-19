@@ -101,7 +101,23 @@ function clearance(path, halfWidth, halfLength, tireEnvelope) {
 const envelopes = [['7.7 × 2.8', 1.4, 3.85]]
 for (const model of fleet) {
   const [id, car] = await geometry(model)
-  const { min, max } = new Box3().setFromObject(car.root, true)
+  const envelope = new Box3().setFromObject(car.root, true)
+  if (id === 'moto') {
+    // Собираем габарит с наклоном, поворотом вилки и ходом подвески.
+    // Курс применяет clearance, поэтому здесь расширяем прямоугольник в системе ТС.
+    const { road, begin, step } = journey()
+    car.steer(0, cruise, 0)
+    for (const mode of ['park', 'drive']) {
+      begin()
+      while (road.mode !== mode) {
+        car.roll(step(1 / 60, model.chassis.wheelbase))
+        car.steer(road.turn, road.speed, 1 / 60)
+        envelope.expandByObject(car.root, true)
+      }
+    }
+    assert.ok(envelope.max.x > 0.8 && envelope.min.x < -0.8)
+  }
+  const { min, max } = envelope
   if (id === 'bus') {
     // Зеркала высоко над краской. До препятствий проверяем весь
     // прямоугольник с зеркалами, до полосы — все восемь шин с поворотом.

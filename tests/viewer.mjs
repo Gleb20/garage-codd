@@ -63,7 +63,10 @@ async function checkNight(on) {
         if (surface.material.uniforms.light.value < 1 !== on) return false
         const authored = group.getObjectByName('HeadlightsOn')
         if (authored) return authored.visible === on
-        const lamps = root.children.filter((m) => m.name.startsWith('Running_'))
+        const lamps = []
+        root.traverse((m) => {
+          if (m.name.startsWith('Running_')) lamps.push(m)
+        })
         return lamps.length === 4 && lamps.every((m) => m.visible === on)
       })
     )
@@ -260,6 +263,14 @@ try {
         'bus',
         'moskvich',
         'bus',
+        'poer',
+        'moto',
+        'bus',
+        'moto',
+        'kamaz',
+        'moto',
+        'moskvich',
+        'moto',
         'poer',
       ]) {
         await hit('@' + id)
