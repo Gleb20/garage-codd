@@ -66,6 +66,8 @@ function startup(start, fail, tour) {
       const car = first
       first = undefined
       teardown = start(car, sky, maps, atlas, waterMaps)
+      // После успешного запуска эти текстуры освобождает маршрут вместе с материалами.
+      for (const map of waterMaps) textures.delete(map)
     })
     .catch((error) => {
       if (stopped) return

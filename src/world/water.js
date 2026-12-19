@@ -43,7 +43,7 @@ const fragmentShader = /* glsl */ `
     float shore=max(0.,edge-side*p.y);
     float toBank=(shore+6.)/across;
     float h=toBank*ray.y;
-    vec2 bankUV=vec2(fract((p.x+toBank*ray.x)/72.+side*.13),clamp(h/22.,.04,.96));
+    vec2 bankUV=vec2(clamp(fract((p.x+toBank*ray.x)/72.+side*.13),.015,.985),clamp(h/22.,.04,.96));
     vec3 bank=textureLod(atlas,vec2(.5,.75)+bankUV*vec2(.5,.25),lod).rgb;
     vec3 trees=mix(vec3(.165,.214,.076),vec3(.01,.021,.022),dusk)*bank.r*bank.b;
     vec3 light=mix(sky,trees,bank.g*(1.-smoothstep(48.,140.,toBank)));
@@ -62,7 +62,7 @@ const fragmentShader = /* glsl */ `
     vec3 lamp=vec3(1.,.51,.19)*mix(.7,12.,dusk);
     concrete+=lamp*sq(structure.b);
     float inside=1.-smoothstep(-.24,.15,outer(x));
-    light=mix(light,concrete,inside*(1.-smoothstep(7.,7.6,abs(p.y+reach*ray.z))));
+    light=mix(light,concrete,inside*(1.-smoothstep(wall,wall+.6,abs(p.y+reach*ray.z))));
 
     // Для взгляда снаружи на торец — балка, перила, габаритные огни и фонарь.
     float toFace=outer(p.x)/max(.001,abs(ray.x));

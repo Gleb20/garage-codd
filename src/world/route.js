@@ -64,10 +64,10 @@ function marker(type) {
   return map
 }
 
-export function route([diff, normal, arm], atlas, waterMaps) {
+export function route([diff, normal, arm], atlas, waterMaps = []) {
   const baked = atlas && unpack(atlas)
   const world = new T.Group(),
-    owned = []
+    owned = [...waterMaps]
   for (const t of [diff, normal, arm]) {
     t.anisotropy = 8
     t.wrapS = t.wrapT = T.RepeatWrapping
@@ -160,7 +160,7 @@ export function route([diff, normal, arm], atlas, waterMaps) {
     if (sector.bridge) {
       bank.shade.value = mark.shade
       water = bank.uniforms
-      if (waterMaps?.[2]) {
+      if (waterMaps[2]) {
         wake = createWake(waterMaps[2], waterMaps[0], water.dusk)
         part.add(wake.mesh)
       }
