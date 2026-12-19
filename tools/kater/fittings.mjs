@@ -1,19 +1,33 @@
-import { BufferGeometry, Float32BufferAttribute } from 'three'
+import { Matrix4, Vector3, BoxGeometry, BufferGeometry, Float32BufferAttribute } from 'three'
 
-export function fittings({ box, rod, node, animate, add, cable }) {
+export function fittings({ box, rod, node, animate, add, cable }, panes) {
   const sweep = []
   const smooth = (t) => (1 - Math.cos(t * Math.PI)) / 2
   for (const sign of [-1, 1]) {
     const n = sign < 0 ? 'WiperPort' : 'WiperStarboard'
-    const pivot = [sign * 0.765, 2.4, -3.288]
+    const { normal, constant } = panes[sign < 0 ? 0 : 1]
+    const x = sign * 0.765,
+      y = 2.4
+    const base = new Vector3(x, y, -(constant + x * normal.x + y * normal.y) / normal.z)
+    const pivot = base.clone().addScaledVector(normal, 0.022).toArray()
     node(n, pivot)
-    rod('Windshield', 'Seal', [pivot[0], 2.401, -3.182], pivot, 0.026)
-    // Две щётки параллельны плоскостям наклонного лобового остекления.
-    const at = (d) => [pivot[0] + d * 0.68, pivot[1] - d, pivot[2] + d * (0.509 + sign * 0.118)]
-    rod(n, 'Seal', pivot, at(0.25), 0.01, 0.008)
-    rod(n, 'Steel', at(0.12), at(0.256), 0.006)
-    rod(n, 'Seal', at(0.129), at(0.309), 0.013)
-    sweep.push([n, [-sign * 0.174, 0.51, 1], (t) => -1.21 * smooth(t)])
+    rod('Windshield', 'Seal', base.clone().addScaledVector(normal, -0.051).toArray(), pivot, 0.026)
+    const slope = new Vector3(0.68, -1, (normal.y - 0.68 * normal.x) / normal.z)
+    const at = (d, h = 0.022) =>
+      base.clone().addScaledVector(slope, d).addScaledVector(normal, h).toArray()
+    rod(n, 'Seal', pivot, at(0.216), 0.009, 0.007)
+    rod(n, 'Steel', at(0.12), at(0.216, 0.014), 0.006)
+    // Плоская кромка резины вращается в плоскости своего стекла.
+    const along = slope.clone().normalize()
+    const basis = new Matrix4().makeBasis(new Vector3().crossVectors(normal, along), normal, along)
+    add(
+      n,
+      'Seal',
+      new BoxGeometry(0.018, 0.016, 0.18 * slope.length())
+        .applyMatrix4(basis)
+        .translate(...at(0.219, 0.008)),
+    )
+    sweep.push([n, normal.toArray(), (t) => 1.21 * smooth(t)])
     // Вместо индивидуального кода трафарет ЦОДД на обоих бортах.
     const strokes = [
       [
@@ -68,7 +82,7 @@ export function fittings({ box, rod, node, animate, add, cable }) {
           [sign * Math.atan2(b - v, a - u), 0, 0],
         )
       }
-    for (const z of [2.217, 2.87, 3.223, 3.8]) {
+    for (const z of [2.217, 2.87, 3.223]) {
       box('Cover', 'Steel', [sign * 0.48, 1.604, z], [0.082, 0.014, 0.078])
       for (const dx of [-0.025, 0.025])
         rod('Cover', 'Seal', [sign * 0.48 + dx, 1.607, z], [sign * 0.48 + dx, 1.616, z], 0.005)
@@ -92,6 +106,17 @@ export function fittings({ box, rod, node, animate, add, cable }) {
       rod('Projector', 'Steel', [x, y, 0.06], [x, y, 0.044], 0.031, 0.026, 16)
       rod('Projector', 'Lens', [x, y, 0.043], [x, y, 0.042], 0.021, 0.021, 16)
     }
+  cable(
+    m,
+    'Seal',
+    [
+      [-0.098, 3.737, 0.36],
+      [-0.177, 3.734, 0.332],
+      [-0.182, 3.813, 0.206],
+      [-0.115, 3.83, 0.148],
+    ],
+    0.007,
+  )
   rod(m, 'Steel', [-0.097, 3.811, 0.148], [-0.097, 3.855, 0.148], 0.056)
   rod(m, 'Steel', [-0.097, 3.76, 0.35], [-0.097, 3.76, 0.606], 0.012)
   for (const sign of [-1, 1]) {

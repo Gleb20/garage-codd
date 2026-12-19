@@ -55,10 +55,28 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
       i ? 'Paint' : 'Deck',
       await coating(doc, first[i].getMaterial().getBaseColorTexture(), !i),
     )
+  const panels = [],
+    panes = []
+  function applyMark(g) {
+    // Посадка рельефа на фактическую обшивку каждой стороны рубки.
+    const a = g.attributes.position,
+      hit = new T.Vector3(),
+      ray = new T.Ray()
+    for (let i = 0; i < a.count; i++) {
+      const side = Math.sign(a.getX(i))
+      ray.origin.set(1.35 * side, a.getY(i), a.getZ(i))
+      ray.direction.set(-side, 0, 0)
+      if (!panels.some((tri) => tri[0].x * side > 0 && ray.intersectTriangle(...tri, false, hit)))
+        throw Error('Трафарет за пределами обшивки')
+      a.setX(i, hit.x + side * (side * a.getX(i) > 1.277 ? 0.0012 : -0.0008))
+    }
+    g.computeVertexNormals()
+  }
   function add(name, m, geometry) {
     const n = node(name)
     const local = geometry.index ? geometry.toNonIndexed() : geometry
     local.translate(...n.getTranslation().map((v) => -v))
+    if (name === 'Mark') applyMark(local)
     // Метрическая проекция на доминирующую плоскость каждой грани.
     if (['Fabric', 'Mat', 'Lining', 'Teal', 'Wood'].includes(m)) {
       const a = local.attributes.position,
@@ -107,7 +125,31 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
       g.applyMatrix4(matrix).normalizeNormals()
       const buckets = new Map(),
         ids = p.getIndices().getArray()
+      const point = (v) => new T.Vector3().fromBufferAttribute(g.attributes.position, v)
+      const faceAt = (f) => Array.from(ids.slice(f * 3, f * 3 + 3), point)
+      // Индексы целых деталей относятся к зафиксированному SHA исходного BIN.
+      if (!k && i === 1)
+        for (const f of [2070, 2071, 2074, 2178, 2179, 2180]) panels.push(faceAt(f))
+      if (!k && i === 11)
+        for (const f of [0, 6]) {
+          const plane = new T.Plane().setFromCoplanarPoints(...faceAt(f + 4))
+          panes.push(plane)
+          // Выравниваем рабочую поверхность, сохраняя загиб внешнего угла в уплотнитель.
+          for (const v of new Set(ids.slice(f * 3, f * 3 + 18))) {
+            const q = point(v)
+            if (Math.abs(plane.distanceToPoint(q)) < 0.006)
+              g.attributes.position.setZ(v, q.z - plane.distanceToPoint(q) / plane.normal.z)
+          }
+        }
       for (let j = 0; j < ids.length; j += 3) {
+        const f = j / 3
+        // Старый настил и провод до задней стенки фары. Новый ввод идёт через ось.
+        if (!k && i === 2 && f < 693) continue
+        const projector =
+          (i === 3 && f >= 185 && f < 205) ||
+          (i === 5 && f >= 632 && f < 734) ||
+          (i === 4 && f >= 40 && f < 50) ||
+          (i === 11 && f >= 12 && f < 18)
         const tri = ids.slice(j, j + 3),
           pt = new T.Vector3()
         for (const v of tri) pt.add(new T.Vector3().fromBufferAttribute(g.attributes.position, v))
@@ -130,7 +172,7 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
         if (k) {
           name = 'Rescue'
           m = k > 2 ? 'Steel' : i ? 'Orange' : 'Polymer'
-        } else if (y > 3.64 && z < 0.22 && y < 4.1 && [4, 5, 11].includes(i)) {
+        } else if (projector) {
           name = 'Projector'
           if (i === 11 || i === 4) m = 'Lens'
         } else if (y > 2.86 && z > -0.8) name = 'Radar'
@@ -206,7 +248,7 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
   }
   const kit = { box, rod, cable, node, add, animate }
   cabin(kit)
-  fittings(kit)
+  fittings(kit, panes)
   trim(kit)
   for (const [n, list] of groups) {
     if (!n.getMesh()) n.setMesh(doc.createMesh(n.getName() + 'Parts'))
