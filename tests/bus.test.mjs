@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3, Quaternion, PropertyBinding } from 'three'
+import { Box3, Vector3, Quaternion, PropertyBinding, Raycaster, DoubleSide } from 'three'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import sharp from 'sharp'
@@ -238,5 +238,26 @@ test('MAN · гладкость входа, независимая длина д
           near(road.travel - start, 166.96943 + (entering ? distance - 149 : 0), 0.00001)
         }
       }
+  }
+})
+
+test('MAN · все шесть арок закрыты подкрылком до кромки, днище не пересекает колёса', async () => {
+  const [, car] = await geometry(bus)
+  const body = car.group.getObjectByName('Body')
+  body.updateWorldMatrix(true, true)
+  // В тестовом загрузчике сняты материалы, восстанавливаем двусторонность.
+  for (const part of body.children) part.material.side = DoubleSide
+  const ray = new Raycaster()
+  for (const name of bus.chassis.pivots) {
+    const center = car.group.getObjectByName(name).parent.position
+    for (const x of [1.04, 1.167, 1.234]) {
+      ray.ray.origin.set(Math.sign(center.x) * x, center.y, center.z)
+      for (let i = 1; i < 12; i++) {
+        const theta = (i * Math.PI) / 12
+        ray.ray.direction.set(0, Math.sin(theta), Math.cos(theta))
+        const [hit] = ray.intersectObject(body)
+        assert.ok(hit && Math.abs(hit.distance - 0.593) < 0.002, name + ' · луч ' + i)
+      }
+    }
   }
 })

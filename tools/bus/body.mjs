@@ -31,6 +31,15 @@ function door(w, front, z) {
   const slab = box([1.254, (low + 0.185) / 2, z], [0.044, low - 0.185, 0.942]).toNonIndexed()
   w.skin(leaf, slab, 1)
   slab.translate(-1.221, 0, -z + 0.125)
+  // На обратной стороне полотна обивка, уплотнение и тяга замка.
+  mark(box([1.217, (low + 0.185) / 2, z], [0.026, low - 0.187, 0.924]), 0x363942, w.trim)
+  mark(box([1.199, 0.37, z], [0.017, 0.237, 0.892]), 0x23252b, w.trim)
+  for (const h of [0.31, 0.439, low - 0.086])
+    mark(box([1.197, h, z], [0.019, 0.021, 0.9]), 0x61646d, w.trim)
+  mark(box([1.201, 0.79, z + 0.239], [0.015, 0.113, 0.095]), 0x1f242a, w.frame)
+  mark(rod([1.184, 0.79, z + 0.239], [1.206, 0.79, z + 0.239], 0.029, 12), 0xcd2731)
+  mark(box([1.285, 0.658, z], [0.02, 0.108, 0.243]), black, w.frame)
+  mark(box([1.298, 0.658, z], [0.011, 0.036, 0.152]), 0xffa32d, w.glass)
   if (front) {
     mark(box([1.252, 1.96, z], [0.021, 1.9, 0.934]), 0xffffff, w.pane)
     for (const y of [1.01, 1.99, 2.88]) mark(box([1.25, y, z], [0.056, 0.063, 0.95]))
@@ -55,8 +64,28 @@ function door(w, front, z) {
       rod([0.058, y - 0.048, -0.535], [0.058, y + 0.048, -0.535], 0.036, 12),
     )
   }
+  // Подшипники вала и кронштейны закреплены в стойке, не вращаются.
+  for (const y of [0.252, top - 0.119]) {
+    w.paint(w.body, w.trim, black, box([1.165, y, z + 0.468], [0.12, 0.134, 0.122]))
+    w.paint(
+      w.body,
+      w.metal,
+      0x75797c,
+      rod([1.163, y - 0.031, z + 0.41], [1.163, y + 0.031, z + 0.41], 0.052, 14),
+    )
+  }
   const maxY = front ? 1.43 : 2.2
   const stair = w.node(name + 'Stairs')
+  w.paint(stair, w.trim, black, box([0.691, 0.181, z], [1.015, 0.049, 0.971]))
+  w.paint(stair, w.trim, 0x373b41, box([0.232, 0.814, z], [0.055, 1.302, 0.959]))
+  w.paint(stair, w.metal, 0x858990, box([0.695, 0.53, z - 0.461], [0.881, 0.102, 0.049]))
+  w.paint(
+    stair,
+    w.metal,
+    silver,
+    rod([1.098, 0.81, z - 0.396], [1.098, 0.81, z - 0.509], 0.023, 12),
+  )
+  w.paint(stair, w.trim, black, box([0.314, 1.78, z - 0.497], [0.092, 0.69, 0.067]))
   for (const dir of sides)
     w.paint(
       stair,
@@ -67,6 +96,8 @@ function door(w, front, z) {
   for (let j = 0; j < 5; j++) {
     const h = 0.29 + j * 0.242
     w.paint(stair, w.trim, 0x48484b, box([1.095 - j * 0.186, h - 0.085, z], [0.192, 0.17, 0.956]))
+    if (j)
+      w.paint(stair, w.trim, 0x3e4148, box([1.18 - j * 0.186, h - 0.121, z], [0.018, 0.244, 0.946]))
     w.paint(stair, w.metal, silver, box([1.179 - j * 0.186, h, z], [0.045, 0.013, 0.94]))
     w.paint(stair, w.strip, 0xffe6bd, box([1.192 - j * 0.186, h - 0.044, z], [0.006, 0.014, 0.61]))
     for (let i = 0; i < 4; i++)
@@ -167,14 +198,37 @@ export function coach(w) {
           black,
           w.trim,
         )
-        const well = new T.CylinderGeometry(0.612, 0.612, 0.58, 32, 1, true, 0, Math.PI).rotateZ(
-          Math.PI / 2,
+        // Тёмная обечайка доходит до самой кромки юбки. Внутренний
+        // щит закрывает проём со стороны рамы и не заходит в спарку.
+        const liner = new T.CylinderGeometry(0.593, 0.593, 0.748, 36, 1, true, 0, Math.PI)
+          .rotateZ(Math.PI / 2)
+          .translate(s * 0.891, 0.51, z)
+        add(liner, 0x191c23, w.trim)
+        const shield = new T.Shape()
+        shield.moveTo(-0.598, 0.19)
+        shield.lineTo(-0.598, 0.51)
+        shield.absarc(0, 0.51, 0.598, Math.PI, 0, true)
+        shield.lineTo(0.598, 0.19)
+        const cover = new T.ExtrudeGeometry(shield, {
+          depth: 0.027,
+          bevelEnabled: false,
+          curveSegments: 18,
+        })
+        add(cover.rotateY(Math.PI / 2).translate(s * 0.505 - 0.0135, 0, z), 0x212329, w.trim)
+        add(rod([s * 0.42, 0.51, z], [s * 1.03, 0.51, z], 0.111, 16), 0x353942, w.metal)
+        for (const d of sides) {
+          add(box([s * 0.894, 0.348, z + d * 0.582], [0.74, 0.349, 0.029]), black, w.trim)
+          for (const y of [0.278, 0.452])
+            add(box([s * 0.907, y, z + d * 0.564], [0.656, 0.019, 0.016]), 0x363a41, w.trim)
+        }
+        // Тонкая резиновая кромка закрывает торец листа вокруг шины.
+        add(
+          new T.TorusGeometry(0.599, 0.012, 6, 36, Math.PI)
+            .rotateY(Math.PI / 2)
+            .translate(s * 1.256, 0.51, z),
+          black,
+          w.trim,
         )
-        add(box([1.184 * s, 1.12, z], [0.072, 0.139, 1.175]), black, w.trim)
-        add(rod([s * 0.499, 0.51, z], [s * 0.525, 0.51, z], 0.508, 32), black, w.trim)
-        for (const d of sides)
-          add(box([0.877 * s, 0.426, z + 0.578 * d], [0.645, 0.492, 0.039]), black, w.trim)
-        add(well.translate(0.934 * s, 0.51, z), 0x212329, w.trim)
       }
       start = hi
     }
@@ -192,8 +246,13 @@ export function coach(w) {
       at(0.721, z, 0.097, 0.225, black, w.trim, 1.28, 0.018)
       at(0.72, z, 0.034, 0.122, 0xff9218, w.glass, 1.293, 0.015)
     }
+    for (const y of [0.46, 1.403]) {
+      at(y, 5.955, 0.067, 0.083, 0x26272a, w.frame, 1.278, 0.012)
+    }
+    add(rod([s * 1.272, 0.986, 4.553], [s * 1.288, 0.986, 4.553], 0.091, 18), black, w.frame)
+    add(rod([s * 1.287, 0.986, 4.553], [s * 1.29, 0.986, 4.553], 0.084, 18), grey, w.shell)
     for (let i = 0; i < 5; i++) {
-      const length = i === 2 ? 0.35 : 1.569
+      const length = [1.124, 1.155, 0.24, 0.994, 0.985][i]
       at(1.21 - i * 0.102, 5.95 - length / 2, 0.095, length, 0x21242a, w.frame, 1.282, 0.018)
       at(1.23 - i * 0.102, 5.95 - length / 2, 0.012, length, 0x515763, w.shell, 1.293, 0.019)
     }
@@ -227,7 +286,7 @@ export function coach(w) {
     at(3.495, -0.25, 0.04, 13.18, black, w.frame, 1.226, 0.063)
     if (s < 0) at(2.223, 0.423, 0.031, 11.826)
     else {
-      at(2.223, -2.61, 0.031, 5.78)
+      at(2.223, -2.73, 0.031, 6.03)
       at(2.223, 3.793, 0.031, 5.058)
       at(3.463, 0.775, 0.082, 0.975)
     }
@@ -300,11 +359,32 @@ export function coach(w) {
       )
     }
   }
-  for (const y of [0.39, 0.53, 0.694]) {
-    add(box([-0.466, y, -0.18], [1.29, 0.105, 11.3]), 0x26292d, w.trim)
-    for (const z of [-2.782, 3.486])
-      add(box([0.655, y, z], [0.945, 0.106, 5.37 - (z > 0 ? 1 : 0)]), 0x26292d, w.trim)
+  // Закрываем днище секциями между арками. Не пересекаем траекторию
+  // колёс и лестницы сплошными продольными панелями.
+  add(box([-0.14, 0.363, -0.11], [0.684, 0.283, 13.43]), 0x22262d, w.trim)
+  for (const s of sides) {
+    const panels =
+      s > 0
+        ? [
+            [-5.74, -5.052],
+            [-3.848, 0.282],
+            [1.268, 1.548],
+            [2.752, 3.018],
+            [4.222, 6.34],
+          ]
+        : [
+            [-6.835, -5.052],
+            [-3.848, 1.548],
+            [2.752, 3.018],
+            [4.222, 6.34],
+          ]
+    for (const [a, b] of panels) {
+      add(box([s * 0.719, 0.255, (a + b) / 2], [1.04, 0.123, b - a]), 0x1f222a, w.trim)
+      for (const z of [a + 0.047, b - 0.047])
+        add(box([s * 0.707, 0.233, z], [1.05, 0.085, 0.043]), 0x353840, w.metal)
+    }
   }
+  for (const z of [-6.932, 6.423]) add(box([0, 0.239, z], [2.42, 0.09, 0.234]), 0x22242a, w.trim)
   add(box([0, 3.606, -0.25], [2.096, 0.163, 13.18]))
   add(panel([0, 3.762, 0.45], [1.67, 0.217, 4.897], 0.106, 0.013), 0xaaabae)
   for (let j = 0; j < 13; j++) add(box([0, 3.874, 1.23 + j * 0.096], [1.41, 0.016, 0.047]), black)
