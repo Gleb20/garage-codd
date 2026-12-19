@@ -76,8 +76,31 @@ function track(path: typeof branch) {
   return { path, lengths, times, rampTime, changeSeconds: times[samples] - rampTime }
 }
 
+// Для длинного кузова усредняем положение по двум сечениям
+// относительно центра машины. Плавно сводим поправку к нулю
+// до начала перестроения. Производные заданы по направлению −r.
+export function coachPath(r: number) {
+  if (r >= approach) return branch(r)
+  const span = 31
+  const u = clamp((approach - r) / span)
+  const k = smooth(u)
+  const dk = (30 * u * u * (1 - u) ** 2) / span
+  const ddk = (60 * u * (1 - u) * (1 - 2 * u)) / span ** 2
+  const sections = [entry(r), entry(r - 4.3), entry(Math.min(approach, r + 4.3))]
+  const [a, b, c] = sections.map(({ x, sin, cos, curvature }) => ({
+    x,
+    d: sin / cos,
+    dd: curvature / cos ** 3,
+  }))
+  const x = (b.x + c.x) / 2 - a.x
+  const d = (b.d + c.d) / 2 - a.d
+  const dd = (b.dd + c.dd) / 2 - a.dd
+  return pose(a.x + k * x, a.d + k * d + dk * x, a.dd + k * dd + 2 * dk * d + ddk * x)
+}
+
 const inbound = track(entry)
 const outbound = track(branch)
+const coach = track(coachPath)
 const rampSeconds = 6.9
 
 function point(t: number, { times, lengths }: ReturnType<typeof track>) {
@@ -140,19 +163,21 @@ export function journey(start = 47) {
     progress: 0,
     remaining: 0,
   }
-  function begin() {
+  let route = inbound
+  function begin(longBody = false) {
     const entering = road.mode === 'drive'
+    route = longBody ? coach : entering ? inbound : outbound
     if (entering) {
       anchor = nextStop(road.s)
       const straight = anchor - reach - road.s
       const nominal = (anchor - approach - road.s) / cruise
       lead = Math.min(nominal, 1.82 + nominal * 0.2)
-      coast = inbound.changeSeconds + straight / cruise
-      previous = inbound.lengths[samples] + straight
+      coast = route.changeSeconds + straight / cruise
+      previous = route.lengths[samples] + straight
     } else {
       lead = previous = 0
     }
-    duration = rampSeconds + (entering ? lead : outbound.changeSeconds)
+    duration = rampSeconds + (entering ? lead : route.changeSeconds)
     road.approach = lead
     road.elapsed = 0
     elapsed = road.progress = 0
@@ -171,7 +196,6 @@ export function journey(start = 47) {
       road.elapsed = elapsed = Math.min(next, duration)
       const entering = road.mode === 'enter'
       const remaining = duration - elapsed
-      const route = entering ? inbound : outbound
       const { rampTime, times } = route
       let t
       if (entering && elapsed < lead) t = rampTime + coast - approachClock(elapsed, lead, coast)

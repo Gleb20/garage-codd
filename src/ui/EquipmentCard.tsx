@@ -27,11 +27,13 @@ export function EquipmentCard({ point, on, onToggle, onClose, detail }: Props) {
         <h2 id="point-title">{point.label}</h2>
         <p id="point-description">{point.description}</p>
       </div>
-      {point.action && (
+      {(point.action || detail) && (
         <div className="point-actions">
-          <button className="toggle-point" onClick={onToggle}>
-            {point.action[Number(on)]}
-          </button>
+          {point.action && (
+            <button className="toggle-point" onClick={onToggle}>
+              {point.action[Number(on)]}
+            </button>
+          )}
           {detail && (
             <button className="tools" onClick={detail.select}>
               <ZoomIn aria-hidden />

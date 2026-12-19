@@ -1,9 +1,10 @@
+import { bus } from './bus/index.ts'
 import { poer } from './poer/index.ts'
 import { moskvich } from './moskvich/index.ts'
 import { kamaz } from './kamaz/index.ts'
 import type { VehicleDefinition } from './types.ts'
 export const primary = poer
-export const fleet = [primary, moskvich, kamaz] as const
+export const fleet = [primary, moskvich, kamaz, bus] as const
 export type VehicleId = (typeof fleet)[number]['id']
 export const vehicleById = Object.fromEntries<VehicleDefinition>(
   fleet.map((vehicle) => [vehicle.id, vehicle]),

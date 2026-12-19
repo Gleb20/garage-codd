@@ -84,6 +84,45 @@
       "adaptation": "От исходника сохранены основа кузова и салона, оптика, графика и корпус балки. Доработаны панели, стёкла, камеры, фары и проёмы. Новые R18, тормоза, руль, приборы, разъём, обшивка и комплект помощи. Винил #51BC33, рельеф, AO в ORM, лак, две таблички «ЦОДД». Пять клипов. Геометрия скрытых узлов и размещение вещей приблизительные.",
       "metricSource": "https://moskvich-wp.moskvich-auto.ru/wp-content/uploads/2023/04/Брошюра_Москвич-3е_апрель-2023-1.pdf#page=11",
       "equipmentSource": "https://www.publictransportweek.ru/node/356"
+    },
+    "bus": {
+      "title": "Автобус MAN",
+      "page": "https://garage-codd.ru/bus.html",
+      "sources": [
+        {
+          "url": "https://garage-codd.ru/models/bus/bus.gltf",
+          "bytes": 56856,
+          "sha256": "9c593d56bf221f0d90ce1197a5bb12b7851125d237b169a2c9da361a70720618"
+        },
+        {
+          "url": "https://garage-codd.ru/models/bus/bus.bin",
+          "bytes": 2886912,
+          "sha256": "d97d7724be458eac3d04bf3733f58448f61b20c0c8c7e68edfd327758679e15a"
+        },
+        {
+          "url": "https://garage-codd.ru/models/bus/Textures%20copy.jpg",
+          "bytes": 60526,
+          "sha256": "15649388df8861a4b25b8cb96b5c3137fcd162148e48d2d665b6702962a63cea"
+        },
+        {
+          "url": "https://garage-codd.ru/models/bus/Transparent.png",
+          "bytes": 120817,
+          "sha256": "20a226198bca7ce4e543ae9a603aef22014ae052c596e25717fe7187621da3bc"
+        },
+        {
+          "url": "https://garage-codd.ru/models/bus/Zelenka.jpg",
+          "bytes": 103277,
+          "sha256": "4620c7c496ecb980462b419739563942ec2d6e49511abe1631e4352f6e967de2"
+        }
+      ],
+      "output": {
+        "file": "bus.glb",
+        "bytes": 3922720,
+        "sha256": "7d863d243ef5b36910efec7d472495239c11dff6ced6d3be3a92ddd7427f01ca"
+      },
+      "adaptation": "Новая геометрия, две выносные двери, три оси, салон и оборудование по фото и панорамам. Из комплекта bus использована графика Transparent.png. Схема на экранах условная. Ливрея #51BC33, рельеф, ORM и лак. Обе таблички «ЦОДД». Размеры по аналогу Lion’s Coach L, компоновка и скрытые механизмы приближённые.",
+      "metricSource": "https://media.man.eu/is/content/MAN/man-bus-datenblatt-lions-coach-l-frpdf",
+      "equipmentSource": "https://garage-codd.ru/bus.html"
     }
   }
 }

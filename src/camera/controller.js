@@ -1,6 +1,6 @@
 import { frameView } from './views.ts'
 import { block } from '../world/ring.ts'
-import { Vector3, Euler, Spherical, MathUtils } from 'three'
+import { Vector3, CatmullRomCurve3, Euler, Spherical, MathUtils } from 'three'
 
 const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))
 export function cameraRig(ctrl, camera, size, cameras) {
@@ -58,14 +58,17 @@ export function cameraRig(ctrl, camera, size, cameras) {
     leavingCabin = leaving
     const gaze = camera.quaternion.clone()
     seated = false
-    ctrl.enabled = !exchanging && !leaving && name !== 'cabin'
+    const door = cameras[name]?.door
+    const inside = name === 'cabin' || door !== undefined
+    const exit = leaving ? cameras[current]?.door : undefined
+    ctrl.enabled = !exchanging && !leaving && !inside
     release()
     const previous = current
     current = name
     tracking = false
     follow = false
     clock = 0
-    const inside = name === 'cabin'
+
     awaitingCard = !opening && (inside || cameras[name]?.height > 0)
     const from = orient(),
       start = ctrl.target.clone()
@@ -78,12 +81,38 @@ export function cameraRig(ctrl, camera, size, cameras) {
     const moving = ['merge', 'return', 'depart'].includes(name)
     ctrl.minDistance = 0.36
     const side = (leaving ? to.azimuth : from.theta) < 0 ? -1 : 1
+    // В МСЦ глаз движется по проходу через проём выбранной двери.
+    // Ближние планы сохраняют глаз при смене соотношения сторон.
+    const eye = camera.position.clone()
+    const bus = door !== undefined || exit !== undefined
+    function aisle() {
+      const dest = new Vector3()
+        .setFromSphericalCoords(to.radius, Math.PI / 2 - to.elevation, to.azimuth)
+        .add(to.target)
+      const points = [eye]
+      const opening = door ?? exit
+      const stair = new Vector3(0.048, opening < 0 ? 2.16 : 2.43, opening)
+      const gate = new Vector3(1.71, opening < 0 ? 1.95 : 1.824, opening)
+      if (!leaving) points.push(gate, stair)
+      const a = points.at(-1),
+        b = inside ? dest : stair
+      if (Math.abs(a.z - b.z) > 1.16) {
+        for (const z of [-5.47, -5.08, 0.75, 1.76].sort((x, y) => (x - y) * Math.sign(b.z - a.z))) {
+          if ((z - a.z) * (z - b.z) < 0) points.push(new Vector3(0, z < -5.3 ? 2.25 : 2.57, z))
+        }
+      }
+      if (!inside) points.push(stair, gate)
+      points.push(dest)
+      return new CatmullRomCurve3(points)
+    }
+    let path = bus ? aisle() : null
     let time = 0
     flight = (dt, resized = false) => {
       if (resized) {
         // При повороте меняются оба конца последнего перелёта. Высота
         // исходной цели остаётся от большей машины, время не сбрасываем.
         to = resolve()
+        if (bus) path = aisle()
         if (previous === 'exchange' || previous === 'overtake') {
           const pair = frameView(previous, cameras, size, scale, raise)
           from.set(pair.radius, Math.PI / 2 - pair.elevation, pair.azimuth)
@@ -103,7 +132,27 @@ export function cameraRig(ctrl, camera, size, cameras) {
       const dolly = push ? -1.35 : moving ? 1.62 : 1.35
       const field = MathUtils.lerp(prevFov, fov, t) + (push ? arc * 12 : 0),
         shift = MathUtils.lerp(prevShift, offset, t)
-      if (inside !== leaving && (u < 1 || inside)) {
+      if (path) {
+        place(to.azimuth, Math.PI / 2 - to.elevation, radius, end, field, shift)
+        const look = camera.quaternion.clone()
+        camera.position.copy(path.getPoint(t))
+        // При входе и выходе взгляд проходит через середину проёма.
+        if (inside !== leaving) {
+          const q = inside ? t : 1 - t
+          const gate = new Vector3(1.19, (door ?? exit) < 0 ? 1.87 : 1.75, door ?? exit)
+          const outer = inside
+            ? eye
+            : new Vector3()
+                .setFromSphericalCoords(radius, Math.PI / 2 - to.elevation, to.azimuth)
+                .add(end)
+          const facing = camera.clone()
+          facing.position.copy(outer)
+          facing.lookAt(gate)
+          camera.quaternion.copy(inside ? gaze : look).slerp(facing.quaternion, Math.min(1, 4 * q))
+          camera.quaternion.slerp(inside ? look : gaze, MathUtils.smoothstep(q, 0.26, 0.95))
+        } else camera.quaternion.copy(gaze).slerp(look, t)
+        if (u < 1) ctrl.target.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position)
+      } else if (inside !== leaving && (u < 1 || inside)) {
         // Route the camera through a side window, clear of the cargo and roof.
         const q = inside ? t : 1 - t,
           outer = inside ? from : new Spherical(radius, Math.PI / 2 - to.elevation, to.azimuth)
@@ -147,8 +196,8 @@ export function cameraRig(ctrl, camera, size, cameras) {
         )
       if (u === 1 && inside) {
         seated = true
-        yaw = 0
-        pitch = -0.372
+        yaw = door === undefined ? 0 : to.azimuth
+        pitch = door === undefined ? -0.372 : -to.elevation
       }
       if (u === 1) {
         ctrl.enabled = !exchanging && !seated
@@ -181,8 +230,16 @@ export function cameraRig(ctrl, camera, size, cameras) {
     get reducedMotion() {
       return motion.matches
     },
+    get inRoom() {
+      return seated && cameras[current]?.door !== undefined
+    },
     get inside() {
-      return seated || current === 'cabin' || (leavingCabin && !!flight)
+      return (
+        seated ||
+        current === 'cabin' ||
+        cameras[current]?.door !== undefined ||
+        (leavingCabin && !!flight)
+      )
     },
     exchange(active) {
       // Сбрасываем и указатели, уже зажатые при загрузке модели.

@@ -226,15 +226,17 @@ export default function Studio({
     if (!place) return
     const sim = state.current?.sim
     const points =
-      sim?.inspectable && !state.current.ctrl.inside && sim.current === request.id
+      sim?.inspectable &&
+      (!state.current.ctrl.inside || state.current.ctrl.inRoom) &&
+      sim.current === request.id
         ? currentCar().project(camera, size.width, size.height)
         : []
     place(points)
   })
   function part({ object, point }) {
     const car = currentCar()
-    if (!car || request.name === 'cabin' || request.id !== state.current.sim.current) return
-    if (state.current.ctrl.inside) return
+    if (!car || request.id !== state.current.sim.current) return
+    if (state.current.ctrl.inside && !state.current.ctrl.inRoom) return
     if (state.current.sim.mode !== 'drive' && !(inspect && state.current.sim.inspectable)) return
     for (let node = object; node; node = node.parent) {
       if (!node.visible) return

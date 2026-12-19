@@ -56,7 +56,9 @@ export function Hud({ controls, speedRef }) {
                   label: detail.labels[request.name === detail.action ? 1 : 0],
                   select: () => handle(detail.action),
                 }
-              : undefined
+              : point.next && (!point.action || active[request.point])
+                ? { label: points[point.next].label, select: () => handle(point.next) }
+                : undefined
           }
         />
       ) : (

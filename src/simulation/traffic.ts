@@ -152,7 +152,7 @@ export function traffic(
       } else if (parked && car.showCrew && boarding < fadeSeconds) {
         status('leave')
       } else {
-        begin()
+        begin(current === 'bus')
         chasing = false
         status(road.mode)
         camera.focus(parked ? 'depart' : 'approach', false, parked ? 2.36 : 0.88)

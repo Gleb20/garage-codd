@@ -1,4 +1,4 @@
-// Offline build from the two bundled, checked source trees.
+// Offline build from the bundled, checked source trees.
 // Derivatives are self-contained, in metres, with Y up, heading -Z.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -8,6 +8,7 @@ import { Document, NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, prune, tangents, unweld, weld } from '@gltf-transform/functions'
 import * as T from 'three'
+import { busModel } from '../bus/model.mjs'
 import { truckModel } from '../kamaz/model.mjs'
 import { generateTangents } from 'mikktspace'
 import draco from 'draco3dgltf'
@@ -23,7 +24,7 @@ function source(id) {
   return io.read(join(root, id, 'source', id + '.gltf'))
 }
 
-export const converted = ['kamaz', 'moskvich']
+export const converted = ['kamaz', 'moskvich', 'bus']
 
 export async function build(id) {
   if (!converted.includes(id)) throw Error('Unsupported conversion: ' + id)
@@ -34,7 +35,7 @@ export async function build(id) {
     scene = out.createScene(id),
     buffer = out.createBuffer()
   out.getRoot().setDefaultScene(scene)
-  const { vinyl, label } = await finish(out, g, truck)
+  const coating = id === 'bus' ? null : await finish(out, g, truck)
   const body = out.createMesh('Shell')
   scene.addChild(out.createNode('Body').setMesh(body))
   const accessor = (type, arr) => out.createAccessor().setType(type).setArray(arr).setBuffer(buffer)
@@ -69,7 +70,7 @@ export async function build(id) {
     }
     const glow = src.getEmissiveFactor()
     if (glow.some((v) => v > 0)) m.setEmissiveFactor(glow.map((v) => v * 0.6))
-    if (i === (truck ? 1 : 9)) vinyl(m)
+    if (i === (truck ? 1 : 9)) coating.vinyl(m)
     if (!truck && [1, 3, 4, 6, 7, 11, 12, 19].includes(i))
       m.setBaseColorFactor([0.018, 0.021, 0.025, 1]).setMetallicFactor(i === 7 ? 0.65 : 0.19)
     if ((truck && i === 24) || pane)
@@ -98,43 +99,47 @@ export async function build(id) {
     if (ids) prim.setIndices(accessor('SCALAR', Uint16Array.from(ids)))
     mesh.addPrimitive(prim)
   }
-  const objects = []
-  const bounds = new T.Box3()
-  for (const node of g.listNodes()) {
-    const matrix = new T.Matrix4().fromArray(node.getWorldMatrix())
-    matrix.premultiply(new T.Matrix4().makeRotationY(Math.PI))
-    for (const prim of node.getMesh().listPrimitives()) {
-      const geom = new T.BufferGeometry()
-      for (const [name, sem] of Object.entries({
-        position: 'POSITION',
-        normal: 'NORMAL',
-        uv: 'TEXCOORD_0',
-      })) {
-        const attr = prim.getAttribute(sem)
-        if (attr)
-          geom.setAttribute(
-            name,
-            new T.BufferAttribute(attr.getArray().slice(), attr.getElementSize()),
-          )
+  if (id === 'bus') {
+    await busModel(out, scene, buffer, emit, g, scene.listChildren()[0])
+  } else {
+    const objects = []
+    const bounds = new T.Box3()
+    for (const node of g.listNodes()) {
+      const matrix = new T.Matrix4().fromArray(node.getWorldMatrix())
+      matrix.premultiply(new T.Matrix4().makeRotationY(Math.PI))
+      for (const prim of node.getMesh().listPrimitives()) {
+        const geom = new T.BufferGeometry()
+        for (const [name, sem] of Object.entries({
+          position: 'POSITION',
+          normal: 'NORMAL',
+          uv: 'TEXCOORD_0',
+        })) {
+          const attr = prim.getAttribute(sem)
+          if (attr)
+            geom.setAttribute(
+              name,
+              new T.BufferAttribute(attr.getArray().slice(), attr.getElementSize()),
+            )
+        }
+        geom.setIndex(new T.BufferAttribute(prim.getIndices().getArray(), 1))
+        geom.applyMatrix4(matrix).normalizeNormals()
+        geom.computeBoundingBox()
+        bounds.union(geom.boundingBox)
+        objects.push({ geom, src: prim.getMaterial(), name: node.getName() })
       }
-      geom.setIndex(new T.BufferAttribute(prim.getIndices().getArray(), 1))
-      geom.applyMatrix4(matrix).normalizeNormals()
-      geom.computeBoundingBox()
-      bounds.union(geom.boundingBox)
-      objects.push({ geom, src: prim.getMaterial(), name: node.getName() })
     }
+    const scale = truck ? 5.31 : 4.41 / (bounds.max.z - bounds.min.z)
+    const centre = bounds.getCenter(new T.Vector3())
+    centre.y = truck ? bounds.min.y : 0.127 - 0.32985 / scale
+    const panels = []
+    for (const { geom, src, name } of objects) {
+      geom.translate(-centre.x, -centre.y, -centre.z).scale(scale, scale, scale)
+      panels.push([geom, material(src, name), panels.length])
+    }
+    if (truck) await truckModel(out, scene, buffer, emit, panels)
+    else await assemble(out, scene, buffer, emit, panels)
+    emit(body, plates(truck), coating.label)
   }
-  const scale = truck ? 5.31 : 4.41 / (bounds.max.z - bounds.min.z)
-  const centre = bounds.getCenter(new T.Vector3())
-  centre.y = truck ? bounds.min.y : 0.127 - 0.32985 / scale
-  const panels = []
-  for (const { geom, src, name } of objects) {
-    geom.translate(-centre.x, -centre.y, -centre.z).scale(scale, scale, scale)
-    panels.push([geom, material(src, name), panels.length])
-  }
-  if (truck) await truckModel(out, scene, buffer, emit, panels)
-  else await assemble(out, scene, buffer, emit, panels)
-  emit(body, plates(truck), label)
   await out.transform(unweld(), tangents({ generateTangents }))
   await out.transform(prune(), weld(), dedup())
   for (const prim of out

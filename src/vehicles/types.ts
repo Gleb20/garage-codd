@@ -22,6 +22,7 @@ export type EquipmentPoint = {
   description: string
   icon: LucideIcon
   access?: string
+  next?: string
   action?: readonly [enable: string, disable: string]
 }
 export type Column = {

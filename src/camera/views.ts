@@ -9,7 +9,10 @@ export function cue(
 ) {
   return { target: new Vector3(...target), azimuth, elevation, radius, width, height }
 }
-export type Views = Record<string, ReturnType<typeof cue> & { local?: boolean }>
+export type Views = Record<
+  string,
+  ReturnType<typeof cue> & { local?: boolean; door?: number; metric?: boolean }
+>
 export const exterior = {
   drive: cue([0, 0.94, 0], 2.61, 0.062, 9.12, 6.45),
   approach: cue([0, 0.98, 0], 2.96, 0.14, 9.75, 7.1),
@@ -23,8 +26,12 @@ export const exterior = {
 
 // В середине обмена центры разнесены на 15,5 м. На широком экране
 // показываем пару в профиль, на узком разводим машины по глубине.
-function exchangeView(parked: boolean, portrait: boolean) {
+function exchangeView(parked: boolean, portrait: boolean, scale: number) {
   const side = parked ? -1 : 1
+  if (scale > 2)
+    return portrait
+      ? cue([0, 1.56, -4], side * 2.965, 0.267, 27, 11)
+      : cue([0, 1.63, 0], (side * Math.PI) / 2, parked ? 0.22 : 0.17, 21, 34.4)
   return portrait
     ? cue([0, 1.1, -5], side * 2.93, 0.288, 19.5, 9.2)
     : cue([0, 1.1, 0], (side * Math.PI) / 2, parked ? 0.22 : 0.17, 15, 26.4)
@@ -46,15 +53,15 @@ export function frameView(
   const portrait = width < height
   const narrow = width < 701 && portrait
   const pair = name === 'exchange' || name === 'overtake'
-  const inside = name === 'cabin'
+  const inside = name === 'cabin' || cameras[name]?.door !== undefined
   const view: Views[string] = pair
-    ? exchangeView(name === 'exchange', portrait)
+    ? exchangeView(name === 'exchange', portrait, scale)
     : cameras[name] || cameras.home
   const target = view.target.clone()
   if (!view.local) target.y += raise
   let fov = narrow ? 54 : 35.8
   if (pair) fov = portrait ? 54 : 46
-  if (inside) fov = narrow ? 92 : 72
+  if (inside) fov = narrow ? (view.door !== undefined ? 105 : 92) : 72
   const span = 2 * Math.tan(MathUtils.degToRad(fov / 2))
   const top = opening?.top ?? height * 0.13
   const bottom = opening?.bottom ?? height * (narrow ? 0.7 : 0.76)
@@ -63,7 +70,7 @@ export function frameView(
   const available = Math.max(0.25, (bottom - top - 24) / height)
   const radius = inside
     ? view.radius
-    : (pair ? 1 : scale) *
+    : (pair || view.metric ? 1 : scale) *
       Math.max(
         pair ? view.radius : (view.radius * 35.8) / fov,
         (view.width * height) / (span * width),
