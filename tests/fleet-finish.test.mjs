@@ -7,7 +7,7 @@ import { pixels } from '../tools/materials/vinyl.mjs'
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 
-test('КамАЗ · все 2 492 восстановленных граней кабины с запасом лежат на чистом виниле', async () => {
+test('КамАЗ · все 2 492 восстановленные грани кабины с запасом лежат на чистом виниле', async () => {
   const root = (await io.read('public/fleet/kamaz.glb')).getRoot()
   const shell = root
     .listNodes()

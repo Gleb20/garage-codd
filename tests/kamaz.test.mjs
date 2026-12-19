@@ -108,19 +108,16 @@ test('КамАЗ · витки кабеля проходят мимо хомут
   const get = (name) => car.group.getObjectByName(name)
   const mast = get('Mast')
   const cable = get('Spiral')
+  const socket = get('CableSocket')
+  const camera = get('MastCamera')
   car.group.updateMatrixWorld(true)
+  const bottom = new Box3().setFromObject(socket, true)
   // Общая коробка мачты включает воздух между стойкой и кунгом.
   // Проверяем неподвижные детали по границам отдельных треугольников.
   const fixed = []
   for (const mesh of mast.children) {
     // У нижнего ввода конец кабеля касается гнезда.
-    if (
-      !mesh.isMesh ||
-      mesh === cable ||
-      mesh === get('CableSocket') ||
-      mesh.name.startsWith('Stage')
-    )
-      continue
+    if (!mesh.isMesh || mesh === cable || mesh === socket || mesh.name.startsWith('Stage')) continue
     const { index, attributes } = mesh.geometry
     for (let i = 0; i < index.count; i += 3) {
       const bounds = new Box3()
@@ -135,7 +132,13 @@ test('КамАЗ · витки кабеля проходят мимо хомут
   for (let i = 0; i <= 120; i++) {
     if (i) car.step(0.05, i <= 60 ? { mast: true } : {})
     car.group.updateMatrixWorld(true)
-    const turns = new Box3().setFromObject(cable, true).expandByScalar(0.005)
+    const turns = new Box3().setFromObject(cable, true)
+    assert.ok(turns.intersectsBox(bottom), 'Нижний ввод, с ' + i / 20)
+    assert.ok(
+      turns.intersectsBox(new Box3().setFromObject(camera, true)),
+      'Верхний ввод, с ' + i / 20,
+    )
+    turns.expandByScalar(0.005)
     assert.ok(!fixed.some((box) => turns.intersectsBox(box)), 'Хомут, с ' + i / 20)
     for (let j = 1; j <= 4; j++) {
       const stage = get('Stage' + j)
