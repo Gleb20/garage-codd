@@ -19,6 +19,7 @@
     "test:hotspots": "node tests/hotspots-viewer.mjs",
     "test:hud": "node tests/hud-viewer.mjs",
     "test:crew": "node tests/crew-viewer.mjs",
+    "test:river": "node tests/river-viewer.mjs",
     "test:cycle": "node tests/cycle-viewer.mjs",
     "test:route": "node tests/interchange.mjs",
     "benchmark": "node tests/benchmark.mjs",
