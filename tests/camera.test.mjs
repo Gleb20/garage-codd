@@ -30,7 +30,20 @@ test('At least one vehicle stays in frame throughout each portrait handover', as
   setMotion(t)
   const cars = await loadCars()
   const failures = []
-  const exchanges = ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']
+  const exchanges = [
+    'moskvich',
+    'kamaz',
+    'poer',
+    'kamaz',
+    'moskvich',
+    'poer',
+    'bus',
+    'kamaz',
+    'bus',
+    'moskvich',
+    'bus',
+    'poer',
+  ]
   for (const touch of [false, true])
     for (const startView of ['home', 'drive', 'cabin']) {
       const park = startView !== 'drive'
@@ -191,7 +204,20 @@ for (const [width, height] of [
     for (const park of [false, true]) {
       const start = park ? stop : drive
       for (let i = 0; i < 900; i++) step(start)
-      for (const id of ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']) {
+      for (const id of [
+        'moskvich',
+        'kamaz',
+        'poer',
+        'kamaz',
+        'moskvich',
+        'poer',
+        'bus',
+        'kamaz',
+        'bus',
+        'moskvich',
+        'bus',
+        'poer',
+      ]) {
         const from = sim.current
         const req = { ...start, id }
         let middle = false
@@ -389,4 +415,29 @@ test('Поздний resize на 100-м кадре не перескакивае
     }
   }
   assert.deepEqual(losses, [])
+})
+
+test('MAN · позднее изменение высоты не сужает план пары до размера следующей машины', async (t) => {
+  setMotion(t)
+  const cars = await loadCars()
+  for (const start of [drive, stop]) {
+    for (const [width, height] of [
+      [390, 844],
+      [1366, 820],
+    ]) {
+      const { step, sim, rig, camera } = setup(cars, width, height)
+      const req = { ...start, id: 'bus' }
+      for (let i = 0; i < 1100; i++) step(req)
+      assert.equal(sim.current, 'bus')
+      assert.equal(sim.mode, start.park ? 'park' : 'drive')
+      for (let i = 0; i < 102; i++) step(start)
+      assert.equal(sim.mode, 'swap')
+      const eye = camera.position.clone()
+      rig.resize({ width, height: height + 1 })
+      assert.ok(
+        eye.distanceTo(camera.position) < 0.1,
+        'смещение камеры ' + eye.distanceTo(camera.position),
+      )
+    }
+  }
 })

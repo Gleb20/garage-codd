@@ -12,6 +12,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
     awaitingCard = false,
     current = 'home',
     scale = 1,
+    pairScale = 1,
     raise = 0,
     follow = false,
     clock = 0
@@ -63,6 +64,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
     const exit = leaving ? cameras[current]?.door : undefined
     ctrl.enabled = !exchanging && !leaving && !inside
     release()
+    if (name === 'exchange' || name === 'overtake') pairScale = scale
     const previous = current
     current = name
     tracking = false
@@ -103,7 +105,10 @@ export function cameraRig(ctrl, camera, size, cameras) {
       }
       if (!inside) points.push(stair, gate)
       points.push(dest)
-      return new CatmullRomCurve3(points)
+      const facing = camera.clone()
+      facing.position.copy(inside ? eye : dest)
+      facing.lookAt(1.19, opening < 0 ? 1.87 : 1.75, opening)
+      return { curve: new CatmullRomCurve3(points), direction: facing.quaternion }
     }
     let path = bus ? aisle() : null
     let time = 0
@@ -114,7 +119,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
         to = resolve()
         if (bus) path = aisle()
         if (previous === 'exchange' || previous === 'overtake') {
-          const pair = frameView(previous, cameras, size, scale, raise)
+          const pair = frameView(previous, cameras, size, pairScale, raise)
           from.set(pair.radius, Math.PI / 2 - pair.elevation, pair.azimuth)
           start.z = pair.target.z
           prevFov = pair.fov
@@ -135,20 +140,11 @@ export function cameraRig(ctrl, camera, size, cameras) {
       if (path) {
         place(to.azimuth, Math.PI / 2 - to.elevation, radius, end, field, shift)
         const look = camera.quaternion.clone()
-        camera.position.copy(path.getPoint(t))
+        path.curve.getPoint(t, camera.position)
         // При входе и выходе взгляд проходит через середину проёма.
         if (inside !== leaving) {
           const q = inside ? t : 1 - t
-          const gate = new Vector3(1.19, (door ?? exit) < 0 ? 1.87 : 1.75, door ?? exit)
-          const outer = inside
-            ? eye
-            : new Vector3()
-                .setFromSphericalCoords(radius, Math.PI / 2 - to.elevation, to.azimuth)
-                .add(end)
-          const facing = camera.clone()
-          facing.position.copy(outer)
-          facing.lookAt(gate)
-          camera.quaternion.copy(inside ? gaze : look).slerp(facing.quaternion, Math.min(1, 4 * q))
+          camera.quaternion.copy(inside ? gaze : look).slerp(path.direction, Math.min(1, 4 * q))
           camera.quaternion.slerp(inside ? look : gaze, MathUtils.smoothstep(q, 0.26, 0.95))
         } else camera.quaternion.copy(gaze).slerp(look, t)
         if (u < 1) ctrl.target.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position)
