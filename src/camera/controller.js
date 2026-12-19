@@ -416,13 +416,20 @@ export function cameraRig(ctrl, camera, size, cameras) {
         const narrow = size.width < 701 && size.width < size.height
         // Только один подход за полный круг. Смотрим поверх машины вправо к щиту.
         const ahead = relativeZ(site.s, road.s)
-        const pass = wave(0, 2.4, clock) * wave(-31, 21, ahead) * (1 - wave(70, 154, ahead))
+        const pass = wave(0, 2.4, clock) * wave(-31, 21, ahead) * (1 - wave(110, 169, ahead))
         const angle = -Math.atan2(site.x - road.x, Math.max(15, ahead)) + (narrow ? 0.105 : 0.29)
         const shift = (narrow ? 0.055 : 0.051) - 0.095 * facing - 0.09 * crane
+        const yaw = MathUtils.lerp(theta, angle, pass)
+        const distance = MathUtils.lerp(radius, Math.min(37, driveRadius * 1.37), pass)
+        // Длинный MAN проходит под порталом позже машины. Удерживаем объектив ниже балки.
+        const portal = ahead + 5 + distance * Math.cos(yaw)
+        const under = 1 - wave(5, 28, Math.abs(portal))
+        const rise = MathUtils.lerp(lift, 0.045, pass)
+        const low = Math.min(rise, Math.atan2(5.2 - look.y, distance))
         place(
-          MathUtils.lerp(theta, angle, pass),
-          Math.PI / 2 - MathUtils.lerp(lift, 0.045, pass),
-          MathUtils.lerp(radius, Math.min(37, driveRadius * 1.37), pass),
+          yaw,
+          Math.PI / 2 - MathUtils.lerp(rise, low, under),
+          distance,
           look,
           narrow ? 54 : 35.8 + 7.5 * crane,
           MathUtils.lerp(shift, narrow ? -0.1 : -0.172, pass),

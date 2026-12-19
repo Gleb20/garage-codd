@@ -214,7 +214,11 @@ export function prismatron(parent, night, owned) {
   const ink = printMaterial(map, night, faces, current)
   const bars = new T.InstancedMesh(blade(), ink, count)
   bars.name = 'Тривижн · ламели'
-  const flat = new T.Mesh(new T.PlaneGeometry(width, height), ink)
+  const farInk = printMaterial(map, night, faces, current)
+  farInk.transparent = true
+  farInk.depthWrite = false
+  const flat = new T.Mesh(new T.PlaneGeometry(width, height), farInk)
+  flat.position.z = 0.01
   flat.name = 'Тривижн · дальний план'
   root.add(flat, bars)
   const matrix = new T.Matrix4(),
@@ -226,7 +230,9 @@ export function prismatron(parent, night, owned) {
     const moving = prism?.moving
     detail.visible = distance < 42
     bars.visible = distance < 36 || !!moving
-    flat.visible = !bars.visible
+    // В покое гасим субпиксельные швы до отключения ламелей.
+    farInk.opacity = T.MathUtils.smoothstep(distance, 22, 36)
+    flat.visible = !moving && farInk.opacity > 0
     if (!prism) return
     if (front !== prism.front) dirty = true
     front = prism.front

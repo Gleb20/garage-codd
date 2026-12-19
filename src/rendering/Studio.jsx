@@ -1,4 +1,4 @@
-import { projectView } from '../camera/prism.js'
+import { clearBoard, projectView } from '../camera/prism.js'
 import { patrol } from '../simulation/patrol.ts'
 import { pointAtHit } from '../vehicles/equipment.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
@@ -287,6 +287,7 @@ export default function Studio({
       if (meter) meter.textContent = kmh
     }
     if (ctrl.frame(dt, sim.road) || moving) invalidate()
+    clearBoard(camera.position, sim.origin ?? sim.road)
     roadScene.billboard.update(camera, sim.prism)
     state.current.projects.project()
   }

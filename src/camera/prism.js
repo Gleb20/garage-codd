@@ -6,6 +6,16 @@ import { cameraAnchors } from './anchors.ts'
 const { lerp, smoothstep, smootherstep } = MathUtils
 const flightTime = 1.36
 
+// При ручном вращении и обменах объектив может оказаться за экраном.
+export function clearBoard(eye, origin) {
+  const x = eye.x + origin.x
+  const dz = Math.abs(relativeZ(origin.s, site.s) - eye.z)
+  const left = site.x - 3.42
+  if (dz > 9 || eye.y > 12 || x < left || x > site.x + 3.42) return
+  const clear = Math.max(smoothstep(dz, 1.35, 9), smoothstep(eye.y, 11.3, 12))
+  eye.x = lerp(left, x, clear) - origin.x
+}
+
 // Не меняем цель, часы режиссуры и состояние OrbitControls во время паузы.
 export function projectView(camera, orbit, sim, ctrl, scene, getSize, invalidate, ui) {
   const { prism } = sim
@@ -96,8 +106,10 @@ export function projectView(camera, orbit, sim, ctrl, scene, getSize, invalidate
     const z = Math.max(7.5, span * 0.76)
     const finalFov = MathUtils.radToDeg(2 * Math.atan(span / (2 * z)))
     // Вдоль проезжей части набираем высоту, лишь затем пересекаем шумозащитный экран.
+    const approach = start.z - center.z
+    const cross = Math.max(0.32, 1 - 26 / Math.max(1, approach - z))
     camera.position.set(
-      lerp(start.x, center.x - 0.24, smoothstep(u, 0.32, 1)),
+      lerp(start.x, center.x - 0.24, smoothstep(u, cross, 1)),
       lerp(start.y, center.y - 0.38, u) + 2.4 * Math.sin(Math.PI * u),
       lerp(start.z, center.z + z, u),
     )

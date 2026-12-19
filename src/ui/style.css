@@ -832,7 +832,9 @@ dialog::backdrop {
   touch-action: none;
 }
 @media (hover: hover) {
-  .projects-hit:hover { outline: 2px solid var(--signal) }
+  .projects-hit:hover {
+    outline: 2px solid var(--signal);
+  }
 }
 .projects-trigger,
 .projects-back,
@@ -850,6 +852,14 @@ dialog::backdrop {
   translate: -50% 0;
   bottom: calc(var(--bottom) + 67px);
   padding: 0 17px;
+}
+@media (min-width: 760px) {
+  .projects-trigger {
+    left: auto;
+    right: var(--right);
+    translate: none;
+    bottom: calc(var(--bottom) + 5px);
+  }
 }
 .projects-trigger svg {
   color: var(--signal);

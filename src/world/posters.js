@@ -161,7 +161,7 @@ const paint = [
       shape(g, i % 2 ? '#198747' : '#39bc60', 'M100 0 Q148 -80 261 0 Q246 89 100 0')
       g.restore()
     }
-    title.split(' ').forEach((t, i) => label(g, t, 42, 227 + 124 * i, 132, '#043b32', 493))
+    title.split(' ').forEach((t, i) => label(g, t, 42, 227 + 124 * i, 132, '#043b32', 459))
   },
   (g, title) => {
     layer(g, '#ee454a', '#9d164f')
@@ -178,7 +178,7 @@ const paint = [
       shape(g, '#ffdb73', 'M0 -1 Q.1 -.1 1 0 Q.1 .1 0 1 Q-.1 .1 -1 0 Q-.1 -.1 0 -1')
       g.restore()
     }
-    label(g, title.split(' ')[0], 40, 225, 129)
-    label(g, title.slice(title.indexOf(' ') + 1), 40, 346, 107, '#fff', 418)
+    label(g, title.split(' ')[0], 40, 225, 122, '#fff', 451)
+    label(g, title.slice(title.indexOf(' ') + 1), 40, 346, 107, '#fff', 382)
   },
 ]
