@@ -51,7 +51,9 @@
     "test:velo": "node --test tests/velo*.test.mjs",
     "test:velo-viewer": "node tests/velo-viewer.mjs",
     "velo:blend": "python3 tools/velo/scene.py build",
-    "velo:check-blend": "python3 tools/velo/scene.py check"
+    "velo:check-blend": "python3 tools/velo/scene.py check",
+    "kater:blend": "python3 tools/kater/scene.py build",
+    "kater:check-blend": "python3 tools/kater/scene.py check"
   },
   "dependencies": {
     "@react-three/fiber": "9.8.2",
