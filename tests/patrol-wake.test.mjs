@@ -59,3 +59,48 @@ test('Лента на траектории кормы при обходе пир
   }
   assert.ok(stops >= 2)
 })
+test('Вне кадра переходим к тем же положению и следу, что при полном проходе', () => {
+  for (const t of [0, 30, 82, 85, 96, 98, 137, 192]) {
+    const boat = patrolJourney(),
+      full = patrolJourney()
+    boat.step(t)
+    const noop = () => assert.fail('Нет запроса')
+    assert.deepEqual(boat.skipToApproach(6, 5, noop), boat.read())
+    boat.request(true)
+    full.step(t)
+    full.request(true)
+    const wait = boat.untilDock()
+    const w = createWake(new Texture(), new Texture(), { value: 0 }, patrol.beam)
+    let samples = 0
+    const p = boat.skipToApproach(6, 5, ({ clock, stern: s }) => {
+      w.update(s.x, s.z, s.heading, s.speed, clock)
+      samples++
+    })
+    const check = full.step(wait - 6)
+    for (const key of ['clock', 'x', 'z', 'heading', 'distance', 'speed', 'roll'])
+      assert.ok(Math.abs(check[key] - p[key]) < 1e-8, key)
+    assert.ok(samples === 51 && w.mesh.visible)
+    const geo = w.mesh.geometry
+    assert.ok(geo.drawRange.count >= 294)
+    const last = geo.drawRange.count / 3
+    const pos = geo.attributes.position
+    const history = patrolJourney()
+    history.step(t)
+    history.request(true)
+    const prev = history.step(wait - 11).stern
+    assert.ok(Math.abs((pos.getX(last) + pos.getX(last + 1)) / 2 - prev.x) < 0.6)
+    assert.equal(boat.step(6.01).phase, 'park')
+  }
+})
+test('Сокращённое движение, сразу на стоянку, без повторного сдвига', () => {
+  const j = patrolJourney()
+  j.step(88)
+  j.request(true)
+  const end = j.skipToApproach(0, 5, () => {})
+  assert.equal(end.phase, 'park')
+  assert.equal(j.untilDock(), 0)
+  assert.deepEqual(
+    j.skipToApproach(0, 5, () => assert.fail()),
+    end,
+  )
+})

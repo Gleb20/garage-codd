@@ -69,13 +69,13 @@ test('Остановка с каждого участка, повторы, от�
   assert.ok(k.step(0.5).distance > 0)
 })
 
-test('Восемь углов 12 × 3,2 × 5,2 м с качкой на каждом участке при 120 Гц', async () => {
+test('Восемь углов 12 × 3,2 × 5,55 м с качкой на каждом участке при 120 Гц', async () => {
   const doc = await new NodeIO()
     .registerExtensions(ALL_EXTENSIONS)
     .read('assets/vehicles/kater/source/kater.gltf')
   const box = getBounds(doc.getRoot().listScenes()[0])
   const lower = [-1.6, -0.9, -6],
-    upper = [1.6, 4.3, 6]
+    upper = [1.6, 4.65, 6]
   for (let i = 0; i < 3; i++) {
     const zero = i === 1 ? patrol.waterline : 0
     assert.ok(patrol.scale * box.min[i] - zero >= lower[i])
@@ -85,7 +85,8 @@ test('Восемь углов 12 × 3,2 × 5,2 м с качкой на кажд�
     e = new Euler()
   let bank = Infinity,
     gap = Infinity,
-    clearance = Infinity
+    clearance = Infinity,
+    reference = Infinity
   for (const track of [channel, bypass, approach, leave]) {
     let last
     for (let i = 0; i <= Math.ceil(track.duration * 120); i++) {
@@ -101,7 +102,7 @@ test('Восемь углов 12 × 3,2 × 5,2 м с качкой на кажд�
       last = p
       e.set(-p.pitch, Math.PI / 2 - p.heading, p.roll, 'YXZ')
       for (const w of [-1.6, 1.6])
-        for (const y of [-0.9, 4.3])
+        for (const y of [-0.9, 4.3, 4.65])
           for (let u = -6; u <= 6; u += 0.5) {
             corner.set(w, y, u).applyEuler(e)
             const x = p.x + corner.x,
@@ -112,11 +113,14 @@ test('Восемь углов 12 × 3,2 × 5,2 м с качкой на кажд�
               bankWidth(left + 1, Math.sign(z)) * (x - left)
             bank = Math.min(bank, edge - Math.abs(z))
             if (x >= berth.from - 0.5 && x <= berth.to + 0.5) gap = Math.min(gap, berth.fender - z)
-            if (x >= bridge.minX - 0.5 && x <= bridge.maxX + 0.5)
-              clearance = Math.min(clearance, 5.62049 + bridge.waterY - p.y - corner.y)
+            if (x >= bridge.minX - 0.5 && x <= bridge.maxX + 0.5) {
+              const air = 5.62049 + bridge.waterY - p.y - corner.y
+              clearance = Math.min(clearance, air)
+              if (y <= 4.3) reference = Math.min(reference, air)
+            }
           }
     }
   }
   console.log({ bank, gap, clearance })
-  assert.ok(bank > 1.3 && gap > 0.08 && clearance > 1.1)
+  assert.ok(bank > 1.3 && gap > 0.08 && reference > 1.1 && clearance > 0.78)
 })

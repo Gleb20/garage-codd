@@ -3,7 +3,7 @@ import { berth, bridge } from '../world/river.ts'
 
 // Местные X,Z плиты 5. Нос исходника вдоль +Z, ноль курса — восток.
 // Ось вращения на ватерлинии. Посадка и масштаб примерочные.
-export const patrol = { scale: 5, waterline: 0.86, stern: 5.03, beam: 2.5 }
+export const patrol = { scale: 5, waterline: 0.55, stern: 5.03, beam: 2.28 }
 const cruise = 5.5,
   slow = 3.2
 const split = 3,
@@ -158,14 +158,16 @@ export function patrolPaths() {
 }
 
 type Sample = ReturnType<ReturnType<typeof run>['at']>
-export function afloat(p: Sample, time: number) {
+export function afloat(p: Sample, time: number, period = 0) {
   const { x, z, heading: h, curvature: k, speed } = p
   const gain =
     (0.15 + 0.85 * MathUtils.smoothstep(speed, 0, cruise)) *
     (1 - 0.62 * MathUtils.smoothstep(z, 7.8, 8.48))
-  const roll = 0.026 * gain * Math.sin(2.4 * time) + 0.038 * speed * speed * k
-  const pitch = 0.013 * gain * Math.sin(1.7 * time)
-  const y = bridge.waterY + 0.055 * gain * Math.sin(2.1 * time)
+  const wave = (rate: number) =>
+    Math.sin(time * (period ? (Math.round((rate * period) / tau) * tau) / period : rate))
+  const roll = 0.026 * gain * wave(2.4) + 0.038 * speed * speed * k
+  const pitch = 0.013 * gain * wave(1.7)
+  const y = bridge.waterY + 0.055 * gain * wave(2.1)
   const stern = {
     x: x - patrol.stern * Math.cos(h),
     z: z - patrol.stern * Math.sin(h),
@@ -200,11 +202,11 @@ export function patrolJourney(parked = false) {
     clock += dt
     while (phase !== 'park') {
       const part = tracks[phase]
-      if (elapsed + dt < part.duration) {
+      if (elapsed + dt < part.duration - 1e-10) {
         elapsed += dt
         break
       }
-      dt -= part.duration - elapsed
+      dt = Math.max(0, dt - (part.duration - elapsed))
       elapsed = 0
       distance += part.length
       if (phase === 'channel') {
@@ -215,5 +217,34 @@ export function patrolJourney(parked = false) {
     }
     return read()
   }
-  return { request, read, step }
+  function untilDock() {
+    if (!target) return Infinity
+    if (phase === 'park') return 0
+    if (phase === 'approach') return tracks.approach.duration - elapsed
+    const toChannel = phase === 'channel' ? 0 : tracks[phase].duration
+    return toChannel + tracks.channel.duration + tracks.approach.duration - elapsed
+  }
+  // Вызывать только в закрытом кадре. Последние секунды передаём
+  // с шагом 0,1 с для восстановления истории, без доступа к рендереру.
+  function skipToApproach(
+    remaining: number,
+    history: number,
+    sample: (p: ReturnType<typeof read>) => void,
+  ) {
+    const skip = untilDock() - remaining
+    if (
+      !Number.isFinite(skip) ||
+      skip <= 0 ||
+      remaining < 0 ||
+      !Number.isFinite(history) ||
+      history < 0
+    )
+      return read()
+    const warm = Math.min(skip, history)
+    if (skip > warm) sample(step(skip - warm))
+    const count = Math.ceil(warm * 10)
+    for (let i = 1; i <= count; i++) sample(step(i === count ? warm - (i - 1) / 10 : 0.1))
+    return read()
+  }
+  return { request, read, step, untilDock, skipToApproach }
 }
