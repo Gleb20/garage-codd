@@ -7,7 +7,7 @@ import { pixels } from '../tools/materials/vinyl.mjs'
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 
-test('КамАЗ · все 3 050 восстановленных граней кабины с запасом лежат на чистом виниле', async () => {
+test('КамАЗ · все 2 492 восстановленных граней кабины с запасом лежат на чистом виниле', async () => {
   const root = (await io.read('public/fleet/kamaz.glb')).getRoot()
   const shell = root
     .listNodes()
@@ -29,7 +29,7 @@ test('КамАЗ · все 3 050 восстановленных граней к�
     assert.equal(inside, 3, 'Грань вышла за пределы участка винила')
     repaired++
   }
-  assert.equal(repaired, 3050)
+  assert.equal(repaired, 2492)
   // Включаем всю внутреннюю область и ещё 48 пикселей с каждой стороны.
   // Проверяем карты из поставки, включая границы и внутренность граней.
   const material = cabin.getMaterial()

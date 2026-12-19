@@ -4,6 +4,7 @@ import { wheels } from './wheels.mjs'
 import { workshopBody } from './body.mjs'
 import { tools } from './equipment.mjs'
 import { badges, signals } from './signals.mjs'
+import { behindCab } from './behind-cab.mjs'
 import * as T from 'three'
 
 // Оси разнесены до 4180 мм. Обе части шасси перемещаются как жёсткие сборки.
@@ -21,20 +22,15 @@ function donor(w, geom, mat, i) {
     // Сняты старый фургон с имитацией люков, колёса, запаска и верхушка мачты.
     if ([18, 20, 21, 22, 24, 25, 26].includes(i)) continue
     if (i === 19 && y > 2.91) continue
-    if (i === 1 && z > -1.05) continue
+    // Заднюю стенку кабины оставляем. Обе лестницы и крепления за ней строятся заново.
+    if (i === 1 && z > -1.46) continue
     if (i === 0 && z > -1.05 && z < 3.41) continue
-    if ([3, 4, 5, 10, 11, 13, 14].includes(i) && z > -1.05) continue
-    if (i === 6 && z > -1.05 && y > 1.26) continue
-    if (i === 6 && z > -1.57 && y > 2.99) continue
-    if (i === 15) continue
-    if (
-      i === 1 &&
-      z > -1.46 &&
-      z < -1.1 &&
-      y > 2.991 &&
-      Array.from(f).every((j) => p.getX(j) < -0.26 && p.getX(j) > -0.53)
-    )
-      continue
+    // У старого бачка крышка была отдельной частью чёрного пластика кабины.
+    if (i === 0 && z > -1.73 && z < -1.58 && y > 2 && y < 2.05) continue
+    if ([3, 4, 5, 10, 13, 14].includes(i) && z > -1.05) continue
+    if (i === 6 && z > -1.57 && y > 1.26) continue
+    // Удаляем целиком прежние впуск, бачок, хомуты, выпуск и вторую стойку мачты.
+    if ([9, 15, 16, 17].includes(i) || (i === 11 && z > -2)) continue
     const onRim =
       i === 0 &&
       Array.from(f).every((j) => {
@@ -190,6 +186,7 @@ export async function truckModel(doc, scene, buffer, emit, items) {
   w.hitch = w.mesh('Hitch')
   items.forEach((item) => donor(w, ...item))
   cabin(w)
+  await behindCab(w)
   await wheels(w)
   workshopBody(w)
   tools(w)

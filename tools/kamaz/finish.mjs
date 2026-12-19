@@ -44,7 +44,7 @@ export function film(geom, ids) {
     }
     repaired++
   }
-  if (repaired !== 3050) throw Error('Проверьте UV однотонных участков кабины: ' + repaired)
+  if (repaired !== 2492) throw Error('Проверьте UV однотонных участков кабины: ' + repaired)
   return sheet
 }
 

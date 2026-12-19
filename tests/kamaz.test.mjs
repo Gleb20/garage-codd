@@ -71,6 +71,38 @@ test('КамАЗ · задние арки закрывают кузов и ос�
   }
 })
 
+test('КамАЗ · рёбра фильтра и отверстия теплозащитного кожуха', async () => {
+  const [, car] = await geometry(kamaz)
+  car.group.updateMatrixWorld(true)
+  const filter = car.group.getObjectByName('Intake')
+  const ray = new Raycaster()
+  // На кольце крышки рельеф должен выступать над диском во всех двадцати секторах.
+  function depth(angle) {
+    const origin = new Vector3(
+      1.3,
+      1.611 + 0.145 * Math.cos(angle),
+      -1.87 + 0.145 * Math.sin(angle),
+    )
+    ray.set(origin, new Vector3(-1, 0, 0))
+    return ray.intersectObject(filter)[0].distance
+  }
+  for (let i = 0; i < 20; i++) {
+    const a = (i * Math.PI) / 10 + 0.07
+    assert.ok(depth(a + Math.PI / 20) - depth(a) > 0.003)
+  }
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + kamaz.model)
+  const m = doc
+    .getRoot()
+    .listMaterials()
+    .find((m) => m.getName() === 'Exhaust shield')
+  assert.equal(m.getAlphaMode(), 'MASK')
+  const tex = m.getBaseColorTexture()
+  const color = await pixels(tex.getImage(), tex.getSize()[0], 4)
+  const clear = color.filter((v, i) => i % 4 === 3 && v === 0).length
+  assert.ok(clear > color.length / 20 && clear < color.length / 8)
+  assert.ok(m.getNormalTexture())
+})
+
 test('КамАЗ · рельеф протектора и настила, общая ORM', async () => {
   const root = (
     await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + kamaz.model)

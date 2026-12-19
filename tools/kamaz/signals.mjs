@@ -98,9 +98,20 @@ export function signals(w) {
   // Телескоп с четырьмя секциями. Центр между кабиной и лестницей левого борта.
   const mast = w.node('Mast', [-0.793, 0, -1.786])
   add(mast, 0x51bc33, rod([0, 1.332, 0], [0, 3.147, 0], 0.111, 16), w.trim)
+  add(mast, grey, box([0, 1.307, 0.166], [0.282, 0.05, 0.59]))
+  add(mast, grey, rod([0, 1.331, 0], [0, 1.396, 0], 0.129, 20))
+  add(mast, grey, box([0, 2.207, 0.451], [0.221, 1.931, 0.024]))
   for (const y of [1.525, 2.819, 3.132]) {
     add(mast, grey, rod([0, y, 0], [0, y + 0.078, 0], 0.132, 16))
-    add(mast, grey, box([0, y, 0.226], [0.152, 0.06, 0.432]))
+    add(mast, grey, box([0, y, 0.242], [0.152, 0.06, 0.436]))
+    for (const s of sides) {
+      add(mast, grey, box([s * 0.139, y + 0.039, 0], [0.048, 0.067, 0.032]))
+      add(
+        mast,
+        silver,
+        rod([s * 0.151, y + 0.039, -0.024], [s * 0.151, y + 0.039, 0.024], 0.009, 6),
+      )
+    }
   }
   const extend = w.animation('MastLift')
   for (let j = 1; j <= 4; j++) {
