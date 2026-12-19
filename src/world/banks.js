@@ -2,6 +2,7 @@ import * as T from 'three'
 import { bankLimit, bankWidth, bridge } from './river.ts'
 import { bankside } from './bankside.js'
 import { random } from './surfaces.js'
+import { waterMaterial } from './water.js'
 import { ground } from './ring.ts'
 
 const { minX, maxX, waterY, span } = bridge
@@ -40,8 +41,10 @@ function surface(parent, name, mat) {
       const i = vertices.length / 3,
         a = i - points.length
       vertices.push(x, y, d * z)
-      coords.push(x / 105, (z + y) / 52)
-      colors.push(...color.set(tint).multiplyScalar(gain).toArray())
+      if (tint) {
+        coords.push(x / 105, (z + y) / 52)
+        colors.push(...color.set(tint).multiplyScalar(gain).toArray())
+      } else coords.push(bankWidth(x, -1), bankWidth(x, 1))
       if (!first && j)
         indices.push(...(d > 0 ? [a - 1, a, i, a - 1, i, i - 1] : [a - 1, i, a, a - 1, i - 1, i]))
     }
@@ -54,8 +57,8 @@ function surface(parent, name, mat) {
       ['color', colors, 3],
       ['uv', coords, 2],
     ])
-      geo.setAttribute(attr, new T.Float32BufferAttribute(array, n))
-    geo.computeVertexNormals()
+      if (array.length) geo.setAttribute(attr, new T.Float32BufferAttribute(array, n))
+    if (colors.length) geo.computeVertexNormals()
     const mesh = new T.Mesh(geo, mat)
     mesh.name = name
     parent.add(mesh)
@@ -85,7 +88,7 @@ function grain() {
 
 // Маска плиты покрывает и верхние кромки берега. Вне плиты
 // оставляем только рассеянную тень у основания рощ.
-export function banks(parent, diff, m, night) {
+export function banks(parent, diff, m, night, maps) {
   bankside(parent, m, profile)
   const shade = { value: null }
   const grass = new T.MeshStandardMaterial({ map: diff, vertexColors: true, roughness: 1 })
@@ -123,23 +126,15 @@ export function banks(parent, diff, m, night) {
       )
   }
   const terrain = surface(parent, 'Откосы', grass)
-  const water = surface(parent, 'Река', new T.MeshLambertMaterial({ vertexColors: true }))
+  const water = surface(parent, 'Река', waterMaterial(maps))
   const r = ground.size / 2
-  // Вершины обеих половин воды совпадают на оси. Тень пролёта и
-  // затемнение от берега заданы цветом вершин без прохода отражений.
+  // Координаты обоих берегов в каждой вершине для отражений и полосы пены.
   for (const d of [-1, 1]) {
     for (let x = -r; x <= r; x += x < -160 || x >= 160 ? 8 : 1) {
       const w = bankWidth(x, d)
-      const shadow = smooth(Math.max(minX - x - 5, x - maxX + 5), -1.6, 1.8)
-      const g = 0.22 + 0.78 * shadow
       water.row(
         x,
-        [
-          [0, waterY, '#4b7076', g],
-          [w * 0.72, waterY, '#406364', g],
-          [w - 0.35, waterY, '#2d5850', g],
-          [w + 0.54, waterY, '#273b32', g],
-        ],
+        [0, w * 0.72, w - 0.35, w + 0.54].map((z) => [z, waterY]),
         d,
         x === -r,
       )
@@ -153,6 +148,5 @@ export function banks(parent, diff, m, night) {
     }
   }
   terrain.finish()
-  water.finish()
-  return shade
+  return { shade, uniforms: water.finish().material.uniforms }
 }

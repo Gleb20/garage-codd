@@ -18,6 +18,9 @@ import { mountVehicle, shadeFloor } from './vehicleEffects'
 import { routePreview } from './routePreview.ts'
 import { readAtlas } from './atlas'
 
+import ripples from '../../assets/environment/ripples.webp'
+import reflection from '../../assets/environment/reflection.webp'
+
 const hdriUrl = asset('route/sky.hdr')
 const asphalt = ['diff', 'nor_gl', 'arm'].map((m) => asset('route/asphalt_' + m + '.jpg'))
 
@@ -51,12 +54,13 @@ function startup(start, fail) {
     new HDRLoader().loadAsync(hdriUrl).then(own),
     Promise.all(asphalt.map((url) => loader.loadAsync(url).then(own))),
     readAtlas(),
+    Promise.all([ripples, reflection].map((url) => loader.loadAsync(url).then(own))),
   ])
-    .then(([, sky, maps, atlas]) => {
+    .then(([, sky, maps, atlas, waterMaps]) => {
       if (stopped) return
       const car = first
       first = undefined
-      teardown = start(car, sky, maps, atlas)
+      teardown = start(car, sky, maps, atlas, waterMaps)
     })
     .catch((error) => {
       if (stopped) return
@@ -95,8 +99,8 @@ export default function Studio({
   if (error) throw error
   useLayoutEffect(() => startup(start, fail), [scene, gl, camera])
 
-  function start(initial, sky, maps, atlas) {
-    const roadScene = route(maps, atlas)
+  function start(initial, sky, maps, atlas, waterMaps) {
+    const roadScene = route(maps, atlas, waterMaps)
     scene.add(roadScene.world)
     sky.mapping = T.EquirectangularReflectionMapping
     const cap = T.DataUtils.toHalfFloat(5)
@@ -150,7 +154,7 @@ export default function Studio({
         light.apply(false)
         mirror.update(false, true)
       }
-      state.current = { sim, fleet, ctrl, mirror, roadScene, setNight, preview }
+      state.current = { sim, fleet, ctrl, mirror, roadScene, setNight, preview, seconds: 0 }
       selectRef.current = fleet.select
       if (debug)
         window.inspectPoer = {
@@ -221,7 +225,8 @@ export default function Studio({
     }
     const { speed: velocity } = sim.road
     const { s, x } = sim.origin ?? sim.road
-    roadScene.update(s, x, velocity, sim.road.station)
+    if (!ctrl.reducedMotion) state.current.seconds += dt
+    roadScene.update(s, x, velocity, sim.road.station, state.current.seconds)
     if (roadScene.night) roadScene.lightCars(fleet.vehicles)
     mirror.update(sim.road.mode === 'park', movie, reflective(fleet.vehicles))
     const kmh = Math.round(velocity * 3.6)

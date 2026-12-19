@@ -1,0 +1,136 @@
+import { RepeatWrapping, ShaderMaterial, UniformsLib, UniformsUtils } from 'three'
+import { bridge } from './river.ts'
+
+const vertexShader = /* glsl */ `
+  #include <fog_pars_vertex>
+  varying vec2 p;
+  varying vec3 eye;
+  varying vec2 edges;
+  void main(){
+    p=position.xz;
+    edges=uv;
+    eye=cameraPosition-(modelMatrix*vec4(position,1.)).xyz;
+    vec4 mvPosition=modelViewMatrix*vec4(position,1.);
+    gl_Position=projectionMatrix*mvPosition;
+    #include <fog_vertex>
+  }
+`
+
+// Развёртки в метрах относительно плиты. Проекция взгляда на три плоскости,
+// без чтения кадра, рельефа или проходов рендера.
+const fragmentShader = /* glsl */ `
+  #include <fog_pars_fragment>
+  uniform sampler2D ripples, atlas;
+  uniform float seconds, dusk, rain;
+  varying vec2 p, edges;
+  varying vec3 eye;
+  const vec2 span=vec2(${bridge.minX.toFixed(1)},${bridge.maxX.toFixed(1)});
+  const float wall=${(bridge.channelWidth / 2).toFixed(1)};
+  const float roof=5.62;
+  float outer(float x){return max(span.x-x,x-span.y);}
+  float sq(float x){return x*x;}
+
+  vec3 surroundings(vec3 ray,float lod){
+    vec2 skyUV=.5+.485*ray.xz/(1.+ray.y);
+    vec3 sky=textureLod(atlas,skyUV*vec2(.5,1.),lod).rgb;
+    vec3 horizon=mix(vec3(.11,.13,.21),vec3(.008,.022,.065),smoothstep(.0,.32,ray.y));
+    sky=mix(sky*sky*2.35,horizon,dusk);
+
+    // Высота проекции на берег с учётом расширения русла и горизонта.
+    float side=sign(ray.z);
+    float across=max(.002,abs(ray.z));
+    float edge=ray.z<0.?edges.x:edges.y;
+    float shore=max(0.,edge-side*p.y);
+    float toBank=(shore+6.)/across;
+    float h=toBank*ray.y;
+    vec2 bankUV=vec2(fract((p.x+toBank*ray.x)/72.+side*.13),clamp(h/22.,.04,.96));
+    vec3 bank=textureLod(atlas,vec2(.5,.75)+bankUV*vec2(.5,.25),lod).rgb;
+    vec3 trees=mix(vec3(.165,.214,.076),vec3(.01,.021,.022),dusk)*bank.r*bank.b;
+    vec3 light=mix(sky,trees,bank.g*(1.-smoothstep(48.,140.,toBank)));
+
+    // Общая полоса на два устоя и потолок. Непрерывная развёртка на углах.
+    float toWall=max(0.,wall-side*p.y)/across;
+    float toRoof=roof/ray.y;
+    float reach=min(toRoof,toWall);
+    float x=p.x+reach*ray.x;
+    float z=p.y+reach*ray.z+side*max(0.,roof-reach*ray.y);
+    vec2 under=clamp(vec2((x-span.x)/(span.y-span.x),.5+z/(2.*(roof+wall))),.015,.985);
+    vec3 structure=textureLod(atlas,vec2(.5,0.)+.5*under,lod).rgb;
+    vec3 stone=mix(vec3(.87,.86,.84),vec3(.16,.36,.48),structure.g);
+    vec3 dark=mix(vec3(.09,.13,.25),vec3(.01,.04,.10),structure.g);
+    vec3 concrete=mix(stone,dark,dusk)*sq(structure.r);
+    vec3 lamp=vec3(1.,.51,.19)*mix(.7,12.,dusk);
+    concrete+=lamp*sq(structure.b);
+    float inside=1.-smoothstep(-.24,.15,outer(x));
+    light=mix(light,concrete,inside*(1.-smoothstep(7.,7.6,abs(p.y+reach*ray.z))));
+
+    // Для взгляда снаружи на торец — балка, перила, габаритные огни и фонарь.
+    float toFace=outer(p.x)/max(.001,abs(ray.x));
+    float height=toFace*ray.y;
+    vec2 front=vec2(.5+(p.y+ray.z*toFace)/32.,(height-5.)/14.);
+    vec3 face=textureLod(atlas,vec2(.5,.5)+clamp(front,.04,.96)*vec2(.5,.25),lod).rgb;
+    float facade=step(0.,toFace)*step(0.,((span.x+span.y)*.5-p.x)*ray.x);
+    facade*=smoothstep(5.45,5.75,height)*(1.-smoothstep(.29,.33,abs(front.x-.5)));
+    vec3 trim=sq(face.r)*mix(vec3(.45,.79,.86),vec3(.03,.065,.13),dusk);
+    return mix(light,trim+lamp*face.b,facade*face.g);
+  }
+
+  void main(){
+    float distanceToEye=length(eye);
+    vec3 V=eye/distanceToEye;
+    float bank=min(edges.x+p.y,edges.y-p.y);
+    float deep=smoothstep(.04,3.,bank);
+    float open=smoothstep(-3.,3.,outer(p.x));
+    float sun=smoothstep(-.65,.85,outer(p.x+5.22));
+    float shade=mix(.16,1.,sun)*(.57+.43*deep);
+    float coarse=1.-smoothstep(16.,62.,distanceToEye);
+    vec3 a=texture2D(ripples,p/8.9-vec2(.024,.004)*seconds).rgb;
+    vec3 b=texture2D(ripples,mat2(.215,-.129,.129,.215)*p-vec2(.032,-.021)*seconds).rgb;
+    vec3 c=texture2D(ripples,mat2(.58,.39,-.39,.58)*p-vec2(.061,.026)*seconds).rgb;
+    vec2 slope=(a.rg-.5)*.178 + mat2(.12,.072,-.072,.12)*(b.rg-.5)
+                + mat2(.081,-.054,.054,.081)*(c.rg-.5)*coarse;
+    slope*=mix(.48,1.,deep)*mix(.74,1.,open)*(1.+rain*.45);
+    vec3 N=normalize(vec3(slope.x,1.,slope.y));
+    vec3 ray=reflect(-V,N);
+    ray.y=max(.008,abs(ray.y));
+    vec3 reflected=surroundings(ray,1.05+1.25*(1.-coarse));
+    float grazing=1.-clamp(dot(N,V),0.,1.);
+    float fresnel=.036+.86*sq(sq(grazing))*grazing;
+    vec3 bed=mix(vec3(.058,.093,.052),vec3(.022,.082,.084),deep);
+    bed*=mix(.82,1.,open)*shade*(.94+.28*(a.b-.4));
+    bed=mix(bed,vec3(.003,.013,.024)*(.23+.77*open),dusk);
+    vec3 color=mix(bed,reflected,fresnel);
+    vec3 halfVector=normalize(V+normalize(vec3(5.55,7.44,-3.76)));
+    float spec=pow(max(0.,dot(N,halfVector)),mix(170.,1500.,coarse));
+    color+=mix(vec3(3.9,3.54,2.83),vec3(.055,.078,.117),dusk)*shade*spec;
+    float edge=1.-smoothstep(.06,.68,bank+.26*(a.r-.5));
+    float foam=smoothstep(.44,.8,.44*a.b+.24*b.b+.32*c.b)*edge;
+    color=mix(color,mix(vec3(.73,.84,.83)*shade,vec3(.04,.07,.11),dusk),.65*foam);
+    gl_FragColor=vec4(color,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    #include <fog_fragment>
+  }
+`
+
+export function waterMaterial([ripples, atlas] = []) {
+  if (ripples) {
+    ripples.wrapS = ripples.wrapT = RepeatWrapping
+    ripples.anisotropy = 4
+    ripples.flipY = atlas.flipY = false
+  }
+  return new ShaderMaterial({
+    name: 'Рябь и отражения',
+    uniforms: {
+      ...UniformsUtils.clone(UniformsLib.fog),
+      ripples: { value: ripples },
+      atlas: { value: atlas },
+      seconds: { value: 0 },
+      dusk: { value: 0 },
+      rain: { value: 0 },
+    },
+    vertexShader,
+    fragmentShader,
+    fog: true,
+  })
+}

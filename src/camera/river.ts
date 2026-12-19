@@ -53,16 +53,22 @@ const angles = new CatmullRomCurve3(
   false,
   'catmullrom',
 )
-export function riverView(time: number, aspect: number) {
+export function riverPose() {
+  return { road: { x: 0, s: 0 }, eye: new Vector3(), aim: new Vector3(), fov: 0 }
+}
+
+export function riverView(time: number, aspect: number, pose = riverPose()) {
   const t = MathUtils.clamp(time, 0, riverDuration)
   const end = Math.min(t, riverDuration - t)
   const phase = (t + (t < 1 ? -1 : 1) * end * (1 - Math.min(end, 1)) ** 2) / riverDuration
-  const p = path.getPoint(phase)
-  const a = angles.getPoint(phase).multiplyScalar(Math.PI / 180)
-  const eye = new Vector3(0, p.y, 0)
-  const aim = eye
-    .clone()
-    .add(new Vector3(-Math.sin(a.x) * Math.cos(a.y), Math.sin(a.y), -Math.cos(a.x) * Math.cos(a.y)))
-  const fov = 56 + MathUtils.smoothstep(1.45 - aspect, 0, 1.08) * 30
-  return { road: { x: p.x, s: bridge.s - p.z }, eye, aim, fov }
+  const { road, eye, aim } = pose
+  path.getPoint(phase, eye)
+  road.x = eye.x
+  road.s = bridge.s - eye.z
+  eye.set(0, eye.y, 0)
+  angles.getPoint(phase, aim).multiplyScalar(Math.PI / 180)
+  const { x, y } = aim
+  aim.set(-Math.sin(x) * Math.cos(y), Math.sin(y), -Math.cos(x) * Math.cos(y)).add(eye)
+  pose.fov = 56 + MathUtils.smoothstep(1.45 - aspect, 0, 1.08) * 30
+  return pose
 }

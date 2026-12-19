@@ -63,7 +63,7 @@ function marker(type) {
   return map
 }
 
-export function route([diff, normal, arm], atlas) {
+export function route([diff, normal, arm], atlas, waterMaps) {
   const baked = atlas && unpack(atlas)
   const world = new T.Group(),
     owned = []
@@ -143,6 +143,7 @@ export function route([diff, normal, arm], atlas) {
   const bed = roadbed(m, diff, normal, arm, owned)
   const { night } = bed.lights.uniforms
   const sun = underpass(night, m.lights.irradiance)
+  let water
   const sections = sectors.map((sector) => {
     const k = sector.index
     const part = new T.Group(),
@@ -152,11 +153,12 @@ export function route([diff, normal, arm], atlas) {
     part.userData.sector = sector
     mainline(part, m, sector)
     verges(part, m, sector)
-    const bankShade = sector.bridge && banks(part, diff, m, night)
+    const bank = sector.bridge && banks(part, diff, m, night, waterMaps)
     const paths = interchange(part, m, sector),
       mark = bed.add(part, paths, baked?.[k].bridge)
     if (sector.bridge) {
-      bankShade.value = mark.shade
+      bank.shade.value = mark.shade
+      water = bank.uniforms
       crossing(part, m, night)
     }
     roadside(straight, m, k, false)
@@ -176,7 +178,7 @@ export function route([diff, normal, arm], atlas) {
   const land = movingLand()
   world.add(land.mesh)
 
-  function update(s, x, speed = 0, station) {
+  function update(s, x, speed = 0, station, time) {
     bed.travelBlur.value = speed / 135
     world.position.x = -x
     sections.forEach((v) => {
@@ -185,7 +187,10 @@ export function route([diff, normal, arm], atlas) {
       if (ownsTile(z)) sun.update(v.shade, x, z)
       v.part.position.z = z
       v.part.visible = Math.abs(z) < 366
-      if (v.sector.bridge) land.update(z, v.part.visible)
+      if (v.sector.bridge) {
+        land.update(z, v.part.visible)
+        if (v.part.visible && time !== undefined) water.seconds.value = time
+      }
       v.enabled = serviceActive(v.sector, station, dz, v.enabled)
       v.service.position.z = v.straight.position.z = dz
       v.service.visible = v.enabled && Math.abs(dz) < 355
@@ -210,6 +215,7 @@ export function route([diff, normal, arm], atlas) {
   const windows = new Map()
   function setNight(on) {
     night.value = on
+    water.dusk.value = Number(on)
     m.lights.toggle(on)
     for (const section of sections) section.park?.setNight(on)
     for (const mat of m.trees) mat.color.set(on ? '#435471' : '#ffffff')
