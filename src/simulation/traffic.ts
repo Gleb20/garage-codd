@@ -1,3 +1,4 @@
+import { lapCount, mechanism } from './prism.ts'
 import { voyage } from './voyage.ts'
 import { riverTransfer } from './riverTransfer.ts'
 import { journey, type RoadMode } from './journey.ts'
@@ -56,6 +57,7 @@ export function traffic(
 ) {
   const isCycle = (id: VehicleId) => vehicleById[id]?.route === 'cycle'
   const water = (id: VehicleId) => vehicleById[id]?.route === 'water'
+  const prism = mechanism()
   let motion: Motion = water(initial)
     ? voyage(cars[initial]!, camera)
     : isCycle(initial)
@@ -198,7 +200,10 @@ export function traffic(
     const car = cars[current]!
     const cycle = isCycle(current)
     if ('target' in motion && road.mode !== 'park' && !swap) motion.target(req.park)
+    const from = road.s
     const delta = motion.step(dt, car.wheelbase)
+    if (!cycle && !water(current)) prism.advanceLaps(lapCount(from, road.s))
+    prism.step(dt, camera.reducedMotion)
     const parked = road.mode === 'park'
     const changing = current !== req.id || !!swap
     const enabled = parked && !changing && req.park
@@ -268,6 +273,7 @@ export function traffic(
     return water(current) || animating || phase !== 'park' || boarding > 0
   }
   return {
+    prism,
     get station() {
       return crossing?.destination.road.station ?? road.station
     },
