@@ -1,4 +1,6 @@
 import type { PerspectiveCamera } from 'three'
+import { wakeDemo, wakeDuration, wakeStill } from '../camera/wake.ts'
+import type { createWake } from '../world/wake.ts'
 import { cycleDuration, cycleView, rideStart } from '../camera/cycle.ts'
 import { riverDuration, riverStill, riverView, riverPose } from '../camera/river.ts'
 
@@ -6,13 +8,16 @@ import { riverDuration, riverStill, riverView, riverPose } from '../camera/river
 export function routePreview(
   camera: PerspectiveCamera,
   route: {
+    wake?: ReturnType<typeof createWake>
     update: (s: number, x: number, speed: number, station: undefined, time: number) => void
   },
   movie: boolean,
-  tour: 'cycle' | 'river',
+  tour: 'cycle' | 'river' | 'wake',
 ) {
-  const [duration, still, view] =
-    tour === 'river'
+  const demo = tour === 'wake' && route.wake ? wakeDemo(route.wake) : undefined
+  const [duration, still, view] = demo
+    ? ([wakeDuration, wakeStill, demo.view] as const)
+    : tour === 'river'
       ? ([riverDuration, riverStill, riverView] as const)
       : ([cycleDuration, rideStart - 3, cycleView] as const)
   const buffer = riverPose()
@@ -32,6 +37,7 @@ export function routePreview(
   seek(time)
   return {
     duration,
+    stern: demo?.stern,
     seek,
     get time() {
       return time

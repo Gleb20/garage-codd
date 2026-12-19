@@ -11,6 +11,7 @@ import { streetLights } from './night.js'
 import { cyclePark } from './cyclePark.js'
 import { movingLand } from './river.ts'
 import { crossing } from './bridge.js'
+import { createWake } from './wake.ts'
 import { banks } from './banks.js'
 import { roadbed } from './roadbed'
 
@@ -143,7 +144,7 @@ export function route([diff, normal, arm], atlas, waterMaps) {
   const bed = roadbed(m, diff, normal, arm, owned)
   const { night } = bed.lights.uniforms
   const sun = underpass(night, m.lights.irradiance)
-  let water
+  let water, wake
   const sections = sectors.map((sector) => {
     const k = sector.index
     const part = new T.Group(),
@@ -159,6 +160,10 @@ export function route([diff, normal, arm], atlas, waterMaps) {
     if (sector.bridge) {
       bank.shade.value = mark.shade
       water = bank.uniforms
+      if (waterMaps?.[2]) {
+        wake = createWake(waterMaps[2], waterMaps[0], water.dusk)
+        part.add(wake.mesh)
+      }
       crossing(part, m, night)
     }
     roadside(straight, m, k, false)
@@ -236,6 +241,7 @@ export function route([diff, normal, arm], atlas, waterMaps) {
   }
   return {
     world,
+    wake,
     setNight,
     get night() {
       return night.value

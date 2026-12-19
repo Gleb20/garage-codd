@@ -26,7 +26,7 @@ for (const path of [...thumbnails, ...fleet.map((v) => v.model), 'fleet/provenan
 for (const name of ['sky.hdr', 'asphalt_arm.jpg', 'asphalt_diff.jpg', 'asphalt_nor_gl.jpg'])
   assert.ok(files.includes('route/' + name))
 assert.ok(files.some((path) => /^assets\/road-shadows-[\w-]+\.bin$/.test(path)))
-for (const name of ['ripples', 'reflection']) {
+for (const name of ['ripples', 'reflection', 'wake']) {
   const file = files.find(
     (path) => path.startsWith('assets/' + name + '-') && path.endsWith('.webp'),
   )
@@ -38,6 +38,6 @@ for (const name of ['ripples', 'reflection']) {
 for (const file of files)
   assert.match(
     file,
-    /^(index\.html|THIRD-PARTY\.txt|Poer\.glb|studio\.hdr|thumbnails\/[\w-]+\.webp|route\/[\w.-]+\.(jpg|hdr)|fleet\/(provenance\.json|[\w.-]+\.glb)|assets\/([\w.-]+\.(js|css|bin)|(ripples|reflection)-[\w-]+\.webp))$/,
+    /^(index\.html|THIRD-PARTY\.txt|Poer\.glb|studio\.hdr|thumbnails\/[\w-]+\.webp|route\/[\w.-]+\.(jpg|hdr)|fleet\/(provenance\.json|[\w.-]+\.glb)|assets\/([\w.-]+\.(js|css|bin)|(ripples|reflection|wake)-[\w-]+\.webp))$/,
   )
 console.log('Pages artifact:', files.length, 'files checked')

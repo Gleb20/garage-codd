@@ -19,6 +19,7 @@ import { routePreview } from './routePreview.ts'
 import { readAtlas } from './atlas'
 
 import ripples from '../../assets/environment/ripples.webp'
+import wake from '../../assets/environment/wake.webp'
 import reflection from '../../assets/environment/reflection.webp'
 
 const hdriUrl = asset('route/sky.hdr')
@@ -26,7 +27,7 @@ const asphalt = ['diff', 'nor_gl', 'arm'].map((m) => asset('route/asphalt_' + m 
 
 // Start all critical requests together. A suspended/cached GLB would retain the
 // first model after the handover, so the session owns even the initial load.
-function startup(start, fail) {
+function startup(start, fail, tour) {
   let stopped = false,
     first,
     teardown
@@ -54,7 +55,11 @@ function startup(start, fail) {
     new HDRLoader().loadAsync(hdriUrl).then(own),
     Promise.all(asphalt.map((url) => loader.loadAsync(url).then(own))),
     readAtlas(),
-    Promise.all([ripples, reflection].map((url) => loader.loadAsync(url).then(own))),
+    Promise.all(
+      (tour === 'wake' ? [ripples, reflection, wake] : [ripples, reflection]).map((url) =>
+        loader.loadAsync(url).then(own),
+      ),
+    ),
   ])
     .then(([, sky, maps, atlas, waterMaps]) => {
       if (stopped) return
@@ -97,7 +102,7 @@ export default function Studio({
     speed = useRef()
   const [error, fail] = useState()
   if (error) throw error
-  useLayoutEffect(() => startup(start, fail), [scene, gl, camera])
+  useLayoutEffect(() => startup(start, fail, tour), [scene, gl, camera])
 
   function start(initial, sky, maps, atlas, waterMaps) {
     const roadScene = route(maps, atlas, waterMaps)

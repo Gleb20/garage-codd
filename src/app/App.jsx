@@ -9,7 +9,9 @@ import Studio from '../rendering/Studio'
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('qa')
-const tour = debug && (params.has('river') ? 'river' : params.has('cycle') && 'cycle')
+const tour =
+  debug &&
+  (params.has('river') ? (params.has('wake') ? 'wake' : 'river') : params.has('cycle') && 'cycle')
 class Boundary extends React.Component {
   state = { failed: false }
   static getDerivedStateFromError() {
