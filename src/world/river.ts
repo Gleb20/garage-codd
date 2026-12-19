@@ -17,7 +17,7 @@ export const berth = {
   deck: 0.8,
   fender: 10.228,
   x: 48,
-  z: 8.53,
+  z: 8.46,
 } as const
 const { minX, maxX, channelWidth } = bridge
 
