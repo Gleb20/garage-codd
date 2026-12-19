@@ -7,7 +7,9 @@ import { Hud } from '../ui/Hud'
 import { useGarage } from './useGarage'
 import Studio from '../rendering/Studio'
 
-const debug = new URLSearchParams(location.search).has('qa')
+const params = new URLSearchParams(location.search)
+const debug = params.has('qa')
+const cycle = debug && params.has('cycle')
 class Boundary extends React.Component {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -46,7 +48,7 @@ export default function App() {
   } = controls
   return (
     <main data-mode={mode} data-car={current} className={ok ? 'ready' : ''}>
-      <Header controls={controls} />
+      {!cycle && <Header controls={controls} />}
       <div
         className="stage"
         onWheel={() => play(false)}
@@ -89,7 +91,8 @@ export default function App() {
                   speedRef,
                   hotspotRef,
                   inspect: controls.inspecting,
-                  night: controls.night,
+                  night: cycle ? params.has('night') : controls.night,
+                  cycle,
                   selectRef: controls.selectRef,
                   active,
                   request,
@@ -121,7 +124,7 @@ export default function App() {
           )}
         </Boundary>
       </div>
-      <Hud controls={controls} speedRef={speedRef} />
+      {!cycle && <Hud controls={controls} speedRef={speedRef} />}
     </main>
   )
 }

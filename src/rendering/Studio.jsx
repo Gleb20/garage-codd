@@ -15,6 +15,7 @@ import { asset } from '../shared/assets.ts'
 import { cameraRig } from '../camera/controller'
 import { loadFleet, disposeModel } from '../vehicles/loadFleet.ts'
 import { mountVehicle, shadeFloor } from './vehicleEffects'
+import { cyclePreview } from './cyclePreview.ts'
 import { readAtlas } from './atlas'
 
 const hdriUrl = asset('route/sky.hdr')
@@ -78,6 +79,7 @@ export default function Studio({
   hover,
   setHover,
   debug,
+  cycle,
   notify,
   selected,
 }) {
@@ -138,15 +140,22 @@ export default function Studio({
     }
     try {
       fleet.install(primary.id, initial)
-      vehicles[primary.id].root.visible = true
+      vehicles[primary.id].root.visible = !cycle
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
-      light.apply(false)
-      mirror.update(false, true)
-      state.current = { sim, fleet, ctrl, mirror, roadScene, setNight }
+      const preview = cycle ? cyclePreview(camera, roadScene, movie) : undefined
+      if (preview) {
+        orbit.enabled = false
+        setNight(night)
+      } else {
+        light.apply(false)
+        mirror.update(false, true)
+      }
+      state.current = { sim, fleet, ctrl, mirror, roadScene, setNight, preview }
       selectRef.current = fleet.select
       if (debug)
         window.inspectPoer = {
           GLTFLoader,
+          preview,
           scene,
           gl,
           camera,
@@ -223,6 +232,7 @@ export default function Studio({
     if (ctrl.frame(dt, sim.road) || moving) invalidate()
   }
   useFrame((_, d) => {
+    if (state.current?.preview) return state.current.preview.frame(Math.min(0.09, d))
     if (!movie) advance(Math.min(0.09, d), request, active)
     const place = hotspotRef.current
     if (!place) return

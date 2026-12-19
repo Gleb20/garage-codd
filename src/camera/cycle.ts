@@ -1,0 +1,73 @@
+import { CatmullRomCurve3, MathUtils, Vector3 } from 'three'
+import { cyclePoint, cycleStation } from '../world/cycle.ts'
+import { cycleTrip, tripTime } from '../simulation/cycle.ts'
+
+const { cycle, flight, x: lot } = cycleStation
+const flightTime = 6,
+  inspectTime = 4
+export const rideStart = flightTime + inspectTime
+export const rideEnd = rideStart + tripTime
+export const cycleDuration = rideEnd + rideStart
+const ease = (t: number) => MathUtils.smoothstep(t, 0, 1)
+const curve = (points: number[][]) =>
+  new CatmullRomCurve3(points.map(([x, y, z]) => new Vector3(x, y, z)))
+
+// В системе постоянной станции. Над зелёной полосой берём высоту
+// заранее, затем спускаемся к седловине над кровлей и за фасад.
+const crane = curve([
+  [-8, 3.8, 12],
+  [-3, 14, 9],
+  [9, 24, 5],
+  [25, 25, 2],
+  [lot, 19, 0],
+  [flight.x, flight.y, 0],
+  [cycle.x - 4, 10.8, 2],
+  [cycle.x + 2, 6, 5],
+  [cycle.x + 4.25, 2.1, 3.55],
+])
+const subject = curve([
+  [2, 1, -2],
+  [18, 4, 0],
+  [33, 4, 0],
+  [lot, 1.3, -1],
+  [lot + 10, 3, -2],
+  [cycle.x, 1, -3],
+  [cycle.x, 0.8, -2],
+  [cycle.x, 0.95, -0.5],
+  [cycle.x, 1.08, 0],
+])
+
+export function cycleView(time: number, aspect: number) {
+  const t = MathUtils.clamp(time, 0, cycleDuration)
+  const leg = Math.min(t, cycleDuration - t)
+  const road = cycleTrip(t - rideStart)
+  const portrait = ease((1.4 - aspect) / 1.05)
+  let fov = 48 + portrait * 22
+  let eye, aim
+  if (leg < flightTime) {
+    const u = ease(leg / flightTime)
+    const k = crane.getUtoTmapping(u, 0)
+    eye = crane.getPoint(k)
+    aim = subject.getPoint(k)
+    // Для отсечения декораций камера остаётся рядом с началом сцены.
+    road.x = MathUtils.lerp(eye.x, cycle.x, ease((k - 0.74) / 0.26))
+    eye.x -= road.x
+    aim.x -= road.x
+    fov += 9 * (1 - ease((k - 0.7) / 0.3))
+  } else {
+    const look = cyclePoint(road.distance + 3)
+    const behind = cyclePoint(road.distance - 4.25)
+    const blend = ease((leg - flightTime - 0.8) / (inspectTime - 0.8))
+    eye = new Vector3(behind.x - road.x, 1.96, road.s - behind.s)
+    aim = new Vector3(look.x - road.x, 0.91, road.s - look.s)
+    if (blend < 1) {
+      // После круга ненадолго показываем обратный ракурс от фасада.
+      const reverse = t > rideEnd ? Math.sin(Math.PI * blend) : 0
+      const angle = Math.atan2(4.25, 3.55) * (1 - blend) - 1.48 * reverse
+      const r = MathUtils.lerp(Math.hypot(4.25, 3.55), 4.25, blend)
+      eye.set(r * Math.sin(angle), 2.1 - 0.14 * blend, r * Math.cos(angle))
+      aim.set(0, 1.08 - 0.17 * blend, -3 * blend * (1 - reverse))
+    }
+  }
+  return { road, eye, aim, fov }
+}

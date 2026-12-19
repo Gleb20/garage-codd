@@ -34,3 +34,28 @@ test('Отъезд и торможение сходятся на площадк�
     assert.equal(prev.distance, cycleLength)
   }
 })
+
+import { cycleDuration, cycleView, rideStart, rideEnd } from '../src/camera/cycle.ts'
+test('Камера замыкает путь и не делает скачка на стыках при разных экранах', () => {
+  for (const aspect of [390 / 844, 1366 / 820]) {
+    assert.deepEqual(cycleView(0, aspect).eye, cycleView(cycleDuration, aspect).eye)
+    let last = cycleView(0, aspect)
+    for (let frame = 1; frame < cycleDuration * 60; frame++) {
+      const now = cycleView(frame / 60, aspect)
+      assert.ok(now.eye.y > 1.8)
+      assert.ok(now.aim.distanceTo(now.eye) > 3)
+      const delta = now.eye.clone().sub(last.eye)
+      delta.x += now.road.x - last.road.x
+      delta.z -= now.road.s - last.road.s
+      assert.ok(delta.length() < 0.65, 'скачок на ' + frame / 60)
+      const direction = (p) => p.aim.clone().sub(p.eye)
+      assert.ok(direction(now).angleTo(direction(last)) < 0.055, 'поворот на ' + frame / 60)
+      last = now
+    }
+    for (const time of [rideStart, rideEnd]) {
+      const { road } = cycleView(time, aspect)
+      assert.equal(road.mode, 'park')
+      assert.equal(road.x, cycleStation.cycle.x)
+    }
+  }
+})
