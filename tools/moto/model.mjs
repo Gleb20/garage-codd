@@ -44,7 +44,7 @@ export async function motoModel(doc, scene, buffer, emit, source, body) {
       if (i === 1 && [1, 6].includes(j)) decal(j === 1 ? body : engine, g, w.details)
       if (i === 2) at(body, w.glass, 0xaa0710)
       if (i === 3) {
-        if (j >= 14 && j <= 17) g.translate(0.024, 0, 0.065)
+        if (j >= 14 && j <= 17) g.translate(0.024, j === 17 ? -0.009 : 0, 0.065)
         if (j < 10) at(steer, trim, 0x212327)
         else if (j >= 14 && j <= 17) at(beacon)
         else if (j === 26 || j === 24 || (j >= 42 && j <= 74)) continue
@@ -60,7 +60,22 @@ export async function motoModel(doc, scene, buffer, emit, source, body) {
       if (i === 14) decal(body, g, w.head)
       if (i === 16) decal(body, g, w.seat)
       if (i === 17) at(body, w.lime, 0x51bc33)
-      if (i === 18) decal(body, g, w.print)
+      if (i === 18) {
+        // Пять граней печати свёрнуты в линию UV. Под ними остаётся зелёный обтекатель.
+        const uv = g.attributes.uv,
+          keep = []
+        for (let k = 0; k < g.index.count; k += 3) {
+          const [a, b, c] = g.index.array.subarray(k, k + 3)
+          const u = uv.getX(a),
+            v = uv.getY(a)
+          if (
+            Math.abs((uv.getX(b) - u) * (uv.getY(c) - v) - (uv.getX(c) - u) * (uv.getY(b) - v)) >
+            1e-14
+          )
+            keep.push(a, b, c)
+        }
+        decal(body, g.setIndex(keep), w.print)
+      }
       if (i === 19) g.translate(0.024, 0, 0.065)
       if (i === 19) at(beacon, amber, 0xff7610)
       if (i === 25) {
@@ -75,6 +90,25 @@ export async function motoModel(doc, scene, buffer, emit, source, body) {
           (j >= 133 && j <= 184)
         )
           continue
+        // Дуга остаётся внутри стенок. Выступающие лапки огибают задние
+        // углы кофров со стороны фонаря и не выходят в объём груза.
+        if (j === 35) {
+          const points = g.attributes.position
+          for (let k = 0; k < points.count; k++) {
+            const x = points.getX(k),
+              z = points.getZ(k)
+            if (Math.abs(x) > 0.18)
+              points.setX(k, x - Math.sign(x) * 0.02 * Math.min(1, (Math.abs(x) - 0.18) / 0.023))
+            if (z > 0.94 && z < 1.02 && points.getY(k) < 0.86)
+              points.setZ(k, z + 0.048 * Math.min(1, Math.max(0, (Math.abs(x) - 0.2) / 0.024)))
+          }
+          g.computeVertexNormals()
+        }
+        if (j >= 31 && j <= 34) g.scale(0.94, 1, 1)
+        if (j === 37) {
+          g.computeBoundingBox()
+          g.translate(0, 1.043 - g.boundingBox.max.y, 0)
+        }
         if (j === 185) {
           at(body, w.lime, 0x51bc33)
           continue
@@ -158,9 +192,14 @@ function mechanics(w, engine, fork) {
     steel(fork, rod([x, 0, 0], [s * 0.14, 0, 0], 0.021, 10))
     dark(fork, box([s * 0.092, 0.187, 0.055], [0.025, 0.284, 0.088], 0.395))
     paint(fork, w.glass, 0xff8a0d, box([s * 0.106, 0.213, 0.071], [0.005, 0.091, 0.028], 0.395))
-    dark(arm, box([x, -0.048, 0.31], [0.057, 0.094, 0.625], 0.153))
-    steel(arm, box([s * 0.128, -0.094, 0.61], [0.014, 0.045, 0.086], 0.15))
-    steel(arm, rod([x, -0.096, 0.6195], [s * 0.144, -0.096, 0.6195], 0.017, 8))
+    for (const [y, z] of [
+      [0.804, 0.714],
+      [0.874, 0.907],
+    ])
+      steel(frame, rod([s * 0.19, y, z], [s * 0.23, y, z], 0.008, 10))
+    dark(arm, box([s * 0.132, -0.048, 0.31], [0.052, 0.094, 0.625], 0.153))
+    steel(arm, box([s * 0.16, -0.094, 0.61], [0.014, 0.045, 0.086], 0.15))
+    steel(arm, rod([x, -0.096, 0.6195], [s * 0.17, -0.096, 0.6195], 0.017, 8))
     dark(stand, rod([x, 0, 0], [s * 0.149, -0.263, 0.043], 0.014))
     dark(stand, box([s * 0.149, -0.269, 0.043], [0.056, 0.012, 0.077]))
     dark(frame, rod([x, 0.275, 0.232], [x, 0.43, 0.134], 0.019))
@@ -218,7 +257,7 @@ function mechanics(w, engine, fork) {
   steel(steer, rod([0, 1.09, -0.36], [0, 1.152, -0.26], 0.036, 12))
   dark(stand, rod([-0.13, -0.171, 0.028], [0.13, -0.171, 0.028], 0.013))
   for (const y of [-0.106, 0.094])
-    dark(arm, box([-0.072, y - 0.048, 0.31], [0.017, 0.014, 0.63], 0.154))
+    dark(arm, box([-0.09, y - 0.048, 0.31], [0.013, 0.014, 0.63], 0.154))
   // Скруглённая дуга переднего крыла с завальцованными кромками.
   const fender = new T.LatheGeometry(
     [
@@ -237,6 +276,9 @@ function mechanics(w, engine, fork) {
     .rotateZ(-Math.PI / 2)
     .rotateX(Math.PI)
   dark(fork, fender)
+  dark(engine, box([0.164, 0.588, 0.702], [0.154, 0.148, 0.176], -0.51))
+  steel(engine, rod([0.11, 0.567, 0.756], [0.194, 0.749, 0.719], 0.014, 10))
+  steel(engine, rod([0.176, 0.65, 0.76], [0.197, 0.665, 0.781], 0.016, 6))
   steel(engine, rod([0.13, 0.377, 0.398], [0.173, 0.636, 0.784], 0.056, 16, 0.077))
   dark(engine, rod([0.173, 0.636, 0.784], [0.181, 0.675, 0.858], 0.077, 16, 0.058))
   steel(engine, rod([0.181, 0.675, 0.858], [0.184, 0.684, 0.875], 0.036, 16))

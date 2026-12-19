@@ -17,6 +17,7 @@ export interface Seat {
   hip: Point
   scale: number
   lean?: number
+  straddle?: { hipOffset: number; kneePole: number }
   hat: Headwear
   leftFoot: Point
   rightFoot: Point
@@ -136,8 +137,15 @@ export function createCrew(seat: Seat, gripTilt = 0) {
       target = new Vector3()
     const pole = new Vector3()
     const armIK = chain(arm, elbow, hand, 0.285, 0.318, pole)
-    const legIK = chain(hip, knee, foot, 0.39, 0.38, new Vector3(side * 0.07, 0.45, -1))
-    hip.position.set(side * 0.096, 0, 0)
+    const legIK = chain(
+      hip,
+      knee,
+      foot,
+      0.39,
+      0.38,
+      new Vector3(side * (seat.straddle?.kneePole ?? 0.07), 0.45, -1),
+    )
+    hip.position.set(side * (seat.straddle?.hipOffset ?? 0.096), 0, 0)
     hand.position.y = 0.318
     const back = chest.quaternion.clone().invert()
     return {

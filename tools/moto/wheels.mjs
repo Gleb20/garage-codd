@@ -30,7 +30,7 @@ export function wheels(w) {
     spin(
       wheel,
       'rotation',
-      Array.from({ length: 13 }, (_, i) => [i / 12, rotation([1, 0, 0], -tau * i)]),
+      Array.from({ length: 13 }, (_, i) => [i / 12, rotation([1, 0, 0], (-2 * i) / (12 * r))]),
     )
     const rim = front ? 0.2413 : 0.2159,
       lip = front ? 0.038 : 0.057
@@ -80,9 +80,9 @@ export function wheels(w) {
         finish(rod(head, polar(0.014 * s, rim - 0.033, angle), 0.004, 6), 0x706c64)
       }
       if (!front && s < 0) {
-        ring(-0.072, 0.068, 0.107, 0.005, 0x747377)
+        ring(-0.091, 0.068, 0.107, 0.005, 0x747377)
         for (let j = 0; j < 6; j++)
-          finish(box([-0.065, 0, 0.052], [0.023, 0.024, 0.073]).rotateX((j * tau) / 6), 0x636468)
+          finish(box([-0.075, 0, 0.052], [0.04, 0.024, 0.073]).rotateX((j * tau) / 6), 0x636468)
         continue
       }
       const x = s * (front ? 0.067 : 0.072),

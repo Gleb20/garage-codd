@@ -7,6 +7,7 @@ import { geometry } from './vehicle.mjs'
 
 const x = new Vector3(1, 0, 0)
 const columns = {
+  moto: [1, Math.tan((28 * Math.PI) / 180), 4400, 74338],
   poer: [0.359, 1, 722, 79074],
   moskvich: [0.505, 1, 3088, 68997],
   bus: [1, 0.48, 1452, 78032],
@@ -32,7 +33,9 @@ for (const definition of fleet) {
     const column = new Vector3(0, y, z).normalize()
     assert.ok(wheel, 'нужен вращающийся руль')
     assert.equal(
-      wheel.children.reduce((sum, o) => sum + o.geometry.index.count / 3, 0),
+      wheel.children
+        .filter((o) => o.isMesh)
+        .reduce((sum, o) => sum + o.geometry.index.count / 3, 0),
       moving,
     )
     let count = 0
@@ -62,7 +65,7 @@ for (const definition of fleet) {
             assert.ok(
               Math.abs(
                 hub.rotation.y -
-                  (front
+                  (front && id !== 'moto'
                     ? turn
                     : tag.startsWith('T')
                       ? -Math.atan((Math.tan(turn) * 1.47) / 6.6)
@@ -73,7 +76,10 @@ for (const definition of fleet) {
           const radius = definition.chassis.radius ?? spin.userData.radius
           assert.ok(spin.quaternion.angleTo(q.setFromAxisAngle(x, -travel / radius)) < 1e-3)
         }
-        assert.ok(wheel.quaternion.angleTo(q.setFromAxisAngle(column, 15 * turn)) < 1e-6)
+        assert.ok(
+          wheel.quaternion.angleTo(q.setFromAxisAngle(column, (id === 'moto' ? 1 : 15) * turn)) <
+            1e-6,
+        )
         if (sim.mode === (park ? 'park' : 'drive')) break
       }
       assert.equal(turns.size, 2)

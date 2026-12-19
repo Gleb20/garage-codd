@@ -1,4 +1,3 @@
-import * as T from 'three'
 import { box, panel, pipe, rod, rotation } from '../moskvich/parts.mjs'
 
 export function cases(w, all) {
@@ -105,23 +104,25 @@ export function cases(w, all) {
     )
     for (const d of [-1, 1])
       cover(rod(handle(d * 0.104, -0.008), handle(d * 0.104, 0.009), 0.021, 10))
-    const latch = [x, bottom - 0.031, z - b]
+    const latch = [x, bottom - 0.042, z - b]
     shell(box(latch, [0.056, 0.082, 0.015]), dark, trim)
     shell(
       rod([x, bottom - 0.052, z - b], [x, bottom - 0.052, z - b - 0.012], 0.012, 10),
       0xbcbcc0,
       metal,
     )
-    cover(box([x, bottom + 0.026, z - b], [0.056, 0.047, 0.016]))
+    cover(box([x, bottom + 0.03, z - b], [0.056, 0.047, 0.016]))
     if (side) {
       base.setMesh(w.doc.createMesh(key + 'CasePrint'))
       const print = (i, c) =>
         w.emit(base.getMesh(), all[i][s < 0 ? 0 : 1].translate(c, 0, 0), w.print)
       // Координаты островов уже переведены в метры.
       print(0, s * 0.002)
+      const stripe = all[7][s < 0 ? 0 : 1]
+      stripe.translate(0, -0.644, 0).scale(1, 0.73, 1).translate(0, 0.64, 0)
       print(7, s * 0.002)
     } else {
-      shell(box([0, 1.027, 1.042], [0.284, 0.034, 0.211]), dark, trim)
+      // Дно опирается на штатную площадку багажника.
       shell(panel([0, 1.15, 0.918], [0.213, 0.132, 0.029], 0.03, 0.005), dark, trim)
     }
     const clip = w.animation(key + 'Case')
@@ -133,7 +134,7 @@ export function cases(w, all) {
         rotation(side ? [0, 0, -s] : [1, 0, 0], (1.84 * (1 - Math.cos((i * Math.PI) / 20))) / 2),
       ]),
     )
-    const gear = (g, c, m = trim) => paint(cargo, m, c, g)
+    const gear = (g, c, m = trim) => paint(cargo, m, c, g.translate(0, side ? -0.005 : 0, 0))
     if (s < 0) {
       // Стопка складных конусов и огнетушитель.
       for (let i = 0; i < 3; i++) {

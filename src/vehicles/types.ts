@@ -79,7 +79,9 @@ export interface VehicleDefinition {
 export interface Rig {
   setNight?: (on: boolean) => void
   roll: (metres: number) => void
-  steer?: (radians: number) => void
+  riderFrame?: Object3D
+  support?: (visibility: number) => void
+  steer?: (radians: number, speed?: number, dt?: number) => void
   interimView?: (name: string) => string | undefined
   closed?: () => boolean
   resetSpin?: () => void

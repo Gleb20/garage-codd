@@ -2,7 +2,7 @@ import { bindHotspots } from './hotspots.ts'
 import { createCrew } from '../crew/crew.ts'
 import { turnSignals, runningLights } from './turnSignals.ts'
 import * as T from 'three'
-export function shadeFloor() {
+export function shadeFloor(twoWheels = false) {
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 1024
@@ -18,6 +18,14 @@ export function shadeFloor() {
     ctx.fillStyle = gr
     ctx.fillRect(-1, -1, 2, 2)
     ctx.restore()
+  }
+  if (twoWheels) {
+    oval(0, 0.16, 1.18, 3.72, 0.74)
+    for (const z of [-1.746, 1.746]) {
+      oval(0, z, 0.65, 0.93, 0.57)
+      oval(0, z, 0.204, 0.366, 1)
+    }
+    return new T.CanvasTexture(c)
   }
   oval(0, 0.15, 1.67, 3.85, 0.78)
   for (const z of [-1.57, 1.57]) {
@@ -128,8 +136,10 @@ function localDepth(group) {
 // texture have shorter and longer lifetimes respectively.
 export function mountVehicle(car, parent, road, mirror, shadow) {
   const { group, length, height, width, definition } = car
-  const floor = prepare(group, length, height, width, shadow)
+  const contact = car.riderFrame && shadow.isCanvasTexture ? shadeFloor(true) : shadow
+  const floor = prepare(group, length, height, width, contact)
   const undo = [floor.dispose]
+  if (contact !== shadow) undo.push(() => contact.dispose())
   let clear
   function dispose() {
     clear?.()
@@ -141,16 +151,17 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
   }
   try {
     if (car.mount) undo.push(car.mount(floor.root))
-    const lamps = definition.indicators && turnSignals(floor.root, definition.indicators)
+    const movingFrame = car.riderFrame ?? floor.root
+    const lamps = definition.indicators && turnSignals(movingFrame, definition.indicators)
     if (lamps) undo.push(lamps.dispose)
-    const running = definition.runningLights && runningLights(floor.root, definition.runningLights)
+    const running = definition.runningLights && runningLights(movingFrame, definition.runningLights)
     if (running) undo.push(running.dispose)
     const seat = definition.seats.driver
     const wheel = group.getObjectByName('SteeringWheel')
     const driver = seat && createCrew(seat, wheel?.userData.gripTilt)
     if (driver) {
       undo.push(driver.dispose)
-      floor.root.add(driver.root)
+      movingFrame.add(driver.root)
     }
     function setNight(on) {
       ;(running?.setNight ?? car.setNight)?.(on)
@@ -168,9 +179,14 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
       project: bindHotspots(group, definition.points),
       indicate: lamps?.indicate,
       setNight,
-      showCrew: driver?.show,
-      steer(angle) {
-        car.steer?.(angle)
+      showCrew:
+        driver &&
+        ((value) => {
+          driver.show(value)
+          car.support?.(value)
+        }),
+      steer(angle, speed, dt) {
+        car.steer?.(angle, speed, dt)
         if (wheel) driver?.turn(wheel.quaternion)
       },
       hover(id) {

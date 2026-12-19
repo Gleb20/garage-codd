@@ -26,7 +26,7 @@ for (const definition of fleet) {
     } = definition
     const sim = traffic({ [id]: car }, id, frameCamera, () => {})
     const wheel = car.group.getObjectByName('SteeringWheel')
-    const radius = { poer: 0.165, moskvich: 0.167, kamaz: 0.24, bus: 0.222 }[id]
+    const radius = { poer: 0.165, moskvich: 0.167, kamaz: 0.24, bus: 0.222, moto: 0.391 }[id]
     const joint = (name) => getDriver(car).getObjectByName(name).getWorldPosition(new Vector3())
     const checkPose = () => {
       const arms = []
@@ -39,7 +39,9 @@ for (const definition of fleet) {
         assert.ok(Math.abs(elbow.distanceTo(hand) - driver.scale * 0.318) < 1e-6)
         const support = side < 0 ? driver.leftFoot : driver.rightFoot
         assert.ok(
-          joint(label + 'Foot').distanceTo(car.root.localToWorld(new Vector3(...support))) < 1e-6,
+          joint(label + 'Foot').distanceTo(
+            (car.riderFrame ?? car.root).localToWorld(new Vector3(...support)),
+          ) < 1e-6,
         )
         arms.push(new Line3(elbow, hand))
       }

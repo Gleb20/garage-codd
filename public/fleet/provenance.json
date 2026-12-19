@@ -123,6 +123,80 @@
       "adaptation": "Новая геометрия, две выносные двери, три оси, салон и оборудование по фото и панорамам. Из комплекта bus использована графика Transparent.png. Схема на экранах условная. Ливрея #51BC33, рельеф, ORM и лак. Обе таблички «ЦОДД». Размеры по аналогу Lion’s Coach L, компоновка и скрытые механизмы приближённые.",
       "metricSource": "https://media.man.eu/is/content/MAN/man-bus-datenblatt-lions-coach-l-frpdf",
       "equipmentSource": "https://garage-codd.ru/bus.html"
+    },
+    "moto": {
+      "title": "CFMOTO 800MT Touring",
+      "page": "https://garage-codd.ru/moto.html",
+      "sources": [
+        {
+          "url": "https://garage-codd.ru/models/moto/BlackLeather_D_Base.webp",
+          "bytes": 18160,
+          "sha256": "0462f97e6905cf5cd32a2a9b68d188de272e6158b830994041aff135e7dbe0c0"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moto/BlackLeather_N.webp",
+          "bytes": 23112,
+          "sha256": "dff5d0977fe127f95299fc9dd9abbabeb79853aafb1134e54c058ce89f916987"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moto/BlackLeather_R.webp",
+          "bytes": 13056,
+          "sha256": "3248bfcd7882685c07b662e222049e3d45b2b3a24d96d510d433aec73d8b30e6"
+        },
+        {
+          "archive": "CF_800_png.webp",
+          "bytes": 3654,
+          "sha256": "c5daf93b812c0fb625ccbe1909ee15cf44529c8eaf56b4f6751a1fe6e02a9ed7"
+        },
+        {
+          "archive": "FrontLight.webp",
+          "bytes": 68328,
+          "sha256": "b863e8a17c52bd878316b33e3ba78549c77d34808d19755eeaf3cba108f06265"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moto/Logo_Glass_Front.webp",
+          "bytes": 47174,
+          "sha256": "84e77e88ca724d556b0884b8ec9108155636607b2ba4c825ef79631fdb1ce473"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moto/Logos_1.webp",
+          "bytes": 63398,
+          "sha256": "a1863718eb9e234c35438d705feeb5125b868a5b29261abb603411f40c7bb667"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moto/PaletteBaseColor.webp",
+          "bytes": 286,
+          "sha256": "fd0f8b3540a7b3bcea4f9da8320a0e5b6b804c9f8e0ca31c4c01d7b6f4926759"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moto/PaletteMetallicRoughness.webp",
+          "bytes": 278,
+          "sha256": "c41dda311d16ef497e42d80d4c45b851c9c92c5d3943d37698efa3df679c14d9"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moto/Textures.webp",
+          "bytes": 73338,
+          "sha256": "cf5aba00a0b77de9fe3506f4836240ac2d49f744861ce012b056c6a9e3a80990"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moto/moto.bin",
+          "bytes": 1403416,
+          "sha256": "679d265ee1bf7b01b8c84838f2c8c748e8d6d5b312a0e709ea01e7c5d51430f8"
+        },
+        {
+          "url": "https://garage-codd.ru/models/moto/moto.gltf",
+          "bytes": 46835,
+          "sha256": "e41081508acbd4126d6f6603660decdaadb61b05901548f1e0b25a4136117379"
+        }
+      ],
+      "output": {
+        "file": "moto.glb",
+        "bytes": 6120360,
+        "sha256": "2301e4fd398c032bc9086bd1b445cc769e71163dbf2c1a47238b1be430b3ff55"
+      },
+      "adaptation": "База source-site. Новые спицованные колёса, тормоза, вилка, привод, кофры и оснащение. Раскладка условная. Ливрея #51BC33 и табличка «ЦОДД».",
+      "metricSource": "https://www.cfmoto.com/content/dam/cfmoto/site/global/product/motorcycle/mt----mult-touring/800mt-touring/documentation/2021_800MT%20brochure_International.pdf",
+      "equipmentSource": "https://transport.mos.ru/mostrans/all_news/119847"
     }
   }
 }

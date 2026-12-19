@@ -181,7 +181,7 @@ export function traffic(
     // Обе лампы мигают по времени манёвра, включая прямые и контрруление.
     car.indicate?.(Math.floor(road.elapsed / 0.36) % 2 === 0 ? road.indicator : null)
     car.root.rotation.y = road.yaw
-    car.steer?.(road.turn)
+    car.steer?.(road.turn, road.speed, dt)
     if (!swap && car === cars[current] && delta > 0) car.roll(delta)
     return animating || phase !== 'park' || boarding > 0
   }

@@ -25,9 +25,21 @@ test('Точки привязаны к реальным узлам парка, �
         ? ['beacon', 'cargo', 'display', 'left', 'right']
         : model.id === 'moskvich'
           ? ['cargo', 'charge', 'lightbar']
-          : model.id === 'bus'
-            ? ['entry', 'lightbar', 'mast', 'middle']
-            : ['air', 'cargo', 'entry', 'lightbar', 'locker', 'mast', 'power', 'rescue', 'service'],
+          : model.id === 'moto'
+            ? ['left', 'lightbar', 'right', 'top']
+            : model.id === 'bus'
+              ? ['entry', 'lightbar', 'mast', 'middle']
+              : [
+                  'air',
+                  'cargo',
+                  'entry',
+                  'lightbar',
+                  'locker',
+                  'mast',
+                  'power',
+                  'rescue',
+                  'service',
+                ],
     )
   }
   assert.equal(primary.points.winch.action, undefined)
@@ -123,7 +135,13 @@ test('Показ Poer проходит оба борта и ждёт механ�
 test('Выбор детали с дороги на каждом съезде, открытие после остановки и закрытие до старта', async () => {
   for (const model of fleet) {
     const [id, car] = await geometry(model)
-    const detail = { poer: 'cones', moskvich: 'socket', kamaz: 'generator', bus: 'meeting' }[id]
+    const detail = {
+      poer: 'cones',
+      moskvich: 'socket',
+      kamaz: 'generator',
+      bus: 'meeting',
+      moto: 'starter',
+    }[id]
     const { name, active } = selectEquipment(model, detail, { name: 'drive', active: {} })
     const inspect = { id, park: true, name }
     const drive = { id, park: false, name: 'drive' }
