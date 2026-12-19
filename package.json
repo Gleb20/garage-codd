@@ -36,6 +36,7 @@
     "kamaz:blend": "python3 tools/kamaz/scene.py build",
     "kamaz:check-blend": "python3 tools/kamaz/scene.py check",
     "test:kamaz": "node --test tests/kamaz.test.mjs tests/steering.test.mjs tests/fleet-finish.test.mjs",
+    "test:bus": "node --test tests/bus.test.mjs tests/steering.test.mjs tests/fleet-finish.test.mjs",
     "bus:blend": "python3 tools/bus/scene.py build",
     "bus:check-blend": "python3 tools/bus/scene.py check",
     "test:smoke": "node tests/smoke.mjs"

@@ -17,7 +17,7 @@
       ...Array.from({ length: 4 }, (_, i) => ({
         ...fleet[i % fleet.length],
         id: 'fixture-' + i,
-        title: 'Тестовая модель ' + (i + 4),
+        title: 'Тестовая модель ' + (i + fleet.length + 1),
       })),
     ]
     function Fixture() {

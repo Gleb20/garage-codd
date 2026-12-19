@@ -1,0 +1,242 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Box3, Vector3, Quaternion, PropertyBinding } from 'three'
+import { NodeIO } from '@gltf-transform/core'
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import sharp from 'sharp'
+import { bus } from '../src/vehicles/bus/index.ts'
+import { fleet } from '../src/vehicles/registry.ts'
+import { pointAtHit, selectEquipment } from '../src/vehicles/equipment.ts'
+import { traffic } from '../src/simulation/traffic.ts'
+import { coachPath, journey, branch, cruise } from '../src/simulation/journey.ts'
+import { plate } from '../tools/materials/vinyl.mjs'
+import { geometry } from './vehicle.mjs'
+
+const active = { entry: true, middle: true, lightbar: true }
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' ≠ ' + b)
+
+test('MAN · габариты, контакт трёх осей и система координат переднего правого колеса', async () => {
+  const [, car] = await geometry(bus)
+  const get = (name) => car.group.getObjectByName(name)
+  const bounds = new Box3().setFromObject(car.group, true)
+  const { x, y, z } = bounds.getSize(new Vector3())
+  near(x, bus.dimensions.width)
+  near(y, bus.dimensions.height)
+  near(z, bus.dimensions.length)
+  near(bounds.min.y, 0)
+  const wheel = get('WheelSpin_FR')
+  assert.equal(wheel.userData.rimRadius, 0.299)
+  assert.equal(get('Alloy_FR').parent, wheel)
+  const anchor = new Vector3(1.065, 0.51, -4.45)
+  for (let i = 0; i < 50; i++) {
+    car.steer((i - 25) / 80)
+    car.roll(0.007)
+    near(wheel.getWorldPosition(new Vector3()).distanceTo(anchor), 0)
+    near(wheel.rotation.x, (-0.007 * (i + 1)) / 0.51)
+    for (const name of bus.chassis.pivots) {
+      const pivot = get(name)
+      assert.equal(pivot.userData.radius, 0.51)
+      near(new Box3().setFromObject(pivot, true).min.y, 0, 0.0013)
+    }
+  }
+  near(get('Steering_RR').position.z - anchor.z, bus.chassis.wheelbase)
+  near(get('Steering_TR').position.z - get('Steering_RR').position.z, 1.47)
+})
+
+test('MAN · карты кузова, табличка, площадь граней и UV', async () => {
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + bus.model)
+  const root = doc.getRoot()
+  const paint = root.listMaterials().find((m) => m.getName() === 'MAN • #51BC33')
+  assert.equal(paint.getOcclusionTexture(), paint.getMetallicRoughnessTexture())
+  assert.deepEqual(paint.getNormalTexture().getSize(), [1024, 512])
+  assert.deepEqual(paint.getMetallicRoughnessTexture().getSize(), [1024, 512])
+  const base = paint.getBaseColorTexture()
+  assert.deepEqual(base.getSize(), [2048, 1024])
+  const pixel = await sharp(base.getImage())
+    .extract({ left: 1024, top: 900, width: 1, height: 1 })
+    .removeAlpha()
+    .raw()
+    .toBuffer()
+  assert.equal(pixel.toString('hex'), '51bc33')
+  const sign = root.listMaterials().find((m) => m.getName() === 'Plate • ЦОДД')
+  assert.deepEqual(Buffer.from(sign.getBaseColorTexture().getImage()), Buffer.from(await plate()))
+  assert.equal(sign.getNormalTexture(), null)
+  assert.equal(sign.getOcclusionTexture(), null)
+  assert.equal(sign.getMetallicRoughnessTexture(), null)
+  for (const mesh of doc.getRoot().listMeshes())
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION'),
+        uv = prim.getAttribute('TEXCOORD_0')
+      const index = prim.getIndices().getArray()
+      for (let i = 0; i < index.length; i += 3) {
+        const corners = [index[i], index[i + 1], index[i + 2]]
+        const [a, b, c] = corners.map((j) => new Vector3(...pos.getElement(j, [])))
+        assert.ok(b.sub(a).cross(c.sub(a)).lengthSq() >= 4e-20, mesh.getName())
+        if (!uv) continue
+        const [[x, y], [u, v], [s, t]] = corners.map((j) => uv.getElement(j, []))
+        assert.ok(Math.abs((x - s) * (v - t) - (u - s) * (y - t)) > 1e-12, mesh.getName())
+      }
+    }
+})
+
+test('MAN · обратимость всех каналов, параллельность и свободный проём обеих дверей', async () => {
+  const [, car] = await geometry(bus)
+  assert.deepEqual(car.animations.map((c) => c.name).sort(), [...bus.clips].sort())
+  for (const clip of car.animations)
+    for (const track of clip.tracks) {
+      const key = PropertyBinding.parseTrackName(track.name)
+      assert.ok(car.group.getObjectByName(key.nodeName)?.[key.propertyName], track.name)
+      const interp = track.createInterpolant()
+      const samples = Array.from({ length: 101 }, (_, i) =>
+        Array.from(interp.evaluate((clip.duration * i) / 100)),
+      )
+      for (let i = 100; i >= 0; i--) {
+        assert.ok(samples[i].every(Number.isFinite))
+        assert.deepEqual(Array.from(interp.evaluate((clip.duration * i) / 100)), samples[i])
+      }
+    }
+  for (const id of ['entry', 'middle']) {
+    const name = bus.points[id].node,
+      leaf = car.group.getObjectByName(name)
+    assert.equal(leaf.parent.name, name + 'Shaft')
+    const pos = () => leaf.getWorldPosition(new Vector3())
+    const dt = car.clips[name + 'Door'].d / 64
+    const on = { [id]: true },
+      samples = []
+    for (let i = 0; i <= 64; i++) {
+      if (i) car.step(dt, on)
+      const p = pos()
+      near(leaf.getWorldQuaternion(new Quaternion()).angleTo(new Quaternion()), 0)
+      near(p.distanceTo(leaf.parent.getWorldPosition(new Vector3())), Math.hypot(0.058, 0.535))
+      if (p.z > samples[0]?.z + 0.02) assert.ok(p.x > 1.31)
+      samples.push(p)
+    }
+    assert.ok(samples[64].z - samples[0].z > 0.97)
+    assert.ok(samples[32].x > 1.68)
+    for (let i = 63; i >= 0; i--) {
+      car.step(dt, {})
+      near(pos().distanceTo(samples[i]), 0)
+      if (i === 32) {
+        car.step(dt, on)
+        near(pos().distanceTo(samples[33]), 0)
+        car.step(dt, {})
+      }
+    }
+    assert.ok(car.closed())
+  }
+})
+
+test('MAN · точки на модели, входы, переходы и показ в двух частотах кадров', async () => {
+  const [, car] = await geometry(bus)
+  const { cues, wait } = bus.tour
+  assert.equal(Object.keys(bus.points).length, 13)
+  for (const [id, p] of Object.entries(bus.points)) {
+    assert.equal(pointAtHit(bus, car.group.getObjectByName(p.node), new Vector3()), id)
+    assert.ok(cues.some(([, name]) => name === id))
+    if (p.next) assert.ok(bus.points[p.next].access)
+    const selected = selectEquipment(bus, id, { name: 'home', active: {} })
+    assert.equal(selected.name, p.view)
+    if (!p.access) continue
+    assert.deepEqual(selected.active, { [p.access]: true })
+    assert.equal(car.interimView(id), p.access)
+    car.step(2, selected.active)
+    assert.equal(car.interimView(id), undefined)
+    car.step(2, {})
+  }
+  for (const fps of [24, 60]) {
+    car.step(2, active)
+    car.step(wait(active) / 1000, {})
+    assert.ok(car.closed())
+    const lit = new Set()
+    for (const [i, [start, name, on]] of cues.entries()) {
+      assert.equal(car.interimView(name), undefined)
+      const end = cues[i + 1]?.[0] ?? start
+      for (let j = 0; j < Math.round((fps * (end - start)) / 1000); j++) {
+        car.step(1 / fps, on)
+        const lights = ['BeaconLeft', 'BeaconRight'].filter(
+          (k) => car.group.getObjectByName(k).visible,
+        )
+        assert.ok(lights.length <= Number(!!on.lightbar))
+        if (lights.length) lit.add(lights[0])
+      }
+    }
+    assert.equal(lit.size, 2)
+    assert.ok(car.closed())
+    assert.equal(car.step(0.1, {}), false)
+  }
+})
+
+test('MAN · до выезда и обмена с каждой машиной двери закрываются и балка гаснет', async () => {
+  const cars = Object.fromEntries(await Promise.all(fleet.map(geometry)))
+  for (const { id } of fleet) {
+    const sim = traffic(cars, 'bus', { focus() {}, vehicle() {}, exchange() {} }, () => {})
+    const park = { id: 'bus', park: true, name: 'home' }
+    for (let i = 0; i < 960; i++) sim.frame(1 / 60, park, active)
+    assert.equal(sim.mode, 'park')
+    assert.ok(!cars.bus.closed())
+    const req = { id, park: id !== 'bus', name: id === 'bus' ? 'drive' : 'home' }
+    for (let i = 0; i < 900; i++) {
+      sim.frame(1 / 60, req, {})
+      if (!i) assert.equal(sim.mode, 'closing')
+      if (sim.mode !== 'closing') {
+        assert.ok(cars.bus.closed())
+        assert.equal(cars.bus.clips.Beacons.t, 0)
+      }
+    }
+    assert.equal(sim.current, id)
+    assert.equal(sim.mode, req.park ? 'park' : 'drive')
+  }
+})
+
+test('MAN · гладкость входа, независимая длина дуги и манёвр на шести участках', () => {
+  const h = 0.0001
+  let prev = 0,
+    arc = 0
+  for (let i = 9600; i >= 0; i--) {
+    const r = i / 100,
+      p = coachPath(r),
+      a = coachPath(r + h),
+      b = coachPath(r - h)
+    near((b.x - a.x) / (2 * h), p.sin / p.cos)
+    near(((b.angle - a.angle) * p.cos) / (2 * h), p.curvature)
+    if (i < 9600) arc += Math.hypot(0.01, p.x - coachPath(r + 0.01).x)
+    if (r >= 51) assert.ok(p.angle >= prev && p.curvature >= -Number.EPSILON)
+    prev = p.angle
+  }
+  near(arc, 113.760987, 1e-5)
+  for (let r = 96; r <= 149; r += 0.25) assert.deepEqual(coachPath(r), branch(r))
+  for (const r of [96, 91.7, 72.3, 68, 65, 63.7, 28.3, 24, 19.7]) {
+    const a = coachPath(r - 1e-7),
+      b = coachPath(r + 1e-7)
+    for (const key of ['x', 'angle', 'curvature']) near(a[key], b[key])
+  }
+  for (const dt of [1 / 120, 1 / 60, 1 / 30, 1 / 24, 0.09]) {
+    for (let sector = 1; sector <= 6; sector++)
+      for (const distance of [149.001, 364.999]) {
+        const stop = 108 + sector * 216
+        const { begin, step, road } = journey(stop - distance)
+        for (const entering of [true, false]) {
+          const duration = begin(true)
+          if (entering) near(duration - road.approach, 6.9)
+          const start = road.travel
+          while (road.remaining > 0) {
+            assert.equal(road.indicator, entering ? 'right' : 'left')
+            step(Math.min(dt, road.remaining), 6.6)
+            const r = Math.abs(stop - road.s)
+            const p = coachPath(r)
+            near(road.x, p.x)
+            near(road.yaw, (entering ? -1 : 1) * p.angle)
+            near(road.turn, -Math.atan(6.6 * p.curvature))
+            assert.ok(road.speed >= 0 && road.speed <= cruise)
+          }
+          assert.equal(road.indicator, null)
+          assert.equal(road.mode, entering ? 'park' : 'drive')
+          assert.equal(road.speed, entering ? 0 : cruise)
+          near(road.elapsed, duration)
+          near(road.x, entering ? 46 : -3.75)
+          near(road.s, entering ? stop : stop + 149)
+          near(road.travel - start, 166.96943 + (entering ? distance - 149 : 0), 0.00001)
+        }
+      }
+  }
+})

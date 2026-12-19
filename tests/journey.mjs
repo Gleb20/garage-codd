@@ -1,5 +1,5 @@
 import { lane, block, approach, laneLead } from '../src/world/ring.ts'
-import { journey, cruise, branch, entry } from '../src/simulation/journey.ts'
+import { journey, cruise, branch, entry, coachPath } from '../src/simulation/journey.ts'
 import assert from 'node:assert/strict'
 import { Box3 } from 'three'
 import { geometry } from './vehicle.mjs'
@@ -73,16 +73,16 @@ for (const side of [-1, 1]) {
     markings.push([...edge(i / 10, side * 2.19), 0.085])
 }
 
-function clearance(path, halfWidth, halfLength) {
+function clearance(path, halfWidth, halfLength, tireEnvelope) {
   let gap = Infinity,
     paint = Infinity
   for (let i = 0; i <= approach * 40; i++) {
     const r = i / 40,
       { x, cos, sin } = path(r)
-    function measure(points, minimum) {
+    function measure(points, minimum, w = halfWidth, l = halfLength) {
       for (const [a, z, margin] of points) {
-        const u = Math.abs((a - x) * cos + (z - r) * sin) - halfWidth
-        const v = Math.abs((a - x) * sin - (z - r) * cos) - halfLength
+        const u = Math.abs((a - x) * cos + (z - r) * sin) - w
+        const v = Math.abs((a - x) * sin - (z - r) * cos) - l
         if (u > minimum + margin || v > minimum + margin) continue
         const distance = Math.hypot(Math.max(0, u), Math.max(0, v)) - margin
         assert(distance > 0, `Пересечение при x=${a}, z=${z}, r=${r}`)
@@ -91,7 +91,7 @@ function clearance(path, halfWidth, halfLength) {
       return minimum
     }
     gap = measure(obstacles, gap)
-    paint = measure(markings, paint)
+    paint = measure(markings, paint, ...(tireEnvelope ?? []))
   }
   return { gap, paint }
 }
@@ -102,7 +102,19 @@ const envelopes = [['7.7 × 2.8', 1.4, 3.85]]
 for (const model of fleet) {
   const [id, car] = await geometry(model)
   const { min, max } = new Box3().setFromObject(car.root, true)
-  envelopes.push([id, Math.max(-min.x, max.x), Math.max(-min.z, max.z)])
+  if (id === 'bus') {
+    // Зеркала высоко над краской. До препятствий проверяем весь
+    // прямоугольник с зеркалами, до полосы — все восемь шин с поворотом.
+    const wheels = new Box3()
+    for (let i = -45; i <= 45; i++) {
+      car.steer(i / 100)
+      for (const name of model.chassis.pivots)
+        wheels.expandByObject(car.group.getObjectByName(name), true)
+    }
+    const tires = [Math.max(-wheels.min.x, wheels.max.x), Math.max(-wheels.min.z, wheels.max.z)]
+    const gap = clearance(coachPath, Math.max(-min.x, max.x), Math.max(-min.z, max.z), tires)
+    console.log(id, { tires, enter: gap, leave: gap })
+  } else envelopes.push([id, Math.max(-min.x, max.x), Math.max(-min.z, max.z)])
 }
 const gaps = envelopes.map(([id, w, l]) => ({
   id,

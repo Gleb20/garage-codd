@@ -26,7 +26,7 @@ for (const definition of fleet) {
     } = definition
     const sim = traffic({ [id]: car }, id, frameCamera, () => {})
     const wheel = car.group.getObjectByName('SteeringWheel')
-    const radius = { poer: 0.165, moskvich: 0.167, kamaz: 0.24 }[id]
+    const radius = { poer: 0.165, moskvich: 0.167, kamaz: 0.24, bus: 0.222 }[id]
     const joint = (name) => getDriver(car).getObjectByName(name).getWorldPosition(new Vector3())
     const checkPose = () => {
       const arms = []

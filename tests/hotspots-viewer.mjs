@@ -276,6 +276,44 @@ async function run(mobile) {
   await hit('[data-id=trip]')
   await waitMode('leave', 'kamaz')
   await noPoints()
+  await waitMode('drive', 'kamaz')
+  await hit('button[data-car=bus]')
+  await waitMode('drive', 'bus')
+  await hit(list('entry'))
+  await waitMode('park', 'bus')
+  await page.waitForFunction(
+    () => inspectPoer.rig.clips.EntryDoor.t === inspectPoer.rig.clips.EntryDoor.d,
+  )
+  assert.equal((await shot('bus-entry')).title, 'Передняя дверь')
+  for (const [id, label] of [
+    ['cabin', 'Место водителя'],
+    ['desks', 'Рабочие места'],
+    ['office', 'Служебная зона'],
+    ['network', 'Оборудование связи'],
+    ['meeting', 'Переговорная'],
+    ['wall', 'Экраны'],
+    ['desks', 'Рабочие места'],
+  ]) {
+    assert.equal(await page.locator('.tools').textContent(), label)
+    if (mobile) await hit('.tools')
+    else await page.locator('.tools').press('Enter')
+    assert.equal((await shot('bus-' + id)).title, label)
+    assert.ok(await page.evaluate(() => Math.abs(inspectPoer.camera.position.x) < 1.17))
+  }
+  await page.keyboard.press('Escape')
+  assert.equal(await card.count(), 0)
+  await hit(list('middle'))
+  await page.waitForFunction(() => inspectPoer.rig.clips.MiddleDoor.t === 0)
+  await hit('.toggle-point')
+  await page.waitForFunction(
+    () => inspectPoer.rig.clips.MiddleDoor.t === inspectPoer.rig.clips.MiddleDoor.d,
+  )
+  await hit('.tools')
+  assert.equal((await shot('bus-middle-meeting')).title, 'Переговорная')
+  await hit('[data-id=trip]')
+  await waitMode('leave', 'bus')
+  await done()
+  await noPoints()
   await page.close()
 }
 // Фиксируем время, но down и up проходят через настоящий Canvas и пересечения R3F.

@@ -61,7 +61,7 @@ await page.exposeFunction('save', async (name, frame, reference, bare) => {
 try {
   await page.goto(url + '?qa&movie')
   await page.waitForSelector('main.ready', { timeout: 24000 })
-  for (const id of ['poer', 'moskvich', 'kamaz']) {
+  for (const id of ['poer', 'moskvich', 'kamaz', 'bus']) {
     if (id !== 'poer') {
       await page.locator('[data-id=catalog]').click()
       await page.locator('button[data-car=' + id + ']').click()
@@ -78,7 +78,7 @@ try {
   }
   writeFileSync(dir + '/pixels.json', JSON.stringify(checks, null, 2))
   assert.deepEqual(errors, [])
-  assert.equal(checks.length, 54)
+  assert.equal(checks.length, 72)
   for (const { name, changed, green, bright, glazed } of checks) {
     assert.ok(changed > 80 && green > changed * 0.12, name + ' · видимость водителя')
     assert.ok(bright < changed * 0.01, name + ' · пересвет')

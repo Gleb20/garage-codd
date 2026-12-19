@@ -217,11 +217,11 @@ function checkSites() {
     }
   }
   // Две правые полосы вплоть до внешних линий. Проверяем каждую
-  // обочину без стоянки и со стоянкой, с запасом по высоте КамАЗа.
+  // обочину без стоянки и со стоянкой, с запасом по высоте MAN.
   for (const tile of tiles) {
     const { stop } = tile.userData.sector
     for (const target of [null, stop])
-      inspect(stop, target, (a, b) => a.x > 1.98 || b.x < -5.625 || a.y > 3.65 || b.y <= 0)
+      inspect(stop, target, (a, b) => a.x > 1.98 || b.x < -5.625 || a.y > 3.99 || b.y <= 0)
   }
   const { cycle, flight } = station
   inspect(station.s, null, (a, b) => {

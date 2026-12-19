@@ -248,7 +248,20 @@ try {
     // Сравниваем два полных цикла после прогрева, включая каждую машину.
     const cycles = night ? 3 : 4
     for (let cycle = 0; cycle < cycles; cycle++) {
-      for (const id of ['moskvich', 'kamaz', 'poer', 'kamaz', 'moskvich', 'poer']) {
+      for (const id of [
+        'moskvich',
+        'kamaz',
+        'poer',
+        'kamaz',
+        'moskvich',
+        'poer',
+        'bus',
+        'kamaz',
+        'bus',
+        'moskvich',
+        'bus',
+        'poer',
+      ]) {
         await hit('@' + id)
         await page.waitForFunction((id) => !!inspectPoer.vehicles[id], id, {
           timeout: remote ? 90000 : 20000,

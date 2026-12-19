@@ -77,7 +77,7 @@ async function run(width, height, insets = {}) {
     assert.equal(cols, mobile ? 2 : Math.min(count, 4))
     assert.equal(await page.locator('.fleet [aria-pressed=true]').count(), 1)
     assert.ok(await page.locator('.catalog').evaluate((el) => el.scrollWidth === el.clientWidth))
-    if (count === 3) {
+    if (count === fleet.length) {
       assert.deepEqual(
         await cards.locator('strong').allTextContents(),
         fleet.map((v) => v.title),
@@ -102,7 +102,7 @@ async function run(width, height, insets = {}) {
     await focus(trigger)
     await page.keyboard.press('Enter')
   }
-  await grid(3)
+  await grid(fleet.length)
   await bounds()
   await focus(page.locator('.fleet [data-car=poer]'))
   await esc()
@@ -198,13 +198,13 @@ async function run(width, height, insets = {}) {
   })
   await page.goto(fixture.resolvedUrls.local[0] + 'tests/catalog.html')
   await page.locator('.catalog').waitFor()
-  await grid(7)
+  await grid(fleet.length + 4)
   const last = page.locator('.fleet button').last()
   await hit(last)
   await focus(last)
   assert.equal(await last.getAttribute('aria-pressed'), 'true')
   assert.ok(await page.locator('.dismiss').evaluate((el) => el.getBoundingClientRect().top >= 0))
-  await shot('seventh')
+  await shot('last')
   await page.close()
 }
 try {

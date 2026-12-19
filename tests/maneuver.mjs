@@ -6,6 +6,7 @@ export async function checkManeuvers(page) {
     ['poer', [1188, 108]],
     ['moskvich', [324, 540]],
     ['kamaz', [756, 972]],
+    ['bus', [1188, 108]],
   ]) {
     if (id !== 'poer') {
       await page.locator('[data-id=catalog]').click()
@@ -103,7 +104,7 @@ async function drive({ id, stops }) {
     }
     const sign = side === 'right' ? 1 : -1
     // Остаёмся под пролётом даже при узком портретном кадре.
-    view.position.set(sign * 0.65, 5.85, 7.9)
+    view.position.set(sign * 0.65, 5.85, id === 'bus' ? 13 : 7.9)
     view.fov = view.aspect < 1 ? 75 : 48
     view.updateProjectionMatrix()
     view.lookAt(0, 0, -1)

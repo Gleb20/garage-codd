@@ -9,6 +9,7 @@ const x = new Vector3(1, 0, 0)
 const columns = {
   poer: [0.359, 1, 722, 79074],
   moskvich: [0.505, 1, 3088, 68997],
+  bus: [1, 0.48, 1452, 64294],
   kamaz: [1, 0.325, 1523, 74270],
 }
 for (const definition of fleet) {
@@ -24,7 +25,7 @@ for (const definition of fleet) {
       assert.ok(hub)
       assert.equal(spin.parent, hub)
       assert.equal(brake.parent, hub)
-      return { spin, hub, front: tag.startsWith('F'), brake, fixed: brake?.quaternion.clone() }
+      return { spin, hub, front: tag.startsWith('F'), tag, brake, fixed: brake?.quaternion.clone() }
     })
     const wheel = get('SteeringWheel')
     const [y, z, moving, total] = columns[id]
@@ -56,8 +57,18 @@ for (const definition of fleet) {
         const { turn, yaw, travel } = sim.road
         if (turn) turns.add(Math.sign(turn))
         assert.ok(Math.abs(car.root.rotation.y - yaw) < 1e-8)
-        for (const { spin, hub, front, brake, fixed } of wheels) {
-          if (hub) assert.ok(Math.abs(hub.rotation.y - (front ? turn : 0)) < 1e-7)
+        for (const { spin, hub, front, tag, brake, fixed } of wheels) {
+          if (hub)
+            assert.ok(
+              Math.abs(
+                hub.rotation.y -
+                  (front
+                    ? turn
+                    : tag.startsWith('T')
+                      ? -Math.atan((Math.tan(turn) * 1.47) / 6.6)
+                      : 0),
+              ) < 1e-7,
+            )
           if (brake) assert.ok(brake.quaternion.equals(fixed))
           const radius = definition.chassis.radius ?? spin.userData.radius
           assert.ok(spin.quaternion.angleTo(q.setFromAxisAngle(x, -travel / radius)) < 1e-3)
