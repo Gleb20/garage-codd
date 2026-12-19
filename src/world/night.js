@@ -157,17 +157,20 @@ export function pavementLights() {
     night: { value: false },
     beams: { value: beams },
     spread: { value: new T.Vector2() },
+    lateral: { value: new T.Vector2() },
   }
   function update(cars) {
     let count = 0
     for (const id in cars) {
       const { root, width, length } = cars[id]
-      if (!root.visible) continue
+      if (!root.visible || cars[id].definition?.route === 'cycle') continue
       const yaw = root.rotation.y
       beams[count].set(Math.cos(yaw), Math.sin(yaw), root.position.z, length * 0.5)
       uniforms.spread.value.setComponent(count, width * 0.32)
+      uniforms.lateral.value.setComponent(count, root.position.x)
       count++
     }
+    if (!count) beams[0].w = 0
     if (count < 2) beams[1].w = 0
   }
   return { uniforms, update }
@@ -176,7 +179,7 @@ export function pavementLights() {
 export const beamShader = `
 uniform bool night;
 uniform vec4 beams[2];
-uniform vec2 spread;
+uniform vec2 spread, lateral;
 uniform sampler2D pools;
 uniform vec2 services;
 vec3 lamps(vec2 p,vec4 pose,float width) {

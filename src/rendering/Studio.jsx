@@ -219,7 +219,8 @@ export default function Studio({
       last.current = null
       gl.domElement.style.cursor = 'grab'
     }
-    const { s, x, speed: velocity } = sim.road
+    const { speed: velocity } = sim.road
+    const { s, x } = sim.origin ?? sim.road
     roadScene.update(s, x, velocity, sim.road.station)
     if (roadScene.night) roadScene.lightCars(fleet.vehicles)
     mirror.update(sim.road.mode === 'park', movie, reflective(fleet.vehicles))

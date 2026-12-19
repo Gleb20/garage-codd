@@ -1,4 +1,5 @@
 import { frameView } from './views.ts'
+import { liftView, ridingView } from './transfer.ts'
 import { block } from '../world/ring.ts'
 import { Vector3, CatmullRomCurve3, Euler, Spherical, MathUtils } from 'three'
 
@@ -20,6 +21,10 @@ export function cameraRig(ctrl, camera, size, cameras) {
   // between the front seats and allow the passenger to look around instead.
   const canvas = ctrl.domElement
   let exchanging = false
+  let aerial,
+    length = 5.31,
+    cycle = false,
+    heading = 0
   let leavingCabin = false
   let seated = false,
     drag = null,
@@ -74,11 +79,18 @@ export function cameraRig(ctrl, camera, size, cameras) {
     awaitingCard = !opening && (inside || cameras[name]?.height > 0)
     const from = orient(),
       start = ctrl.target.clone()
-    const resolve = () => frameView(name, cameras, size, scale, raise, opening)
+    const resolve = () =>
+      name === 'lift'
+        ? liftView(size, length, cycle)
+        : cycle && (name === 'drive' || name === 'home')
+          ? ridingView(size, cameras, name)
+          : frameView(name, cameras, size, scale, raise, opening)
+    const tangent = cycle && (name === 'drive' || name === 'lift')
+    const initialHeading = tangent ? heading : 0
     let to = resolve()
     let prevFov = camera.fov
     let prevShift = camera.view?.offsetY / camera.view?.fullHeight || 0
-    let az = wrap(to.azimuth - from.theta)
+    let az = wrap(to.azimuth + initialHeading - from.theta)
     const duration = seconds ?? (inside || leaving ? 1.28 : 0.56 + 0.2 * Math.abs(az))
     const moving = ['merge', 'return', 'depart'].includes(name)
     ctrl.minDistance = 0.36
@@ -125,7 +137,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
           prevFov = pair.fov
           prevShift = pair.offset
         }
-        az = wrap(to.azimuth - from.theta)
+        az = wrap(to.azimuth + initialHeading - from.theta)
       } else time = motion.matches ? duration : time + dt
       const { radius, fov, offset, target: end } = to
       const u = Math.min(time / duration, 1),
@@ -134,7 +146,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
       const phi =
         MathUtils.lerp(from.phi, Math.PI / 2 - to.elevation, t) - arc * (moving ? 0.245 : 0.123)
       const push = name === 'return'
-      const dolly = push ? -1.35 : moving ? 1.62 : 1.35
+      const dolly = cycle ? 0.26 : push ? -1.35 : moving ? 1.62 : 1.35
       const field = MathUtils.lerp(prevFov, fov, t) + (push ? arc * 12 : 0),
         shift = MathUtils.lerp(prevShift, offset, t)
       if (path) {
@@ -183,7 +195,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
         if (leaving) camera.quaternion.slerp(gaze, Math.max(0, 1 - t * 3.1))
       } else
         place(
-          from.theta + az * t,
+          from.theta + (az + (tangent ? heading - initialHeading : 0)) * t,
           Math.max(0.15, phi),
           MathUtils.lerp(from.radius, radius, t) + arc * dolly,
           start.clone().lerp(end, t),
@@ -200,11 +212,19 @@ export function cameraRig(ctrl, camera, size, cameras) {
         driveRadius = radius
         tracking = name === 'merge' || name === 'depart'
         flight = null
-        follow = (name === 'drive' || name === 'return') && !motion.matches
+        follow = tangent || ((name === 'drive' || name === 'return') && !motion.matches)
         ctrl.minDistance = inside ? 0.36 : 0.52
       }
     }
     if (instant || motion.matches) flight(duration)
+  }
+  function paintFlight() {
+    const { eye, aim, fov, shift } = aerial(size)
+    camera.fov = fov
+    camera.setViewOffset(size.width, size.height, 0, size.height * shift, size.width, size.height)
+    camera.position.copy(eye)
+    camera.lookAt(aim)
+    ctrl.target.copy(aim)
   }
   ctrl.enablePan = false
   ctrl.maxPolarAngle = Math.PI * 0.489
@@ -246,7 +266,13 @@ export function cameraRig(ctrl, camera, size, cameras) {
       exchanging = active
       ctrl.enabled = !seated && !active
     },
-    vehicle(len, h, views) {
+    flyover(view) {
+      aerial = view
+    },
+    vehicle(len, h, views, riding = false, rotation = 0) {
+      length = len
+      cycle = riding
+      heading = rotation
       if (views) cameras = views
       scale = Math.max(len / 5.31, h / 2.26, 0.84)
       raise = (h - 2.12) * 0.51
@@ -258,11 +284,17 @@ export function cameraRig(ctrl, camera, size, cameras) {
     },
     resize(s) {
       size = s
-      if (exchanging && flight) flight(0, true)
+      if (aerial) paintFlight()
+      else if (exchanging && flight) flight(0, true)
       else focus(current, true)
     },
     frame(dt, road) {
-      if (motion.matches) follow = tracking = false
+      if (aerial) {
+        paintFlight()
+        return true
+      }
+      if (cycle && road) heading += wrap(road.yaw - heading)
+      if (motion.matches && !cycle) follow = tracking = false
       if (flight) flight(dt)
       else if (tracking && road) {
         const pose = orient(),
@@ -279,6 +311,17 @@ export function cameraRig(ctrl, camera, size, cameras) {
           MathUtils.lerp(pose.phi, Math.PI / 2 - lift, lag),
           pose.radius,
           ctrl.target.clone().lerp(target, lag),
+          camera.fov,
+          camera.view.offsetY / size.height,
+        )
+      } else if (cycle && follow) {
+        // Только следование за касательной, без автоматического облёта.
+        const view = current === 'lift' ? liftView(size, length, true) : cameras.drive
+        place(
+          view.azimuth + heading,
+          Math.PI / 2 - view.elevation,
+          driveRadius,
+          view.target,
           camera.fov,
           camera.view.offsetY / size.height,
         )

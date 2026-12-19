@@ -2,7 +2,7 @@ import { bindHotspots } from './hotspots.ts'
 import { createCrew } from '../crew/crew.ts'
 import { turnSignals, runningLights } from './turnSignals.ts'
 import * as T from 'three'
-export function shadeFloor(twoWheels = false) {
+export function shadeFloor(twoWheels = false, bicycle = false) {
   const c = document.createElement('canvas')
   c.width = 512
   c.height = 1024
@@ -18,6 +18,14 @@ export function shadeFloor(twoWheels = false) {
     ctx.fillStyle = gr
     ctx.fillRect(-1, -1, 2, 2)
     ctx.restore()
+  }
+  if (bicycle) {
+    oval(0, 0.1, 0.64, 3.65, 0.38)
+    for (const z of [-1.65, 1.65]) {
+      oval(0, z, 0.36, 0.69, 0.45)
+      oval(0, z, 0.122, 0.29, 1)
+    }
+    return new T.CanvasTexture(c)
   }
   if (twoWheels) {
     oval(0, 0.16, 1.18, 3.72, 0.74)
@@ -136,7 +144,8 @@ function localDepth(group) {
 // texture have shorter and longer lifetimes respectively.
 export function mountVehicle(car, parent, road, mirror, shadow) {
   const { group, length, height, width, definition } = car
-  const contact = car.riderFrame && shadow.isCanvasTexture ? shadeFloor(true) : shadow
+  const bicycle = definition.route === 'cycle'
+  const contact = car.riderFrame && shadow.isCanvasTexture ? shadeFloor(true, bicycle) : shadow
   const floor = prepare(group, length, height, width, contact)
   const undo = [floor.dispose]
   if (contact !== shadow) undo.push(() => contact.dispose())
@@ -158,10 +167,12 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
     if (running) undo.push(running.dispose)
     const seat = definition.seats.driver
     const wheel = group.getObjectByName('SteeringWheel')
-    const driver = seat && createCrew(seat, wheel?.userData.gripTilt)
+    const driver = seat && createCrew(seat, wheel?.userData.gripTilt, movingFrame)
+    let velocity = 0
     if (driver) {
       undo.push(driver.dispose)
       movingFrame.add(driver.root)
+      driver.ride?.(velocity)
     }
     function setNight(on) {
       ;(running?.setNight ?? car.setNight)?.(on)
@@ -183,11 +194,24 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
         driver &&
         ((value) => {
           driver.show(value)
-          car.support?.(value)
+          if (!bicycle) car.support?.(value)
         }),
       steer(angle, speed, dt) {
         car.steer?.(angle, speed, dt)
-        if (wheel) driver?.turn(wheel.quaternion)
+        if (bicycle) {
+          velocity = speed ?? 0
+          if (!velocity) driver?.ride?.(0)
+        } else if (wheel) driver?.turn(wheel.quaternion)
+      },
+      resetSpin:
+        car.resetSpin &&
+        (() => {
+          car.resetSpin()
+          driver?.ride?.(velocity)
+        }),
+      roll(metres) {
+        car.roll(metres)
+        driver?.ride?.(velocity)
       },
       hover(id) {
         clear?.()

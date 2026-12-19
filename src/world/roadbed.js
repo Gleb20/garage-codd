@@ -286,9 +286,9 @@ export function roadbed(m, diff, normal, arm, owned) {
           float strength = mix(street.r, street.g, vRoad.y<0. ? services.x : services.y);
           vec3 spill = vec3(.87,.64,.41) * strength * (.28+.72*mask.a);
           vec2 p = (cameraPosition-vec3(vec4(vViewPosition,0.)*viewMatrix)).xz;
-          if(abs(p.x)<36. && abs(p.y)<64.) {
-            spill += lamps(p,beams[0],spread.x);
-            if(beams[1].w>0.) spill += lamps(p,beams[1],spread.y);
+          if(beams[0].w>0. && abs(p.x)<80. && abs(p.y)<96.) {
+            spill += lamps(p-vec2(lateral.x,0.),beams[0],spread.x);
+            if(beams[1].w>0.) spill += lamps(p-vec2(lateral.y,0.),beams[1],spread.y);
           }
           totalEmissiveRadiance += diffuseColor.rgb * spill;
         }

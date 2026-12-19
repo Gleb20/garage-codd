@@ -141,28 +141,32 @@ function approachClock(elapsed: number, duration: number, total: number) {
   return elapsed + (extra * (integral(elapsed) - integral(elapsed - span))) / span
 }
 
-export function journey(start = 47) {
-  let anchor: number,
-    elapsed: number,
-    coast: number,
-    lead: number,
-    duration: number,
-    previous: number
-  const road = {
+export function roadState(start: number, parked: boolean) {
+  return {
     approach: 0,
     indicator: null as Indicator | null,
-    station: null as number | null,
+    station: parked ? start : null,
     elapsed: 0,
-    mode: 'drive' as RoadMode,
+    mode: (parked ? 'park' : 'drive') as RoadMode,
     s: start,
-    x: -laneWidth,
-    speed: cruise,
+    x: parked ? lane : -laneWidth,
+    speed: parked ? 0 : cruise,
     yaw: 0,
     turn: 0,
     travel: 0,
     progress: 0,
     remaining: 0,
   }
+}
+
+export function journey(start = 47, parked = false) {
+  let anchor = start,
+    elapsed: number,
+    coast: number,
+    lead: number,
+    duration: number,
+    previous: number
+  const road = roadState(start, parked)
   let route = inbound
   function begin(longBody = false) {
     const entering = road.mode === 'drive'
