@@ -57,7 +57,7 @@ try {
   assert.deepEqual([attempts, trucks], [0, 0], 'Only the initial model may load automatically')
   const catalog = () => page.locator('[data-id=catalog]').click()
   await catalog()
-  assert.equal(await page.locator('.fleet button').count(), 5)
+  assert.equal(await page.locator('.fleet button').count(), 6)
   await page
     .locator('.fleet img')
     .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())))

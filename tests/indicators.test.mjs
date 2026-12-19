@@ -6,7 +6,7 @@ import { fleet } from '../src/vehicles/registry.ts'
 import { turnSignals } from '../src/rendering/turnSignals.ts'
 
 test('Четыре указателя на каждой машине, общая фаза, очистка после обмена', () => {
-  for (const { indicators } of fleet) {
+  for (const { indicators } of fleet.filter((v) => v.route === 'road')) {
     const root = new Group()
     const lamps = turnSignals(root, indicators)
     const meshes = root.children

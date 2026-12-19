@@ -17,7 +17,7 @@ const getDriver = (car) => car.root.getObjectByName('Driver')
 const opacity = (car) =>
   getDriver(car).children.find((o) => o.material?.colorWrite).material.uniforms.fade.value
 
-for (const definition of fleet) {
+for (const definition of fleet.filter((v) => v.route === 'road')) {
   test(definition.title + ' · хват на ободе и поза на всём съезде и выезде', async () => {
     const car = await mount(definition)
     const {

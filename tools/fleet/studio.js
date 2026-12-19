@@ -20,7 +20,11 @@ export async function render(id) {
   light.shadow.normalBias = 0.008
   const rim = new T.DirectionalLight(0xd3eaff, 2)
   rim.position.set(1, 3, 5)
-  scene.add(light, rim, prepare(group, length, height, width, shadeFloor(id === 'moto')).root)
+  scene.add(
+    light,
+    rim,
+    prepare(group, length, height, width, shadeFloor(id === 'moto', id === 'velo')).root,
+  )
 
   const gl = new T.WebGLRenderer({ antialias: true })
   gl.toneMapping = T.NeutralToneMapping
@@ -29,7 +33,7 @@ export async function render(id) {
   gl.setSize(1920, 1152)
   const camera = new T.PerspectiveCamera(18, 5 / 3, 0.1, 60)
   camera.position.set(-1.75, 0.67, -1.41).multiplyScalar(length)
-  if (id === 'moto') camera.position.multiplyScalar(1.19)
+  if (id === 'moto' || id === 'velo') camera.position.multiplyScalar(1.19)
   camera.lookAt(0, height * (id === 'moto' ? 0.482 : 0.43), 0)
   gl.render(scene, camera)
   return gl.domElement.toDataURL()

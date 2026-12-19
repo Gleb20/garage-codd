@@ -71,7 +71,9 @@ export function Hud({ controls, speedRef }) {
       )}
       <div className="roadbar" hidden={!ok}>
         <div className="mode" hidden={stopped}>
-          <span aria-live="polite">{status[mode]}</span>
+          <span aria-live="polite">
+            {model.route === 'cycle' && mode === 'drive' ? 'Велодорожка' : status[mode]}
+          </span>
           <span className="speed" hidden={!moving}>
             {' '}
             ·{' '}
@@ -104,7 +106,7 @@ export function Hud({ controls, speedRef }) {
           onClick={() => drive(!park)}
         >
           {park ? <Route /> : <Scan />}
-          {park ? 'На МКАД' : 'Осмотреть'}
+          {park ? (model.route === 'cycle' ? 'В путь' : 'На МКАД') : 'Осмотреть'}
         </button>
       </div>
       {list && (

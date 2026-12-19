@@ -13,7 +13,7 @@ const columns = {
   bus: [1, 0.48, 1452, 78032],
   kamaz: [1, 0.325, 1523, 79585],
 }
-for (const definition of fleet) {
+for (const definition of fleet.filter((v) => v.route === 'road')) {
   test(definition.title + ' · поворот ступиц и качение на настоящей GLB', async () => {
     const [id, car] = await geometry(definition)
     const get = (name) => car.group.getObjectByName(name)

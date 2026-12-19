@@ -27,19 +27,21 @@ test('Точки привязаны к реальным узлам парка, �
           ? ['cargo', 'charge', 'lightbar']
           : model.id === 'moto'
             ? ['left', 'lightbar', 'right', 'top']
-            : model.id === 'bus'
-              ? ['entry', 'lightbar', 'mast', 'middle']
-              : [
-                  'air',
-                  'cargo',
-                  'entry',
-                  'lightbar',
-                  'locker',
-                  'mast',
-                  'power',
-                  'rescue',
-                  'service',
-                ],
+            : model.id === 'velo'
+              ? ['case']
+              : model.id === 'bus'
+                ? ['entry', 'lightbar', 'mast', 'middle']
+                : [
+                    'air',
+                    'cargo',
+                    'entry',
+                    'lightbar',
+                    'locker',
+                    'mast',
+                    'power',
+                    'rescue',
+                    'service',
+                  ],
     )
   }
   assert.equal(primary.points.winch.action, undefined)
@@ -133,7 +135,7 @@ test('Показ Poer проходит оба борта и ждёт механ�
 })
 
 test('Выбор детали с дороги на каждом съезде, открытие после остановки и закрытие до старта', async () => {
-  for (const model of fleet) {
+  for (const model of fleet.filter((v) => v.route === 'road')) {
     const [id, car] = await geometry(model)
     const detail = {
       poer: 'cones',
