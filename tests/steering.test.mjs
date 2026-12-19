@@ -40,15 +40,19 @@ for (const definition of fleet) {
     })
     assert.equal(count, total)
     const q = new Quaternion()
-    for (const park of [true, false]) {
+    for (const dt of [1 / 60, 1 / 24, 1 / 30, 1 / 120, 0.09]) {
+      maneuver(true, dt)
+      maneuver(false, dt)
+    }
+    function maneuver(park, dt) {
       const req = { id, park, name: park ? 'home' : 'drive' }
       sim.frame(0, req, {})
       const turns = new Set()
-      for (let i = 0; i < 800; i++) {
+      for (let i = 0; i < Math.ceil(14 / dt); i++) {
         const previous = sim.road.travel
-        sim.frame(1 / 60, req, {})
+        sim.frame(dt, req, {})
         if (!park && sim.mode === 'drive')
-          assert.ok(Math.abs(sim.road.travel - previous - 80 / 3.6 / 60) < 1e-8)
+          assert.ok(Math.abs(sim.road.travel - previous - (80 / 3.6) * dt) < 1e-8)
         const { turn, yaw, travel } = sim.road
         if (turn) turns.add(Math.sign(turn))
         assert.ok(Math.abs(car.root.rotation.y - yaw) < 1e-8)

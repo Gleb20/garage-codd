@@ -42,7 +42,7 @@ test('Оба манёвра на каждом участке и шве коль�
   const arrival = arcLength(entry)
   const departure = arcLength(branch)
   assert.ok(Math.abs(departure - 167.7) < 0.001)
-  assert.notEqual(arrival, departure)
+  assert.ok(Math.abs(arrival - 167.724) < 0.001)
   for (const { chassis } of fleet) {
     for (const { stop, exit, merge } of sectors) {
       for (const lap of [0, loop]) {
@@ -58,7 +58,9 @@ test('Оба манёвра на каждом участке и шве коль�
               extra = 0
             for (let n = 0; n <= Math.ceil(duration / dt); n++) {
               if (!entering) extra = Math.max(0, dt - road.remaining) * cruise
+              const speed = road.speed
               const d = step(dt, chassis.wheelbase)
+              assert.ok(entering ? road.speed <= speed : road.speed >= speed)
               const r = Math.abs(road.s - lap - stop)
               const { angle, curvature, x } = entering ? entry(r) : branch(r)
               assert.ok(Math.abs(x - road.x) < 1e-9)
@@ -107,5 +109,56 @@ test('От прямой до вершины поворота машина наб
     assert.ok(heading > (55.4 * Math.PI) / 180)
     step(road.remaining)
     assert.deepEqual([road.mode, road.s, road.speed, road.indicator], ['park', stop, 0, null])
+  }
+})
+
+test('Дуга машины совпадает с полотном на стыках вплоть до кривизны', () => {
+  // Полотно и обратный путь по-прежнему содержат прежний перегиб.
+  assert.equal(branch(82).x, 2.1)
+  assert.ok(branch(82).angle > branch(76).angle)
+  for (const r of [68, 96]) {
+    const join = branch(r)
+    for (const delta of [-1e-6, 0, 1e-6]) {
+      const p = entry(r + delta)
+      assert.ok(Math.abs(p.x - join.x) < 1e-6)
+      assert.ok(Math.abs(p.angle - join.angle) < 1e-7)
+      assert.ok(Math.abs(p.curvature - join.curvature) < 2e-8)
+    }
+  }
+  // Наклон и кривизна независимо от аналитических производных траектории.
+  const h = 0.0001
+  for (let i = 6801; i < 9600; i++) {
+    const r = i / 100
+    const before = entry(r + h),
+      p = entry(r),
+      after = entry(r - h)
+    const dx = after.x - before.x
+    assert.ok(Math.abs(p.x - branch(r).x) < 0.37)
+    assert.ok(Math.abs(Math.atan2(dx, 2 * h) - p.angle) < 1e-8)
+    assert.ok(Math.abs((after.angle - before.angle) / Math.hypot(dx, 2 * h) - p.curvature) < 1e-8)
+  }
+})
+
+test('Ускорение длинного подхода плавно заканчивается до ответвления', () => {
+  for (const dt of [1 / 120, 1 / 60, 1 / 30, 1 / 24, 0.09]) {
+    const { road, step, begin } = journey(175.001)
+    begin()
+    let previous = 1,
+      peak = 1,
+      slowing = false
+    while (road.elapsed < road.approach) {
+      const { x, yaw } = road
+      const seconds = Math.min(dt, road.approach - road.elapsed)
+      const scale = step(seconds) / (seconds * cruise)
+      peak = Math.max(peak, scale)
+      // Предел производной smoothstep на разгоне и торможении по 0,5 с.
+      assert.ok(Math.abs(scale - previous) <= ((3.7 * 1.5) / 0.5) * dt + 1e-8)
+      if (scale < previous - 1e-8) slowing = true
+      if (slowing) assert.ok(scale <= previous + 1e-8)
+      assert.ok(road.x - x < 3.75 * dt && Math.abs(road.yaw - yaw) < 0.58 * dt)
+      assert.equal(road.speed, cruise)
+      previous = scale
+    }
+    assert.ok(Math.abs(peak - 4.7) < 1e-8 && Math.abs(previous - 1) < 1e-8)
   }
 })

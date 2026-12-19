@@ -1,3 +1,6 @@
+import { traffic } from '../src/simulation/traffic.ts'
+import { cruise } from '../src/simulation/journey.ts'
+import { sectors, loop } from '../src/world/ring.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fleet, primary } from '../src/vehicles/registry.ts'
@@ -112,5 +115,50 @@ test('Показ Poer проходит оба борта и ждёт механ�
     assert.ok(car.closed())
     assert.equal(car.clips.Beacons.t, 0)
     assert.equal(car.clips.Warning.t, 0)
+  }
+})
+
+test('Выбор детали с дороги на каждом съезде, открытие после остановки и закрытие до старта', async () => {
+  for (const model of fleet) {
+    const [id, car] = await geometry(model)
+    const detail = { poer: 'cones', moskvich: 'socket', kamaz: 'generator' }[id]
+    const { name, active } = selectEquipment(model, detail, { name: 'drive', active: {} })
+    const inspect = { id, park: true, name }
+    const drive = { id, park: false, name: 'drive' }
+    let focus
+    const sim = traffic(
+      { [id]: car },
+      id,
+      {
+        focus(view) {
+          focus = view
+        },
+      },
+      () => {},
+    )
+    const { road } = sim
+    for (const sector of sectors) {
+      // По обе стороны порога выбираем одну и ту же площадку с разных расстояний.
+      for (const distance of [149.001, 364.999]) {
+        const stop = sector.stop + loop * Math.ceil((road.s + distance - sector.stop) / loop)
+        sim.frame((stop - distance - road.s) / cruise, drive, {})
+        sim.frame(0, inspect, active)
+        const duration = road.remaining
+        for (let i = 0; i < 400 && road.mode === 'enter'; i++) {
+          assert.ok(!sim.inspectable && car.closed() && focus !== name)
+          sim.frame(Math.min(1 / 30, road.remaining), inspect, active)
+        }
+        assert.ok(sim.inspectable)
+        assert.deepEqual([road.s, road.speed, road.elapsed], [stop, 0, duration])
+        assert.equal(focus, model.points[detail].access)
+        for (let i = 0; i < 180 && focus !== name; i++) sim.frame(1 / 30, inspect, active)
+        assert.ok(!car.closed() && focus === name)
+        for (let i = 0; i < 180 && road.mode === 'park'; i++) sim.frame(1 / 30, drive, {})
+        assert.equal(road.mode, 'leave')
+        assert.ok(car.closed())
+        sim.frame(road.remaining, drive, {})
+        assert.deepEqual([road.mode, road.s, road.indicator], ['drive', stop + 149, null])
+      }
+    }
   }
 })

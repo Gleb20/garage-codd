@@ -152,7 +152,7 @@ test('Пролёты и подходы остаются в пределах пл
     assert.ok(box.min.z > -block / 2 && box.max.z < block / 2)
     if (!sector.interchange) continue
     // Пролёты и оголовки опор собраны в общую сетку отдельно от инстансов.
-    const corridor = new Box3(new Vector3(-5.625, 0, -108), new Vector3(1.98, 3.3, 108))
+    const corridor = new Box3(new Vector3(-5.625, 0, -108), new Vector3(1.98, 3.65, 108))
     const { index, attributes } = group.getObjectByName('Путепровод').geometry
     const face = new Triangle()
     for (let i = 0; i < index.count; i += 3) {

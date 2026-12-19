@@ -1,6 +1,10 @@
 import { lane, block, approach, laneLead } from '../src/world/ring.ts'
 import { journey, cruise, branch, entry } from '../src/simulation/journey.ts'
 import assert from 'node:assert/strict'
+import { Box3 } from 'three'
+import { geometry } from './vehicle.mjs'
+import { fleet } from '../src/vehicles/registry.ts'
+import { edge } from '../src/world/roadbed.js'
 
 // Sample every approach, including either side of the wrap. A cinematic
 // acceleration on the straight can advance several simulated frames at once.
@@ -55,29 +59,60 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
   }
 }
 
-// Test a conservative 7.7 x 2.8 m rectangle against roadside hard points,
-// on both paths. Fixed obstacles follow the road even where the car deviates.
-let minimum = Infinity
-for (const path of [entry, branch])
-  for (let i = 0; i < approach * 40; i++) {
+// Разметка и ограждения остаются на полотне при обоих направлениях движения.
+// Поперечные смещения заданы по нормали к branch, независимо от пути машины.
+const obstacles = []
+for (const z of [60.75, 62.25, 63.75]) obstacles.push([4.44, z, 0.77])
+for (const z of [80, 81, 82, 83, 84]) obstacles.push([6.5, z, 0.23])
+for (const z of [72.69, 73.31]) obstacles.push([9.24, z, 0.15])
+const markings = []
+for (const side of [-1, 1]) {
+  for (let i = 260; i <= (side < 0 ? 630 : 880); i++)
+    obstacles.push([...edge(i / 10, side * 3.16), 0.08])
+  for (let i = 230; i <= (side < 0 ? 730 : 830); i++)
+    markings.push([...edge(i / 10, side * 2.19), 0.085])
+}
+
+function clearance(path, halfWidth, halfLength) {
+  let gap = Infinity,
+    paint = Infinity
+  for (let i = 0; i <= approach * 40; i++) {
     const r = i / 40,
       { x, cos, sin } = path(r)
-    function clear(a, z, margin) {
-      const u = Math.abs((a - x) * cos + (z - r) * sin) - 1.4
-      const v = Math.abs((a - x) * sin - (z - r) * cos) - 3.85
-      const distance = Math.hypot(Math.max(0, u), Math.max(0, v)) - margin
-      minimum = Math.min(minimum, distance)
-      assert(distance > 0, `intersection at x=${a}, z=${z}, station ${r}`)
-    }
-    for (const z of [60.75, 62.25, 63.75]) clear(4.44, z, 0.77)
-    for (const z of [80, 81, 82, 83, 84]) clear(6.5, z, 0.23)
-    for (const z of [72.69, 73.31]) clear(9.24, z, 0.15)
-    for (let n = 26; n <= 88; n += 0.1) {
-      const b = branch(n)
-      for (const shift of [3.16, -3.16]) {
-        if (shift < 0 && n > 63) continue
-        clear(b.x + shift * b.cos, n + shift * b.sin, 0.08)
+    function measure(points, minimum) {
+      for (const [a, z, margin] of points) {
+        const u = Math.abs((a - x) * cos + (z - r) * sin) - halfWidth
+        const v = Math.abs((a - x) * sin - (z - r) * cos) - halfLength
+        if (u > minimum + margin || v > minimum + margin) continue
+        const distance = Math.hypot(Math.max(0, u), Math.max(0, v)) - margin
+        assert(distance > 0, `Пересечение при x=${a}, z=${z}, r=${r}`)
+        minimum = Math.min(minimum, distance)
       }
+      return minimum
     }
+    gap = measure(obstacles, gap)
+    paint = measure(markings, paint)
   }
-console.log({ runs, fastest, slowest, minimum })
+  return { gap, paint }
+}
+
+// Сохраняем контрольный прямоугольник 7,7 × 2,8 м. Для реальных GLB учитываем
+// больший из двух свесов и выступы с обеих сторон относительно центра вращения.
+const envelopes = [['7.7 × 2.8', 1.4, 3.85]]
+for (const model of fleet) {
+  const [id, car] = await geometry(model)
+  const { min, max } = new Box3().setFromObject(car.root, true)
+  envelopes.push([id, Math.max(-min.x, max.x), Math.max(-min.z, max.z)])
+}
+const gaps = envelopes.map(([id, w, l]) => ({
+  id,
+  enter: clearance(entry, w, l),
+  leave: clearance(branch, w, l),
+}))
+console.log({
+  runs,
+  fastest,
+  slowest,
+  minimum: Math.min(...gaps.flatMap(({ enter, leave }) => [enter.gap, leave.gap])),
+})
+for (const { id, enter, leave } of gaps) console.log(id, { enter, leave })
