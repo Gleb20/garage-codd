@@ -160,7 +160,7 @@ function barrier(b, m, x, runs, palette) {
   }
 }
 
-export function verges(parent, m, { index: k, interchange, crossing }) {
+export function verges(parent, m, { index: k, interchange, crossing, bridge }) {
   const b = batches(parent, m),
     { box, face } = b
   const r = random(7543 + 319 * k)
@@ -181,7 +181,12 @@ export function verges(parent, m, { index: k, interchange, crossing }) {
         [-84, -64, 6, 1.25],
         [-64, -44, 8, 0],
         [-44, -24, 5, 1.25],
-        [-24, 16, 7, 0],
+        ...(bridge
+          ? [
+              [-24, -12, 4, 1],
+              [12, 16, 4, 1.5],
+            ]
+          : [[-24, 16, 7, 0]]),
         [16, 44, 4, 1.5],
         [44, 56, 5, 1.5],
         [56, 76, 8, 0],
@@ -196,14 +201,42 @@ export function verges(parent, m, { index: k, interchange, crossing }) {
     [
       [-28, -24, 3, 0],
       [-24, -16, 3, 1],
-      [-16, -8, 4, 1.25],
-      [-8, 8, 7, 0],
-      [8, 16, 4, 1.25],
+      ...(bridge
+        ? [
+            [-16, -12, 3, 1],
+            [12, 16, 3, 1],
+          ]
+        : [
+            [-16, -8, 4, 1.25],
+            [-8, 8, 7, 0],
+            [8, 16, 4, 1.25],
+          ]),
       [16, 24, 3, 1],
       [24, 28, 3, 0],
     ],
     paints[(k + 1) % 3],
   )
+
+  if (bridge) {
+    for (const x of [-39, 6.5]) {
+      box(x, 0.15, 0, 0.47, 0.32, 24, '#aaa9a1')
+      for (const y of [0.42, 1.23]) box(x, y, 0, 0.108, 0.089, 24, '#47726d')
+      box(x, 1.299, 0, 0.141, 0.064, 24, '#b3c2c0')
+      for (let i = -59; i <= 59; i++) {
+        const post = i % 10 === 0
+        box(
+          x,
+          0.793,
+          i * 0.2,
+          post ? 0.118 : 0.037,
+          0.955,
+          post ? 0.11 : 0.036,
+          post ? '#374d52' : '#68958e',
+        )
+        if (post) box(x, 0.35, i * 0.2, 0.21, 0.12, 0.21, '#485c62')
+      }
+    }
+  }
 
   // Crossed, alpha-tested crowns. Recessive blue-green canopy behind a
   // shorter yellow-green shrub layer. The traffic side stays clear.

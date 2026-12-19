@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { bankLimit, bankWidth, bridge } from './river.ts'
+import { bankside } from './bankside.js'
 import { ground } from './ring.ts'
 
 const { minX, maxX, waterY, span } = bridge
@@ -62,12 +63,40 @@ function surface(parent, name, mat) {
   return { row, finish }
 }
 
-export function banks(parent, diff) {
-  const terrain = surface(
-    parent,
-    'Откосы',
-    new T.MeshStandardMaterial({ map: diff, vertexColors: true, roughness: 1 }),
-  )
+// Маска плиты покрывает и верхние кромки берега. Вне плиты
+// оставляем только рассеянную тень у основания рощ.
+export function banks(parent, diff, m, night) {
+  bankside(parent, m, profile)
+  const shade = { value: null }
+  const grass = new T.MeshStandardMaterial({ map: diff, vertexColors: true, roughness: 1 })
+  grass.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { shade, night })
+    shader.vertexShader =
+      'varying vec3 bank;\n' +
+      shader.vertexShader.replace(
+        '#include <uv_vertex>',
+        `
+      #include <uv_vertex>
+      bank=position;
+    `,
+      )
+    shader.fragmentShader =
+      'varying vec3 bank;uniform sampler2D shade;uniform bool night;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+      #include <map_fragment>
+      vec2 uv=(bank.xz+vec2(130.,108.))/216.;
+      float fade=smoothstep(0.,.04,min(uv.x,1.-uv.x));
+      float ao=texture2D(shade,uv).r;
+      vec2 st=vec2(uv.x,1.-uv.y)*vec2(27.,14.);
+      vec3 lawn=vec3(.113,.148,.053)*(.50+2.6*texture2D(map,st).g+texture2D(map,st*.14).g*1.65);
+      diffuseColor.rgb=mix(diffuseColor.rgb,lawn,fade*smoothstep(27.,30.,abs(bank.z)));
+      diffuseColor.rgb*=mix(1.,ao,fade*(night?.12:1.));
+    `,
+      )
+  }
+  const terrain = surface(parent, 'Откосы', grass)
   const water = surface(parent, 'Река', new T.MeshLambertMaterial({ vertexColors: true }))
   const r = ground.size / 2
   // Вершины обеих половин воды совпадают на оси. Тень пролёта и
@@ -80,10 +109,10 @@ export function banks(parent, diff) {
       water.row(
         x,
         [
-          [0, waterY, '#4e8d95', g],
-          [w * 0.72, waterY, '#427e81', g],
+          [0, waterY, '#4b7076', g],
+          [w * 0.72, waterY, '#406364', g],
           [w - 0.35, waterY, '#2d5850', g],
-          [w + 0.12, waterY, '#273b32', g],
+          [w + 0.54, waterY, '#273b32', g],
         ],
         d,
         x === -r,
@@ -99,4 +128,5 @@ export function banks(parent, diff) {
   }
   terrain.finish()
   water.finish()
+  return shade
 }

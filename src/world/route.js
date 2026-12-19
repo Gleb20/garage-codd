@@ -10,6 +10,7 @@ import { sideLight, underpass } from './shadow'
 import { streetLights } from './night.js'
 import { cyclePark } from './cyclePark.js'
 import { movingLand } from './river.ts'
+import { crossing } from './bridge.js'
 import { banks } from './banks.js'
 import { roadbed } from './roadbed'
 
@@ -151,9 +152,13 @@ export function route([diff, normal, arm], atlas) {
     part.userData.sector = sector
     mainline(part, m, sector)
     verges(part, m, sector)
+    const bankShade = sector.bridge && banks(part, diff, m, night)
     const paths = interchange(part, m, sector),
       mark = bed.add(part, paths, baked?.[k].bridge)
-    if (sector.bridge) banks(part, diff)
+    if (sector.bridge) {
+      bankShade.value = mark.shade
+      crossing(part, m, night)
+    }
     roadside(straight, m, k, false)
     roadside(service, m, k, true)
     parkingLot(lot, m, k)

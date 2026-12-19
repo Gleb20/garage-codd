@@ -31,18 +31,18 @@ function rail({ rail: box }, path, side = 1) {
   }
 }
 
-function lightPole({ pole, box, lamp }, x, z, h, double) {
+function lightPole({ pole, box, lamp }, x, z, h, double, direction = -1) {
   pole(x, h * 0.5, z, 0.115, h, 0.115, steel)
   pole(x, 0.88, z, 0.156, 1.76, 0.156, dark)
   box(x + 0.146, 0.68, z, 0.02, 0.4, 0.12, dark)
-  for (const d of double ? [-1, 1] : [-1]) {
+  for (const d of double ? [-1, 1] : [direction]) {
     pole(x + d * 1.04, h + 0.32, z, 0.046, 2.28, 0.046, steel, -d * 1.24)
     box(x + d * 2.35, h + 0.64, z, 0.94, 0.13, 0.41, dark)
     lamp(x + d * 2.35, h + 0.56, z, 0.79, 0.041, 0.37, white)
   }
 }
 
-function portal({ box, pole, face }, m, z, k) {
+function portal({ box, pole, face }, m, z, k, bridge) {
   for (const x of [-37.6, -17, 4.7]) {
     box(x, 0.34, z, 0.57, 0.68, 1.83, '#999d98')
     for (const d of [-1, 1]) pole(x, 3.98, z + 0.56 * d, 0.128, 7.96, 0.128, steel)
@@ -62,14 +62,20 @@ function portal({ box, pole, face }, m, z, k) {
     box(x, 7.39, z + 0.66 * dir, 7.54, 2.38, 0.13, dark)
     face(m.signs[sign], x, 7.39, z + 0.74 * dir, 7.52, 2.36, dir === 1 ? 0 : Math.PI)
     for (let j = -3; j <= 3; j += 2) box(x + j, 7.39, z + 0.565 * dir, 0.054, 2.33, 0.08, light)
-    for (const d of [-1, 1]) box(x + d * 2.8, 5.99, z, 0.51, 0.28, 0.8, '#465057')
+    for (const d of [-1, 1]) {
+      box(x + d * 2.8, 5.99, z, 0.51, 0.28, 0.8, '#465057')
+      if (bridge) {
+        box(x + d * 2.8, 6.45, z, 0.089, 0.8, 0.089, steel)
+        box(x + d * 2.8, 6.81, z, 0.11, 0.11, 1.17, light)
+      }
+    }
   }
 }
 
-export function mainline(parent, m, { index: k, interchange }) {
+export function mainline(parent, m, { index: k, interchange, bridge }) {
   const b = batches(parent, m),
     { box, face, pole } = b
-  box(-17, 0.39, 0, 0.57, 0.78, block, '#938f87')
+  box(-17, bridge ? 0.385 : 0.39, 0, 0.57, bridge ? 0.79 : 0.78, block, '#938f87')
   box(-17, 0.8, 0, 0.42, 0.058, block, '#d0cdc3')
   rail(
     b,
@@ -92,8 +98,24 @@ export function mainline(parent, m, { index: k, interchange }) {
     if (interchange && Math.abs(z) < 29) continue
     lightPole(b, -17, z, 11.5, true)
   }
+  if (bridge) {
+    for (const x of [-36.76, -16.59, 3.71]) {
+      box(x, 0.015, 0, 0.225, 0.052, bridge.span, '#686d68')
+    }
+    for (const x of [-38.16, 5.55]) {
+      box(x, 0.086, -6, 0.62, 0.19, 0.62, '#8e928c')
+      box(x, 0.201, -6, 0.48, 0.065, 0.48, dark)
+      for (const a of [-0.175, 0.175])
+        for (const d of [-0.175, 0.175]) box(x + a, 0.254, d - 6, 0.048, 0.072, 0.048, light)
+      lightPole(b, x, -6, 9.3, false, x < 0 ? 1 : -1)
+    }
+    for (const x of [-37.6, -17, 4.7]) {
+      box(x, 0.048, 3, 0.68, 0.11, 2.1, '#686d68')
+      for (const z of [2.44, 3.56]) box(x, 0.715, z, 0.393, 0.09, 0.392, dark)
+    }
+  }
   // Signs across the through lanes stay outside the bridge envelopes.
-  if (!interchange) portal(b, m, 3, k)
+  if (!interchange) portal(b, m, 3, k, bridge)
   else {
     // Distance markers on the median. No exit signs on uninterrupted verges.
     pole(-17, 1.75, 41, 0.064, 2.1, 0.064, steel)
