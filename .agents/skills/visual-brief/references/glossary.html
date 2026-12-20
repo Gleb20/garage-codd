@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <link rel="icon" href="data:,">
+  <title>Как это называется? · Словарь 3D и режиссуры</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --signal: #adf677;
+      --ink: #142218;
+      --ground: #101820;
+      --panel: #1b2834;
+      --line: #33434f;
+      --muted: #b7c5cf;
+      color: #f5f7f7;
+      background: var(--ground);
+      accent-color: var(--signal);
+      font: 16px/1.5 -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Arial, sans-serif;
+    }
+    * { box-sizing: border-box }
+    body { margin: auto; width: min(91%, 1120px); padding: 32px 0 64px }
+    input, button { font: inherit; margin: 0 }
+    button, summary, input[type=range] { cursor: pointer }
+    a { color: var(--signal); text-underline-offset: .21em }
+    :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px }
+    [hidden] { display: none !important }
+    header { display: grid; grid-template-columns: 1fr 49%; gap: 5%; align-items: center }
+    .brand, h2 { font-size: .79rem; letter-spacing: .095em; text-transform: uppercase; color: var(--signal); font-weight: 650 }
+    .brand svg { width: 26px; vertical-align: middle; margin-right: 8px }
+    h1 { font-size: clamp(2.5rem,5.2vw,4.35rem); line-height: .99; letter-spacing: -.05em; margin: 22px 0 18px; text-wrap: balance }
+    header p { margin: 0; max-width: 46ch; text-wrap: pretty; color: var(--muted) }
+    figure { margin: 0; border-radius: 12px; background: var(--panel); overflow: hidden }
+    figure svg { display: block; width: 100% }
+    .frame { overflow: hidden }
+    figcaption { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 16px; padding: 5px 16px 10px; font-size: .88rem }
+    select { font: inherit; background: var(--ground); border: 1px solid #536370; color: inherit; border-radius: 6px; padding: 7px; height: 44px }
+    figcaption a { grid-column: 1/-1; justify-self: start; padding: 6px 0 }
+    figcaption span { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); line-height: 1.1 }
+    figcaption input { display: block; width: 100% }
+    input[type=range] { height: 44px; flex: 1; min-width: 60px }
+    .search { margin: 36px 0 12px; position: relative; display: flex; align-items: center }
+    .search svg { position: absolute; left: 16px; pointer-events: none; color: var(--muted) }
+    input[type=search] { width: 100%; color: inherit; border: 1px solid #536370; border-radius: 9px; background: var(--panel); padding: 14px 14px 14px 50px }
+    ::placeholder { color: var(--muted) }
+    nav, .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px }
+    button { border: 1px solid var(--line); border-radius: 7px; padding: 8px 13px; font-size: .92rem; color: inherit; background: transparent; min-height: 44px }
+    button[aria-pressed=true], button.copy { color: var(--ink); background: var(--signal); border-color: transparent; font-weight: 600 }
+    output { display: block; margin-top: 16px; font-size: .91rem; color: var(--muted) }
+    h2 { margin: 32px 0 6px }
+    details { border-bottom: 1px solid var(--line); scroll-margin-top: 12px }
+    summary { display: grid; list-style: none; grid-template-columns: 1fr 35% 22px; gap: 20px; align-items: center; padding: 17px 0 }
+    summary::-webkit-details-marker { display: none }
+    summary b { font-size: 1.18rem; font-weight: 550; line-height: 1.28; letter-spacing: -.015em }
+    summary span { line-height: 1.35 }
+    summary em { display: block; color: var(--muted); font-style: normal; font-size: .9rem }
+    summary:after { content: '+'; text-align: center; font-size: 1.45rem; color: var(--signal) }
+    details[open] summary:after { content: '−' }
+    @media (hover: hover) {
+      button:hover { border-color: var(--signal) }
+      summary:hover b, a:hover { color: var(--signal); text-decoration: underline; text-underline-offset: 4px }
+      button.copy:hover { background: #c8ff9f }
+    }
+    details[open] b { color: var(--signal) }
+    details p, blockquote, .tools, aside { max-width: 80ch; margin: 0 0 16px }
+    blockquote { background: var(--panel); border-left: 3px solid var(--signal); padding: 16px 20px; border-radius: 0 8px 8px 0; user-select: all }
+    aside, footer { font-size: .9rem }
+    aside, aside a, details p, footer { color: var(--muted) }
+    aside a { display: inline-block; padding: 5px 0 }
+    strong { color: #f5f7f7 }
+    .tools { gap: 12px; font-size: .92rem }
+    footer { margin-top: 40px; max-width: 80ch }
+    @media (max-width: 760px) {
+      body { padding: 22px 0 44px }
+      header { grid-template-columns: 1fr; gap: 20px }
+      h1 { margin: 14px 0 12px }
+      header p { max-width: 60ch }
+      figcaption { padding: 5px 12px; gap: 0 10px; font-size: .85rem }
+      select { font-size: 1rem }
+      .search { margin: 22px 0 10px }
+      button { padding: 7px 10px; font-size: .88rem }
+      summary { grid-template-columns: 1fr 22px; gap: 6px 12px }
+      summary:after { grid-area: 1 / 2 / 3 }
+      summary span { font-size: .95rem }
+      summary em { display: inline }
+      summary em:before { content: ' · ' }
+      blockquote { padding: 12px 14px }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="brand"><svg aria-hidden="true" viewBox="0 0 34 32"><path fill="currentColor" d="M1 27L13 5H18L6 27ZM9 27L21 5H26L14 27ZM17 27L29 5H34L22 27Z"/></svg>Словарь 3D и режиссуры</div>
+    <h1>Как это называется?</h1>
+    <p>Найдите знакомую фразу, раскройте её и скопируйте задание для своего кадра. На иллюстрации попробуйте изменить дымку, фокус или наклон камеры.</p>
+  </div>
+  <figure>
+    <div class="frame"><svg role="img" aria-label="Город над рекой, мост и патрульная машина на переднем плане" viewBox="0 0 600 280" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="svSky" x2="0" y2="1">
+<stop stop-color="#6e91c8"/><stop offset=".54" stop-color="#ffb298"/><stop offset="1" stop-color="#ffdfa1"/>
+</linearGradient>
+<linearGradient id="svWater" x2="0" y2="1">
+<stop stop-color="#ffba99"/><stop offset=".65" stop-color="#7399bd"/><stop offset="1" stop-color="#4f699d"/>
+</linearGradient>
+<linearGradient id="svGlass" x2=".42" y2="1">
+<stop stop-color="#162c51"/><stop offset="1" stop-color="#4e7ca7"/>
+</linearGradient>
+<linearGradient id="svLight">
+<stop stop-color="#fffadf" stop-opacity=".85"/><stop offset="1" stop-color="#ffd688" stop-opacity="0"/>
+</linearGradient>
+<pattern id="svRail" width="57" height="21" patternUnits="userSpaceOnUse">
+<path fill="#192748" d="M0 0h5v21H0zM12 2h2v18h-2zm11 0h2v18h-2zm11 0h2v18h-2zm11 0h2v18h-2z"/>
+</pattern>
+</defs>
+<path fill="url(#svSky)" d="M0 0h600v149H0z"/>
+<circle cx="181" cy="91" r="32" fill="#fff5c3"/>
+<path fill="#ffd7b3" opacity=".8" d="M0 44l55 7-14-4 86 13-84-6 28 4L0 51zm99 21 94 7-49-2zm501-39-79 9 28-7-105 19 96-9-33 7 93-9zM242 88l92-7-33 6-84 3zm-107 12 74 2-36 2z"/>
+<path fill="#ffe5c0" d="M81 22l157 29-8-3zM398 13l38-4-31 5z"/>
+<path stroke="#304370" stroke-width="1.5" fill="none" d="M288 29q4-1 7 3 2-4 9-5m6-7q3-1 5 2 3-3 6-3m-11 21q2-1 5 2 1-3 5-3"/>
+<path fill="#fff1d2" d="M37 24h4l-2 2zm416 5h2v2h-2zm99 20h3l-2 2z"/>
+<path fill="url(#svWater)" d="M0 148h600v80H0z"/>
+<path fill="#fff0b7" d="M159 149h47l-17 3h-21zm12 4h31l-11 2h-38zm-14 3h43l-38 2h39l5 2h-49l-8-1zm5 6h28l15 2h-53zm14 3h38l-23 3h-37l-6-2zm-15 5h38l-12 2h-47zm-11 4h66l-16 2h-29zm28 4h33l-20 2h-50zm-19 4h44l-14 2h-55zm13 4h34l-33 2h-15z"/>
+<g id="far">
+<path fill="#405f8d" d="M0 150V80h12v-6h14v22h9V83h11V69h16v33h17V90h16v15h8v9h32v-8h14v13h9v-7h27v9h14v-8h14V97h19v10h6V87h15V73h4V57h3V39h2v18h3v16h4v11h7v21h9V87h15v14h6V79h13V65h16v26h11V52l18-6v32h8V36l22-15q12 19 12 70h10V55l22 4v44h8V77h10V65h17v24h13v17h14V86h13v7h9V75h16v33h11V98h12V82h15V62h24v88z"/>
+<path fill="#304670" d="M0 150v-27h13v-11h7v8h24V97h17v26h17v-10h35v17h26v-5h22v11h35v-8h23v-12h29v8h19v-8h15v-15h14v23h16V97h8V84h18v26h10V78l17-5v42h13v-13h16v7h27V89h14v16h28v13h14V99h18v17h18v-6h18v-5h12v8h17V94h19v31h31v25z"/>
+<path fill="#e99781" d="M346 52l5-2v28l-3 1v12h-2zm26-16 9-6-4 36-5 26zm44 19 6 1v33h-6zm-97 10h5v19h-4v7h-1zm-81 22h3v26h-3zm218-22h5v40h-5zM260 39h1v18h-1zM522 75h3v30h-3z"/>
+<path fill="#7494b7" d="M396 25q9 21 9 68h-10q6-42 1-68zM285 87h4v14h-4zm45-22h5v19h-5zm44 37h6v29h-6zm118 13h13v13h-13z"/>
+<path fill="#ff6950" d="M260 37h2v3h-2zm133-17h2v3h-2zm-48 31h2v2h-2z"/>
+<path stroke="#ffa277" stroke-width="1.7" stroke-dasharray="3 4 2 7 5 5" d="M14 101h31M16 106h37M84 105h10M208 118h78M235 123h47M240 98h29M254 82h12M264 91h10M287 94h10M322 68h10M327 76h7M352 58h9M352 63h7M378 46h14M381 51h11M373 78h22M376 82h15M380 88h13M394 94h20M424 68h11M424 73h12M449 79h22M461 84h11M425 111h92M457 117h124M566 94h42"/>
+<path stroke="#94b7d6" stroke-dasharray="3 1" d="M354 67h9M362 91h35M382 60h14M455 91h24M219 110h12M283 128h12M295 114h14M499 94h6M313 89h22M523 82h11"/>
+<path fill="#41507c" opacity=".62" d="M217 150h273l-32 4h47l-47 4-63-1 35 5-51 1 36 4h-64l-12-2-29-3h30l-11-3-79-3 32-2h-43zM0 150h114l-34 4H61l28 3-42 2 26 3H0z"/>
+<path fill="#ffe5c0" opacity=".8" d="M15 177h56l-26 2zm59-5h57l-14 2zm-47 15h65l-46 2zm165-2h49l-33 2zm27-11h61l-50 2zm52-6h69l-41 1zm100 5h62l-39 2zm36 3h83l-59 2zM101 163h38l-27 2z"/>
+</g>
+<g id="middle">
+<path fill="#233456" d="M0 144q42-19 68-7l30 9v9l-98 9zm245 1 22-4q9-17 21-7 11-8 23 0 3-6 9-4 5-13 19-4 11-7 24 6 12-10 23 1 6-4 10 1l8-5 5 2 6-3 8 4 4-9 4 8 10-1q14-18 31-6 13-11 19 2l20-4 15-11 74-5v59l-154-7-46-7H245z"/>
+<path stroke="#202f50" fill="none" stroke-width="5" d="M44 142Q129 29 214 142M0 141Q130 136 277 143"/>
+<path stroke="#202f50" fill="none" d="M54 131v8m13-22v22m14-35v35m14-44v44m14-50v50m14-53v53m14-53v53m14-49v49m14-42v42m14-32v33m14-21v21M61 140v18m139-17v15M0 135q131-5 277 2"/>
+<path fill="#1b2b4c" d="M51 141h17l-2 17H54zm142 0h22l-5 15h-13zm47 0h11l-2 14h-7z"/>
+<path fill="#ffb584" d="M45 138Q129 27 214 140 129 33 45 138zm-45-1q146-5 280 2-146-5-280 0z"/>
+<path fill="#254064" opacity=".65" d="M0 164l79-6-13 3 9 2-41 4 27 3-61 7zm193-8h16l-6 3 6 2h-15l4-3zm284 8 123 5v21l-55-1 24-5-81-4 44-3-65-5 53-2z"/>
+<path stroke="#ffbf86" stroke-width="2" stroke-dasharray="2 13" d="M268 147l332 12M0 150h49"/>
+<path fill="#203551" d="M88 180h48l-6 5H96zm9-1 3-6h18l6 6zm8-6v-3h4v3z"/>
+<path stroke="#ffe0a6" stroke-dasharray="3 1" stroke-width="2" d="M101 176h17"/>
+<path fill="#fff3cd" d="M71 184h26l2 1H57zm22 3h45l-20 1z"/>
+<path fill="#48578b" d="M426 164h161l-16 2h-90zm0 6h55l-21 2z"/>
+</g>
+<g id="near" transform="translate(0 196) skewY(-2)">
+<path fill="url(#svRail)" d="M0 0h600v21H0z"/>
+<path fill="#172645" d="M0 0h600v4H0zm0 17h600v22H0zm43 0 2-135 35-20h20v4H80l-32 18 2 133zm494 0 2-119 26-15h21v4h-20l-24 13 2 117z"/>
+<path fill="#ffdd9e" d="M0-1h600v1H0zm78-133h21l-4 3H80zm486 21h21l-4 3h-16z"/>
+<path fill="#f3a978" d="M45-118l34-20-32 21L44 0zm494 16 26-15-24 16-3 101z"/>
+<path fill="#ffffeb" d="M81-134h15l-4 2H80zm486 21h15l-4 2h-13z"/>
+<path fill="#465a7e" d="M0 23h600v6H0z"/>
+<path fill="#293d64" d="M0 34h600v76H0z"/>
+<path stroke="#e9dcc8" stroke-width="2" opacity=".7" d="M0 39h600M0 84h600"/>
+<path stroke="#d8cfd0" stroke-width="4" stroke-dasharray="106 69" d="M-50 69h650"/>
+<path fill="#172441" d="M0 88h600v22H0z"/>
+<g transform="translate(229 48)">
+<ellipse cx="92" cy="0" rx="125" ry="3" fill="#0c1932"/>
+<path fill="#111b32" d="M8-26h174v18H8z"/>
+<path fill="#fff9dc" d="M0-16v-10l5-4 9-20-4-4 17-2 73-3q9 0 16 4l29 18 29 5 9 6v14l-8 4h-12a17 17 0 0 0-34 0H51a17 17 0 0 0-34 0L3-11z"/>
+<path fill="url(#svGlass)" d="M13-36l8-14 21-2-2 16zm32 0 2-16 26-1v17zm34 0-1-17h19q5 0 11 4l18 13zm53 0-27-19 9 2 28 17z"/>
+<path fill="#c6e8f3" opacity=".4" d="M31-51h6L26-36h-7zm23-1h8L50-36h-5zm32-1h9L82-36h-3v-6zm23-1 5 1 28 17h-5z"/>
+<path fill="#355173" d="M50-34h10v2H50zm34 0h9v2h-9zM3-18h12l-3 5H3zm158 3h22l-5 6h-15zM53-10h74v3H53z"/>
+<path fill="#ccdbe2" d="M171-21h11v4h-11zm-13 6 9 2v3h-6z"/>
+<path fill="#00895c" d="M1-30h108L82-13H51q-5-16-19-14-9 1-14 10H0zm95 17 27-17h28q-16 0-22 17z"/>
+<path fill="#63c978" d="M42-30h60L78-16H64zm58 17 27-17h8l-24 17z"/>
+<path fill="#192642" d="M116-40h9l3 7h-13zm42 10 25 4v9l-18-1zM33-56l8-5h49l6 3H42zm41-4v-5h18v5z"/>
+<path fill="#ff921f" d="M72-61v-5h20v5z"/>
+<path stroke="#ffe879" stroke-width="2" d="M74-64h9"/>
+<path fill="#c2dae8" d="M171-21h11v4h-11zM118-39h6l1 2h-8z"/>
+<path stroke="#fdd187" d="M135-39l26 7M14-51l29-3M73-67h17"/>
+<path fill="#ff5139" d="M0-30l14-2-4 8H0z"/>
+<path fill="#fff" d="M146-31l15 2 2 5h-10z"/>
+<path fill="url(#svLight)" d="M160-27l160 18v12L183-16z"/>
+<g fill="#131b33" stroke="#131b33" stroke-width="2">
+<circle cx="34" cy="-14" r="14"/><circle cx="146" cy="-14" r="14"/>
+<g fill="#7494b7" stroke="#c6d6d8">
+<circle cx="34" cy="-14" r="7"/><circle cx="146" cy="-14" r="7"/>
+</g>
+<path stroke="#dbe4e4" fill="none" d="M28-18l12 8m-12 0 12-8m-6-4v16m106-12 12 8m-12 0 12-8m-6-4v16"/>
+<circle cx="34" cy="-14" r="2"/><circle cx="146" cy="-14" r="2"/>
+</g>
+</g>
+</g>
+</svg></div>
+    <figcaption>
+      <select aria-label="Приём на иллюстрации">
+        <option value="air">Дымка</option>
+        <option value="focus">Фокус</option>
+        <option value="roll">Наклон</option>
+      </select>
+      <div>
+        <input id="effect" type="range" min="0" max="100" value="65" aria-label="Интенсивность дымки">
+        <span aria-hidden="true"><span id="from">Ясно</span><span id="to">Туман</span></span>
+      </div>
+      <a id="example" href="#air">Воздушная перспектива ↓</a>
+    </figcaption>
+  </figure>
+</header>
+<div id="controls" hidden>
+  <div class="search">
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input type="search" aria-label="Поиск по фразе или термину" placeholder="Плоско, блики, focus…" autocomplete="off">
+  </div>
+  <nav aria-label="Разделы словаря"></nav>
+  <output aria-live="polite"></output>
+  <button type="button" id="reset" hidden>Сбросить поиск и фильтр</button>
+</div>
+<main>
+<section>
+<h2>Пространство</h2>
+<details id="air" data-tags="плоско глубина город вдали дымка туман перспектива фон мкад выглядит плоским плоское плоский" open>
+  <summary><b>Весь город как одна плоская декорация</b> <span>Воздушная перспектива <em lang="en">Aerial perspective</em></span></summary>
+  <p>Дальние дома теряют контраст и приближаются к цвету воздуха. Ближние сохраняют фактуру. Так можно почувствовать расстояние даже на фотографии.</p>
+  <blockquote>Добавь воздушную перспективу (aerial perspective) за мостом. Дальний берег мягко уходит в цвет неба, средний план сохраняет силуэты. Оставь машину, разметку и перила резкими.</blockquote>
+  <p><strong>Как проверить. </strong>Сравни кадры с одной точки. Если расплылись и ближние буквы, уменьшай влияние дымки вблизи. Размытие всего кадра здесь помешает.</p>
+  <aside><a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhIPxRWJhU2/">Reels · Нью-Йорк</a> · <a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhFb2asvxnh/">Reels · Острова</a> · <a rel="noreferrer" href="https://threejs.org/docs/pages/Fog.html">Three.js · туман</a></aside>
+</details>
+
+<details id="parallax" data-tags="проезд плоско параллакс скорость едет фон глубина">
+  <summary><b>Едем, а расстояние до города не чувствуется</b> <span>Параллакс движения <em lang="en">Motion parallax</em></span></summary>
+  <p>При боковом смещении камеры близкие стойки быстро проходят по экрану, дальние здания почти стоят. Зритель считывает скорость по разнице смещений.</p>
+  <blockquote>Покажи параллакс (motion parallax) в боковом проезде. Веди камеру рядом с пикапом. Внизу кадра мелькает ограждение, деревья проходят медленнее, горизонт почти неподвижен. Сохрани скорость машины.</blockquote>
+  <p><strong>Как проверить. </strong>Проследи за одной стойкой и одной башней. Если обе едут с одинаковой скоростью по экрану, проверь расстояния между планами и траекторию камеры.</p>
+  <aside><a rel="noreferrer" href="https://psych.hanover.edu/krantz/motionparallax/motionparallax.html">Hanover College · параллакс</a></aside>
+</details>
+
+<details id="instances" data-tags="клоны лес копии одинаковые инстансинг зелень растения">
+  <summary><b>Деревья вдоль трассы как под копирку</b> <span>Вариативность экземпляров <em lang="en">Per-instance variation</em></span></summary>
+  <p>Общий набор крон воспринимается как посадка разного возраста, когда масштаб, ориентация и тон слегка различаются. Для этого можно повторно использовать геометрию.</p>
+  <blockquote>Разнообразь деревья у велодорожки (per-instance variation). При расстановке задай устойчивые повороты, разную высоту и небольшие вариации тона. Оставь просвет к станции.</blockquote>
+  <p><strong>Как проверить. </strong>Повтори проезд. Деревья остаются на своих местах, нет ритма из одинаковых крон и скачков цвета. Сравни число вызовов отрисовки.</p>
+  <aside><a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhIxDTipAzn/">Reels · Джунгли</a> · <a rel="noreferrer" href="https://threejs.org/docs/pages/InstancedMesh.html">Three.js · экземпляры</a></aside>
+</details>
+
+<details id="reveal" data-tags="камера катер перелет пролет плавно появляется станция убрать маску перекрытие">
+  <summary><b>Хочу, чтобы катер сам вышел из-под моста</b> <span>Раскрытие из-за преграды <em lang="en">Reveal shot</em></span></summary>
+  <p>Ближний объект скрывает героя до нужного момента. Изменение точки зрения или движение героя постепенно открывает его зрителю.</p>
+  <blockquote>Сделай раскрытие катера (reveal shot). Начни над мостом вслед за машиной, пройди за кромку пролёта и снизься к реке. Пусть из тени выйдут нос и рубка. Подхвати ход катера. Мост остаётся непрозрачным.</blockquote>
+  <p><strong>Как проверить. </strong>На трёх кадрах видны мост, начало выхода и целый катер. На телефоне борт не прыгает в центр, опоры не исчезают.</p>
+  <aside><a rel="noreferrer" href="https://www.studiobinder.com/camera-shots/camera-movements/pedestal-shot/">StudioBinder · раскрытие при движении по вертикали</a></aside>
+</details>
+</section>
+
+<section>
+<h2>Камера</h2>
+<details id="tracking" data-tags="слежение спереди впереди едет камера машина">
+  <summary><b>Хочу удержать машину в кадре на ходу</b> <span>Сопровождение <em lang="en">Tracking shot</em></span></summary>
+  <p>Камера движется вместе с героем. Его размер и положение предсказуемы даже при быстром движении окружения.</p>
+  <blockquote>Веди камеру перед автомобилем с его скоростью (tracking shot). Смотри назад на переднюю четверть кузова. На съезде мягко следуй за поворотом, удерживая фары внутри кадра. Сохрани горизонт.</blockquote>
+  <p><strong>Как проверить. </strong>Проверь расстояние до бампера и запас над крышей в начале и конце манёвра, особенно у автобуса.</p>
+  <aside><a rel="noreferrer" href="https://www.adobe.com/creativecloud/video/production/cinematography/camera-shots-and-angles.html">Adobe · планы и ракурсы</a></aside>
+</details>
+
+<details id="dolly" data-tags="зум zoom приблизить подлет к детали объем крупный план камера">
+  <summary><b>Подлететь к детали и почувствовать её объём</b> <span>Наезд камеры <em lang="en">Dolly in</em></span></summary>
+  <p>Камера физически приближается. Ближняя часть растёт относительно фона. При одном лишь зуме с той же точки перспектива сохранится.</p>
+  <blockquote>Выполни медленный наезд (dolly in) от общего плана Poer к лебёдке при постоянном угле обзора. Остановись перед тросом. Сохрани в кадре место крепления и не проходи сквозь бампер.</blockquote>
+  <p><strong>Как проверить. </strong>По мере приближения видимая часть бампера за тросом меняется. Форма машины не деформируется.</p>
+  <aside><a rel="noreferrer" href="https://www.adobe.com/creativecloud/video/production/cinematography/camera-shots-and-angles.html">Adobe · планы и ракурсы</a></aside>
+</details>
+
+<details id="focus" data-tags="фокус расфокус глубина резкости блюр размытие боке взгляд салон">
+  <summary><b>Пусть взгляд сам перейдёт с руля на дорогу</b> <span>Перевод резкости <em lang="en">Rack focus</em></span></summary>
+  <p>Резкость переходит между двумя расстояниями в одном плане. Зритель переводит внимание вслед за ней. Нужна различимая разница между резким и нерезким планами.</p>
+  <blockquote>Для ролика из кабины переведи фокус (rack focus) с эмблемы руля на знак за стеклом. Камера и угол обзора остаются на месте. Задержи резкость на знаке, чтобы его успели прочитать.</blockquote>
+  <p><strong>Как проверить. </strong>На старте читается эмблема, в конце знак. В интерактивной сцене сначала оцени цену размытия, сохрани HUD резким.</p>
+  <aside><a rel="noreferrer" href="https://promptingatlas.com/guide">Prompting Atlas · руководство</a></aside>
+</details>
+
+<details id="roll" data-tags="киношно кинематографично крен наклонить камера кинематографично кино завалить горизонт">
+  <summary><b>Хочу, чтобы в кадре появилось напряжение</b> <span>Голландский угол <em lang="en">Dutch angle</em></span></summary>
+  <p>Наклон горизонта даёт ощущение неустойчивости. Это поворот камеры вокруг оси взгляда. Наклон объектива к земле меняет кадр по-другому.</p>
+  <blockquote>В короткой перебивке перед поворотом дай голландский угол (Dutch angle). Наклони горизонт в сторону виража. Верни его в горизонталь до осмотра. Сохрани вертикали интерфейса.</blockquote>
+  <p><strong>Как проверить. </strong>Сравни с ровным горизонтом. Убери приём, если зритель воспринимает его как завал дороги или неисправность управления.</p>
+  <aside><a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhB_L36J42-/">Reels · Три приёма для кино</a> · <a rel="noreferrer" href="https://www.adobe.com/creativecloud/video/production/cinematography/camera-shots-and-angles.html">Adobe · планы и ракурсы</a></aside>
+</details>
+
+<details id="ease" data-tags="тормозит лаг подвисает рывок плавно скорость замирает перелет ускорение перелет дергается подвисания тормозит лагает зависает дергано">
+  <summary><b>Камера резко дёргается, когда догоняет героя</b> <span>Плавный разгон и торможение <em lang="en">Ease in / ease out</em></span></summary>
+  <p>Кривая скорости смягчает начало и конец движения. При передаче управления движущейся камере важна и скорость относительно героя.</p>
+  <blockquote>Смягчи подхват велосипедиста (ease out). К концу перелёта сведи относительную скорость камеры к нулю, продолжая ехать вместе с ним. Не ускоряй педали и не останавливай мир.</blockquote>
+  <p><strong>Как проверить. </strong>Сверь путь камеры по времени. При ровной траектории и длинном кадре на смене модели сначала проверь загрузку ресурсов.</p>
+  <aside><a rel="noreferrer" href="https://docs.blender.org/manual/en/4.0/editors/graph_editor/fcurves/properties.html">Blender · кривые движения</a></aside>
+</details>
+</section>
+
+<section>
+<h2>Свет и оптика</h2>
+<details id="volume" data-tags="свет лучи пыль дождь туман атмосферно кино фонарь">
+  <summary><b>Хочу видеть лучи фонарей в воздухе</b> <span>Объёмное освещение <em lang="en">Volumetric lighting</em></span></summary>
+  <p>Свет рассеивается в тумане или взвеси. Видна часть пути луча между источником и дорогой. Это отличается от ореола вокруг лампы.</p>
+  <blockquote>Покажи объёмный свет (volumetric lighting) в лёгкой взвеси под фонарями у пирса. Пусть луч ослабевает к краям и обрывается у крыши. Сохрани ночное небо тёмным, силуэт катера разборчивым.</blockquote>
+  <p><strong>Как проверить. </strong>Проверь вид сбоку. Луч не проходит сквозь крышу и не похож на сплошной конус. Для телефона сравни локальную имитацию с исходным кадром по времени отрисовки.</p>
+  <aside><a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhGZqBLJIJg/">Reels · Зимняя деревня</a> · <a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhB_L36J42-/">Reels · Три приёма для кино</a> · <a rel="noreferrer" href="https://promptingatlas.com/guide">Prompting Atlas · руководство</a></aside>
+</details>
+
+<details id="bloom" data-tags="ореол мыльно блики фары сияние засветка светятся лампы">
+  <summary><b>Хочется мягкого ореола у ярких огней</b> <span>Свечение ярких участков <em lang="en">Bloom</em></span></summary>
+  <p>Яркий участок слегка засвечивает соседние пиксели. Это помогает передать яркость маячка, но само по себе не освещает окружающие предметы.</p>
+  <blockquote>Добавь слабое свечение (bloom) только вокруг вспышки маячка. Сохрани раздельные секции световой балки и чёрный фон между ними. Не засвечивай надпись «ЦОДД».</blockquote>
+  <p><strong>Как проверить. </strong>Посмотри на стоп-кадр в момент вспышки. Буквы и разметка должны сохранить контраст. На малом экране проверь, что лампы не слились.</p>
+  <aside><a rel="noreferrer" href="https://docs.blender.org/manual/en/latest/compositing/types/filter/glare.html">Blender · свечение</a></aside>
+</details>
+
+<details id="rim" data-tags="контур обводка мотопатруль черный темный подсветить отделить">
+  <summary><b>Тёмный мотоцикл сливается с фоном</b> <span>Контровой свет по краю <em lang="en">Rim light</em></span></summary>
+  <p>Источник позади и сбоку оставляет свет на обращённой к нему кромке. Так читается силуэт, а тёмные детали остаются тёмными.</p>
+  <blockquote>Выдели шлем и плечо мотопатрульного контровым светом (rim light) от фонаря за ним. Проведи узкий блик по освещённой стороне. Сохрани тёмный визор и цвет формы.</blockquote>
+  <p><strong>Как проверить. </strong>При объезде блик меняет ширину и пропадает в тени. Если весь силуэт обведён одинаково, проверь направление света.</p>
+  <aside><a rel="noreferrer" href="https://www.adobe.com/products/substance3d/discover/3d-lighting.html">Adobe · свет в 3D</a></aside>
+</details>
+
+<details id="exposure" data-tags="шлейф следы свет фар скорость длинная выдержка кино">
+  <summary><b>Пусть ночная трасса оставляет полосы света</b> <span>Длинная выдержка <em lang="en">Long exposure</em></span></summary>
+  <p>На неподвижной фотографии свет от движущихся фар складывается в линии. При неподвижной камере город остаётся резким.</p>
+  <blockquote>Для обложки покажи МКАД с высокой неподвижной точки на длинной выдержке (long exposure). Белые и красные световые следы огибают развязку. Сохрани резкими здания и пролёты моста.</blockquote>
+  <p><strong>Как проверить. </strong>Направления полос соответствуют потокам. Для осмотра движущегося транспорта выбери сопровождение, если важны читаемые детали кузова.</p>
+  <aside><a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhB_L36J42-/">Reels · Три приёма для кино</a></aside>
+</details>
+
+<details id="rake" data-tags="фары вниз мокрая дорога граница мыло шершавый рельеф">
+  <summary><b>Хочу проявить зерно асфальта под фарами</b> <span>Скользящий свет <em lang="en">Raking light</em></span></summary>
+  <p>Свет падает почти вдоль поверхности. Отдельные неровности и их тени становятся заметнее, чем при освещении сверху.</p>
+  <blockquote>Пусти скользящий свет фар (raking light) вперёд вдоль полосы. Сохрани рельеф зерна, мягко сведи границы пучков к нулю. Не меняй экспозицию и положение фонарей.</blockquote>
+  <p><strong>Как проверить. </strong>Посмотри на свет в профиль и с места водителя. Пятно тянется вперёд по курсу и следует за машиной без видимого края прямоугольника.</p>
+  <aside><a rel="noreferrer" href="https://digitalcoffee.yale.edu/visible-light-imaging">Yale · скользящий свет</a></aside>
+</details>
+</section>
+
+<section>
+<h2>Форма и материалы</h2>
+<details id="bevel" data-tags="ребра остро игрушечный плоско силуэт КамАЗ кузов выглядит как игрушка">
+  <summary><b>Корпус как картонная коробка</b> <span>Фаска или скругление <em lang="en">Bevel</em></span></summary>
+  <p>У реальной кромки есть ширина. На ней появляется узкий блик, за которым глаз считывает толщину панели. Размер подбирают по профилю оригинала.</p>
+  <blockquote>По фото добавь небольшую фаску (bevel) на наружных рёбрах кунга КамАЗа. Сохрани прямые плоскости, зазоры дверей, габариты и ход петель. Не округляй кузов целиком.</blockquote>
+  <p><strong>Как проверить. </strong>Сверь профиль и ракурс в три четверти при боковом свете. Блик непрерывен, верхняя кромка чистая. Выступающую балку исправляй отдельно в геометрии.</p>
+  <aside><a rel="noreferrer" href="https://docs.blender.org/manual/en/latest/modeling/modifiers/generate/bevel.html">Blender · фаски</a></aside>
+</details>
+
+<details id="rough" data-tags="мыло мыльно мокрый асфальт плёнка лужа дождь блик мутно дорога дорога мокрая мыльная пленка блестит как мыло">
+  <summary><b>Мокрая дорога как мыльная плёнка</b> <span>Карта шероховатости <em lang="en">Roughness map</em></span></summary>
+  <p>Шероховатость меняет ширину и чёткость отражения. На мокром асфальте чередуются гладкие участки воды и более шероховатое зерно.</p>
+  <blockquote>Разбей сплошной блик на мокрой дороге картой шероховатости (roughness map). Пусть влажная колея отражает фонари чётче, между колеями проступает зерно. Сохрани разметку и направление света.</blockquote>
+  <p><strong>Как проверить. </strong>Сравни сухой и мокрый проезды с одной камеры. Если теряется резкость всей сцены, проверь ещё разрешение и фильтрацию текстуры.</p>
+  <aside><a rel="noreferrer" href="https://threejs.org/docs/pages/MeshStandardMaterial.html">Three.js · свойства материала</a></aside>
+</details>
+
+<details id="coat" data-tags="пластмасса игрушка дешевый глянец блики капот реалистичнее">
+  <summary><b>Краска на машине больше похожа на пластик</b> <span>Прозрачный слой лака <em lang="en">Clearcoat</em></span></summary>
+  <p>Поверх отражения основного материала появляется свой более чёткий блик от гладкого слоя. Собственный цвет краски остаётся виден между отблесками.</p>
+  <blockquote>Передай лак (clearcoat) на окрашенной двери Poer. При движении камеры узкое отражение неба проходит по выпуклости двери. Сохрани фирменный зелёный, матовые уплотнители и наклейки.</blockquote>
+  <p><strong>Как проверить. </strong>Сравни дверь и резину под одним светом. Если отражать нечего, сначала проверь окружение. В Three.js оцени затраты на дополнительный слой до применения ко всему парку.</p>
+  <aside><a rel="noreferrer" href="https://threejs.org/manual/pages/materials.html">Three.js · покрытия</a></aside>
+</details>
+
+<details id="chrome" data-tags="liquid chrome хром блеск серебро металл зеркало отражение">
+  <summary><b>Мне нужен металл, в котором читается город</b> <span>Зеркальный хром <em lang="en">Polished chrome</em></span></summary>
+  <p>В полированном металле узнаются светлые и тёмные участки окружения. В ролике о роботах liquid chrome описывает внешний вид покрытия. Здесь речь идёт про блеск и плавные отражения.</p>
+  <blockquote>Дай ободу фары зеркальный хром (polished chrome). Пусть в нём читаются вытянутые отражения неба и тёмного асфальта. Оставь стекло прозрачным, резину матовой, краску зелёной.</blockquote>
+  <p><strong>Как проверить. </strong>Поверни камеру. Отражение меняется с ракурсом. Если поверхность сплошь белая или чёрная, проверь окружение и экспозицию.</p>
+  <aside><a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhEiEMApKBe/">Reels · Роботы</a> · <a rel="noreferrer" href="https://threejs.org/docs/pages/MeshStandardMaterial.html">Three.js · свойства материала</a></aside>
+</details>
+
+<details id="bake" data-tags="оптимизация хайполи лоуполи треугольники полигоны нормали объем рельеф детали дешевле">
+  <summary><b>Хочу мелкие винты и насечки без тяжёлой сетки</b> <span>Запекание нормалей <em lang="en">Normal map baking</em></span></summary>
+  <p>С подробной модели переносят направления поверхности на текстуру упрощённой. Свет показывает мелкий рельеф, но контур и реальная глубина отверстий остаются прежними.</p>
+  <blockquote>Запеки мелкие насечки и неглубокие шляпки винтов на корпусе прибора в карту нормалей (normal map baking). Сохрани геометрией выступающие ручки, отверстия в силуэте и подвижные защёлки.</blockquote>
+  <p><strong>Как проверить. </strong>Поверни источник света и сравни крупный план с исходником. Углубления не стали выпуклостями, на швах нет скачков, внешняя форма совпадает. Сравни и треугольники, и память карт.</p>
+  <aside><a rel="noreferrer" href="https://docs.blender.org/manual/en/latest/render/cycles/baking.html">Blender · запекание</a> · <a rel="noreferrer" href="https://threejs.org/docs/pages/MeshStandardMaterial.html">Three.js · свойства материала</a></aside>
+</details>
+
+<details id="contact" data-tags="парит приклеить к земле невесомый вес тени машина висит колеса">
+  <summary><b>Колёса будто висят над землёй</b> <span>Контактная тень <em lang="en">Contact shadow</em></span></summary>
+  <p>Небольшое затемнение в месте касания даёт предмету вес. Чем дальше поверхность от земли, тем мягче и слабее тень.</p>
+  <blockquote>Сначала проверь высоту нижней точки шин. Затем добавь контактную тень (contact shadow) под каждым пятном контакта. Сохрани просвет под днищем, направление общей тени и вращение колёс.</blockquote>
+  <p><strong>Как проверить. </strong>В боковом виде между шиной и дорогой нет щели. При повороте руля тень остаётся под колесом. Проверь раздельно переднюю и заднюю оси.</p>
+  <aside><a rel="noreferrer" href="https://dev.epicgames.com/documentation/unreal-engine/shadowing-in-unreal-engine?lang=en-US">Epic Games · тени</a></aside>
+</details>
+</section>
+
+<section>
+<h2>Вода и движение</h2>
+<details id="flow" data-tags="река вода течение обтекает течет водопад волны опоры опору опор мост">
+  <summary><b>Вода должна огибать сваи пирса</b> <span>Карта течения <em lang="en">Flow map distortion</em></span></summary>
+  <p>Карта задаёт локальное направление и силу смещения рисунка воды. У сваи рябь расходится в стороны, вдали продолжает идти по руслу. В рилсе этот приём подписан на водопаде около 19-й секунды.</p>
+  <blockquote>Направь рябь вокруг свай пирса через карту течения (flow map). Смещай координаты существующей текстуры относительно русла. Оставь берег неподвижным, не добавляй симуляцию жидкости и второй рендер отражений.</blockquote>
+  <p><strong>Как проверить. </strong>Посмотри сверху и с катера. Рябь обходит сваи, не прилипает к камере и не прыгает при повторении цикла.</p>
+  <aside><a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhIxDTipAzn/">Reels · Джунгли</a> · <a rel="noreferrer" href="https://cdn.fastly.steamstatic.com/apps/valve/2011/gdc_2011_grimes_nonstandard_textures.pdf#page=8">Valve · карты течения, с. 8</a></aside>
+</details>
+
+<details id="turbulence" data-tags="катер вода пена след волны рябь шум">
+  <summary><b>Струя и пена слишком ровные</b> <span>Текстура турбулентности <em lang="en">Turbulence texture</em></span></summary>
+  <p>Шум на нескольких масштабах разбивает ровную границу на крупные языки и мелкие просветы. Такую неоднородность можно показать без расчёта движения жидкости. Подпись видна у водопада примерно на 39-й секунде.</p>
+  <blockquote>Разбей ровный край кильватера текстурой турбулентности (turbulence texture). Веди рисунок вдоль следа, постепенно гаси к хвосту. Сохрани ширину следа у кормы и общее направление потока.</blockquote>
+  <p><strong>Как проверить. </strong>В проезде нет дрожания от случайного шума в каждом кадре. При остановке след затухает. Если требуется поворот струи, начни с карты течения.</p>
+  <aside><a rel="noreferrer" href="https://www.instagram.com/prompting.atlas/reel/DhIxDTipAzn/">Reels · Джунгли</a> · <a rel="noreferrer" href="https://docs.blender.org/manual/en/latest/render/shader_nodes/textures/noise.html">Blender · шум</a></aside>
+</details>
+
+<details id="fresnel" data-tags="зеркало отражения вода стекло угол">
+  <summary><b>Сверху хочу видеть воду, у горизонта — небо</b> <span>Эффект Френеля <em lang="en">Fresnel effect</em></span></summary>
+  <p>У поверхности воды отражение сильнее при скользящем угле взгляда. При взгляде сверху лучше видна толща воды. Для этого важен угол между направлением взгляда и нормалью.</p>
+  <blockquote>Настрой отражение по Френелю (Fresnel effect). С моста видна тёмная вода, при снижении камеры в сторону горизонта нарастает отражение неба. Сохрани рябь, цвет берега и доступную карту отражений.</blockquote>
+  <p><strong>Как проверить. </strong>Сравни один участок реки с двух высот. Рисунок переходит плавно, граница не зафиксирована на экране.</p>
+  <aside><a rel="noreferrer" href="https://docs.blender.org/manual/en/latest/render/shader_nodes/input/fresnel.html">Blender · Френель</a></aside>
+</details>
+
+<details id="scroll" data-tags="велосипед цепь звенья анимация вращение педали движение оптимизация">
+  <summary><b>Хочу видеть движение цепи без сотен звеньев</b> <span>Прокрутка текстуры <em lang="en">UV scrolling</em></span></summary>
+  <p>Координата вдоль замкнутой ленты меняется со временем. Рисунок звеньев движется по контуру, а геометрия сохраняет форму. Вблизи остаются ограничения плоского рисунка.</p>
+  <blockquote>Для велоцепи используй прокрутку текстуры (UV scrolling) вдоль одного замкнутого контура. Согласуй шаг звена и перемещение с ведущей звездой. Сдвигай вместе цвет, нормали и шероховатость. Сохрани силуэт звёзд.</blockquote>
+  <p><strong>Как проверить. </strong>Проверь стык и верхнюю ветвь на замедленном повторе. При неподвижных педалях и свободном ходе велосипеда цепь стоит.</p>
+  <aside><a rel="noreferrer" href="https://threejs.org/manual/pages/textures.html">Three.js · работа с текстурами</a></aside>
+</details>
+</section>
+</main>
+<footer>
+  <p>Основа словаря — шесть роликов <a href="https://www.instagram.com/prompting.atlas/" rel="noreferrer">@prompting.atlas</a> и <a href="https://promptingatlas.com/guide" rel="noreferrer">руководство автора</a>. Ссылки Reels ведут к примерам и подписям. В ролике про джунгли автор показывает водопад и обсуждает повторы растений. Вариативность экземпляров — один из способов решить вторую задачу.</p>
+  <p>Задания и проверки для «Гаража ЦОДД» составлены отдельно. Это примеры для работы с кадром. Некоторые эффекты уже есть в сцене, другие можно попробовать. Начните с одной правки и сравните один и тот же момент до и после неё.</p>
+  <a href="#controls">К поиску ↑</a>
+</footer>
+<script>
+  const mode = document.querySelector('select')
+  const slider = document.querySelector('#effect')
+  const example = document.querySelector('#example')
+  const scene = document.querySelector('figure svg')
+  const far = document.querySelector('#far')
+  const middle = document.querySelector('#middle')
+  const near = document.querySelector('#near')
+  const demos = {
+    air: ['Ясно', 'Туман', 65],
+    focus: ['Машина', 'Город', 15],
+    roll: ['Ровно', 'Крен', 50],
+  }
+  function illustrate() {
+    const t = slider.valueAsNumber / 100
+    const haze = mode.value === 'air' ? t : .25
+    far.style.opacity = 1 - .76 * haze
+    middle.style.opacity = 1 - .38 * haze
+    const focus = mode.value === 'focus'
+    far.style.filter = focus ? 'blur(' + (1 - t) * 4 + 'px)' : ''
+    middle.style.filter = focus ? 'blur(' + Math.abs(.5 - t) * 5 + 'px)' : ''
+    near.style.filter = focus ? 'blur(' + t * 5 + 'px)' : ''
+    // Сохраняем один масштаб при изменении крена, оставляем запас по углам.
+    scene.style.transform = mode.value === 'roll' ? 'scale(1.38) rotate(' + t * 10 + 'deg)' : ''
+    const [start, end] = demos[mode.value]
+    slider.setAttribute('aria-valuetext', mode.value === 'roll'
+      ? (10 * t).toFixed(1) + '°'
+      : start + ' — ' + end + ', ' + slider.value + '%')
+  }
+  function changeDemo() {
+    const [start,end,value] = demos[mode.value]
+    document.querySelector('#from').textContent = start
+    document.querySelector('#to').textContent = end
+    const title = document.querySelector('#' + mode.value + ' summary span').firstChild.textContent.trim()
+    example.href = '#' + mode.value
+    example.textContent = title + ' ↓'
+    slider.setAttribute('aria-label', title)
+    slider.value = value
+    illustrate()
+  }
+  slider.oninput = illustrate
+  mode.onchange = changeDemo
+  changeDemo()
+
+  const query = document.querySelector('input[type=search]')
+  const nav = document.querySelector('nav')
+  const sections = [...document.querySelectorAll('section')]
+  const entries = [...document.querySelectorAll('details')]
+  const reset = document.querySelector('#reset')
+  const normalize = value => value.toLowerCase().replaceAll('ё', 'е').replace(/[^a-zа-я0-9]+/g, ' ').trim()
+  const index = entries.map(el => normalize(el.dataset.tags + ' ' + el.textContent))
+  let category = null
+
+  function filter() {
+    const words = normalize(query.value).split(' ')
+    let count = 0
+    entries.forEach((entry, i) => {
+      const match = (!category || category.contains(entry)) && words.every(w => index[i].includes(w))
+      entry.hidden = !match
+      if (match) count++
+    })
+    for (const section of sections) section.hidden = !section.querySelector('details:not([hidden])')
+    document.querySelector('output').textContent = count
+      ? 'Показано ' + count + ' из ' + entries.length
+      : 'Совпадений нет. Попробуйте одно слово или другой раздел.'
+    reset.hidden = count > 0
+  }
+
+  for (const section of [null, ...sections]) {
+    const button = document.createElement('button')
+    button.textContent = section ? section.querySelector('h2').textContent : 'Все'
+    button.setAttribute('aria-pressed', String(!section))
+    button.onclick = () => {
+      nav.querySelector('[aria-pressed=true]').setAttribute('aria-pressed', 'false')
+      button.setAttribute('aria-pressed', 'true')
+      category = section
+      filter()
+    }
+    nav.append(button)
+  }
+  query.oninput = filter
+  reset.onclick = () => {
+    query.value = ''
+    nav.firstElementChild.click()
+    query.focus()
+  }
+  for (const entry of entries) {
+    const prompt = entry.querySelector('blockquote')
+    const row = document.createElement('div')
+    row.className = 'tools'
+    const copy = document.createElement('button')
+    copy.className = 'copy'
+    copy.textContent = 'Скопировать задание'
+    const status = document.createElement('span')
+    status.setAttribute('role', 'status')
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(prompt.textContent.trim())
+        status.textContent = 'Скопировано'
+      } catch {
+        const range = document.createRange()
+        range.selectNodeContents(prompt)
+        const selection = window.getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+        status.textContent = 'Текст выделен. Выберите «Копировать».'
+      }
+    }
+    entry.ontoggle = () => { status.textContent = '' }
+    row.append(copy, status)
+    prompt.after(row)
+  }
+  document.querySelector('#controls').hidden = false
+  filter()
+  function showTerm() {
+    const term = document.getElementById(location.hash.slice(1))
+    if (term?.tagName !== 'DETAILS') return
+    if (term.hidden) {
+      query.value = ''
+      nav.firstElementChild.click()
+    }
+    term.open = true
+    term.scrollIntoView()
+  }
+  example.onclick = () => {
+    if (location.hash === example.hash) showTerm()
+  }
+  window.addEventListener('hashchange', showTerm)
+  showTerm()
+</script>
+</body>
+</html>
