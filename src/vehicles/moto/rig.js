@@ -46,12 +46,35 @@ export function motoRig(model, chassis) {
     direction = new Vector3()
   const { radius: r, section: b } = get('WheelSpin_FX').userData
   const { radius: R, section: B } = get('WheelSpin_RX').userData
+  const wheel = get('WheelSpin_RX'),
+    drive = get('Countershaft'),
+    chain = get('DriveChain')
+  const { front: teeth, rear: driven, span } = chain.userData
+  const m = chain.material
+  const maps = [
+    ...new Set([m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.aoMap].filter(Boolean)),
+  ]
+  function transmit() {
+    drive.rotation.x = (wheel.rotation.x * driven) / teeth
+    // U растёт по верхней ветви вперёд. Один тайл содержит два звена.
+    const u = ((wheel.rotation.x * driven) / (4 * Math.PI)) % 1
+    for (const map of maps) map.offset.x = u
+  }
+  let rate = 0
   let previous = 0,
     pitch = 0,
     roll = 0
   return {
     ...rig,
     riderFrame: frame,
+    roll(distance) {
+      rig.roll(distance)
+      transmit()
+    },
+    resetSpin() {
+      rig.resetSpin()
+      transmit()
+    },
     support(visibility) {
       stand.rotation.x = -1.38 * Math.min(1, visibility * 1.35)
     },
@@ -60,9 +83,17 @@ export function motoRig(model, chassis) {
       previous = speed
       const blend = 1 - Math.exp(-dt * 12)
       const lean = Math.atan((speed * speed * Math.tan(turn)) / (9.81 * chassis.wheelbase))
-      roll += (Math.max(-0.49, Math.min(0.49, lean)) - roll) * blend
+      // Точное решение критически затухающей пружины на шаге dt.
+      // При смене дуги сохраняется угловая скорость рамы.
+      const target = Math.max(-0.49, Math.min(0.49, lean))
+      const error = roll - target,
+        omega = 10
+      const decay = Math.exp(-omega * dt),
+        drift = rate + omega * error
+      roll = target + (error + drift * dt) * decay
+      rate = (rate - omega * drift * dt) * decay
       pitch += (Math.max(-0.023, Math.min(0.015, acceleration * 0.004)) - pitch) * blend
-      if (!speed) roll = pitch = 0
+      if (!speed) roll = pitch = rate = 0
       frame.rotation.set(pitch, 0, roll, 'ZXY')
       steering.quaternion.setFromAxisAngle(
         direction.fromArray(steering.userData.axis).normalize(),
@@ -85,6 +116,11 @@ export function motoRig(model, chassis) {
         p.copy(arm.position).applyAxisAngle(axis.set(1, 0, 0), pitch).y
       arm.rotation.x = Math.atan2(rear.y, rear.z) - Math.asin(y / rear.length()) - pitch
       back.position.copy(rear).applyQuaternion(arm.quaternion).add(arm.position)
+      // Ведущий вал закреплён в картере, ведомый повторяет дугу маятника.
+      const dy = drive.position.y - back.position.y,
+        dz = back.position.z - drive.position.z
+      chain.rotation.x = Math.atan2(dy, dz)
+      chain.scale.z = Math.hypot(dy, dz) / span
     },
   }
 }

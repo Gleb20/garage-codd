@@ -1,4 +1,30 @@
-import { box, panel, pipe, rod, rotation } from '../moskvich/parts.mjs'
+import { box, pipe, rod, rotation } from '../moskvich/parts.mjs'
+
+import * as T from 'three'
+
+// Две хорды на четверть угла, отдельные ряды для плоскости и фасок.
+function panel(center, [w, h, d], r, b, rx = 0) {
+  const points = []
+  for (let i = 0; i < 4; i++)
+    for (let j = 0; j <= 2; j++) {
+      const a = ((i + j / 2) * Math.PI) / 2
+      points.push(
+        new T.Vector2(
+          (i === 0 || i === 3 ? 1 : -1) * (w / 2 - r) + (r - b) * Math.cos(a),
+          (i < 2 ? 1 : -1) * (h / 2 - r) + (r - b) * Math.sin(a),
+        ),
+      )
+    }
+  return new T.ExtrudeGeometry(new T.Shape(points), {
+    depth: d - 2 * b,
+    bevelSize: b,
+    bevelThickness: b,
+    bevelSegments: 1,
+  })
+    .translate(0, 0, b - d / 2)
+    .rotateX(rx)
+    .translate(...center)
+}
 
 export function cases(w, all) {
   const { node, frame, paint, metal, trim } = w

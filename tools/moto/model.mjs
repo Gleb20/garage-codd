@@ -1,3 +1,4 @@
+import { mudguard } from './surfaces.mjs'
 import { details } from './details.mjs'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -25,6 +26,7 @@ export async function motoModel(doc, scene, buffer, emit, source, body) {
   const lens = surface('Solar glass', 0.085, 0.11)
     .setBaseColorFactor([0.38, 0.49, 0.53, 0.24])
     .setAlphaMode('BLEND')
+  w.clear = lens
   const drl = surface('Daylight', 0.2, 0.1, 0xadc3d3)
   const amber = surface('Amber', 0.18, 0.19)
   const silver = surface('Fairing', 0.265, 0.58)
@@ -47,8 +49,8 @@ export async function motoModel(doc, scene, buffer, emit, source, body) {
         if (j >= 14 && j <= 17) g.translate(0.024, j === 17 ? -0.009 : 0, 0.065)
         if (j < 10) at(steer, trim, 0x212327)
         else if (j >= 14 && j <= 17) at(beacon)
-        else if (j === 26 || j === 24 || (j >= 42 && j <= 74)) continue
-        else at(j === 28 || j === 35 ? engine : body, trim, j === 28 ? 0x393a3b : 0x202124)
+        else if ([35, 40, 41].includes(j) || j === 26 || j === 24 || (j >= 42 && j <= 74)) continue
+        else at(j === 28 ? engine : body, trim, 0x202124)
       }
       if (i === 6) decal(j === 2 || j === 3 ? beacon : body, g, w.details)
       if (i === 8 && j === 0) decal(screen, g, w.details)
@@ -82,7 +84,7 @@ export async function motoModel(doc, scene, buffer, emit, source, body) {
         if (
           j < 2 ||
           (j >= 38 && j <= 41) ||
-          j === 50 ||
+          [44, 45, 50, 63, 64, 116, 121, 122, 127].includes(j) ||
           (j >= 55 && j <= 62) ||
           (j >= 69 && j <= 112 && j !== 108) ||
           j === 120 ||
@@ -129,13 +131,7 @@ export async function motoModel(doc, scene, buffer, emit, source, body) {
         at(
           target,
           j === 108 ? silver : black ? trim : metal,
-          black
-            ? 0x27292b
-            : j === 7 || j === 8
-              ? 0xc2d4d7
-              : j === 121 || j === 122
-                ? 0x9f7960
-                : 0xc2c3c4,
+          black ? 0x27292b : j === 7 || j === 8 ? 0xc2d4d7 : 0xc2c3c4,
         )
       }
       if (i === 26) at(body)
@@ -190,8 +186,6 @@ function mechanics(w, engine, fork) {
     dark(fork, rod([x, 0, 0], [x, 0.29, 0.154], 0.036, 16))
     steel(fork, rod([x, 0.27, 0.144], [x, 0.293, 0.156], 0.038, 16))
     steel(fork, rod([x, 0, 0], [s * 0.14, 0, 0], 0.021, 10))
-    dark(fork, box([s * 0.092, 0.187, 0.055], [0.025, 0.284, 0.088], 0.395))
-    paint(fork, w.glass, 0xff8a0d, box([s * 0.106, 0.213, 0.071], [0.005, 0.091, 0.028], 0.395))
     for (const [y, z] of [
       [0.804, 0.714],
       [0.874, 0.907],
@@ -202,40 +196,26 @@ function mechanics(w, engine, fork) {
     steel(arm, rod([x, -0.096, 0.6195], [s * 0.17, -0.096, 0.6195], 0.017, 8))
     dark(stand, rod([x, 0, 0], [s * 0.149, -0.263, 0.043], 0.014))
     dark(stand, box([s * 0.149, -0.269, 0.043], [0.056, 0.012, 0.077]))
-    dark(frame, rod([x, 0.275, 0.232], [x, 0.43, 0.134], 0.019))
+    dark(frame, rod([s * 0.132, 0.275, 0.232], [s * 0.132, 0.43, 0.134], 0.019))
     dark(
       frame,
       pipe(
         [
           [s * 0.094, 0.807, -0.287],
-          [s * 0.19, 0.609, -0.079],
-          [s * 0.148, 0.382, 0.11],
+          [s * 0.123, 0.609, -0.079],
+          [s * 0.133, 0.382, 0.11],
           [s * 0.129, 0.536, 0.363],
         ],
         0.018,
       ),
     )
-    steel(
-      engine,
-      pipe(
-        [
-          [s * 0.049, 0.482, -0.247],
-          [s * 0.065, 0.353, -0.298],
-          [s * 0.058, 0.258, -0.22],
-          [s * 0.047, 0.237, 0.148],
-          [0.11, 0.37, 0.407],
-        ],
-        0.023,
-        10,
-      ),
-    )
     dark(
-      frame,
+      steer,
       pipe(
         [
-          [x, 0.356, -0.75],
-          [s * 0.115, 0.722, -0.5],
-          [s * 0.119, 0.951, -0.403],
+          [s * 0.112, 0.45, -0.616],
+          [s * 0.152, 0.672, -0.531],
+          [s * 0.129, 0.951, -0.403],
           [s * 0.278, 1.15, -0.27],
         ],
         0.005,
@@ -256,26 +236,7 @@ function mechanics(w, engine, fork) {
     )
   steel(steer, rod([0, 1.09, -0.36], [0, 1.152, -0.26], 0.036, 12))
   dark(stand, rod([-0.13, -0.171, 0.028], [0.13, -0.171, 0.028], 0.013))
-  for (const y of [-0.106, 0.094])
-    dark(arm, box([-0.09, y - 0.048, 0.31], [0.013, 0.014, 0.63], 0.154))
-  // Скруглённая дуга переднего крыла с завальцованными кромками.
-  const fender = new T.LatheGeometry(
-    [
-      [-0.069, 0.333],
-      [-0.068, 0.35],
-      [-0.054, 0.369],
-      [0, 0.38],
-      [0.054, 0.369],
-      [0.068, 0.35],
-      [0.069, 0.333],
-    ].map(([x, r]) => new T.Vector2(r, x)),
-    40,
-    0.41,
-    2.12,
-  )
-    .rotateZ(-Math.PI / 2)
-    .rotateX(Math.PI)
-  dark(fork, fender)
+  mudguard(w, fork)
   dark(engine, box([0.164, 0.588, 0.702], [0.154, 0.148, 0.176], -0.51))
   steel(engine, rod([0.11, 0.567, 0.756], [0.194, 0.749, 0.719], 0.014, 10))
   steel(engine, rod([0.176, 0.65, 0.76], [0.197, 0.665, 0.781], 0.016, 6))
@@ -290,7 +251,17 @@ function warnings(w) {
   for (const s of sides) {
     const flash = w.node(s < 0 ? 'BeaconLeft' : 'BeaconRight', undefined, w.beam)
     const hot = w.surface('Strobe', 0.15, 0, 0xffae28).setEmissiveFactor([1, 0.49, 0.01])
-    w.paint(flash, hot, 0xffcc66, box([s * 0.222, 0.888, -0.656], [0.101, 0.042, 0.012]))
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 2; j++) {
+        const x = s * (0.174 + i * 0.032),
+          y = 0.872 + j * 0.029
+        w.paint(
+          flash,
+          hot,
+          0xffcc66,
+          new T.CircleGeometry(0.011, 10).rotateY(Math.PI).translate(x, y, -0.656),
+        )
+      }
     w.paint(flash, hot, 0xffcc66, rod([0.219, 1.556, 1.054], [0.219, 1.589, 1.054], 0.048, 20))
     flash.setScale([0.0001, 0.0001, 0.0001])
     clip(

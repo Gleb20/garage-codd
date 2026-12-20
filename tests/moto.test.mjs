@@ -24,7 +24,7 @@ test('CF800-5 · модификация, UV, протектор, плёнка и
         .toBuffer(),
     ),
   )
-  for (const name of ['Logos_1', 'Logo_Glass_Front', 'Trail', 'Saddle']) {
+  for (const name of ['Logos_1', 'Logo_Glass_Front', 'Trail', 'Saddle', 'Chain 520']) {
     const m = materials.find((m) => m.getName() === name)
     assert.ok(m.getNormalTexture() && m.getBaseColorTexture() && m.getOcclusionTexture())
     assert.equal(m.getOcclusionTexture(), m.getMetallicRoughnessTexture())
@@ -206,6 +206,89 @@ test('CF800-5 · обе ноги обходят бак и картер межд�
       checked++
     }
     assert.ok(checked > 60)
+  }
+  car.dispose()
+})
+
+test('CF800-5 · замкнутая цепь 520, обе звезды, накат, остановка и сброс', async () => {
+  const [, car] = await geometry(moto)
+  const get = (name) => car.group.getObjectByName(name)
+  const chain = get('DriveChain')
+  assert.ok(chain)
+  const { front, rear, links, span, pitch } = chain.userData
+  assert.deepEqual([front, rear, links, pitch], [16, 45, 122, 0.015875])
+  const p = chain.geometry.attributes.position,
+    uv = chain.geometry.attributes.uv
+  const at = (i) => new Vector3().fromBufferAttribute(p, i)
+  const starts = [],
+    ends = []
+  for (let i = 0; i < p.count; i++) {
+    if (uv.getX(i) === 0) starts.push(i)
+    if (uv.getX(i) === 61) ends.push(i)
+  }
+  assert.equal(starts.length, 8)
+  for (const i of starts)
+    assert.ok(ends.some((j) => at(i).distanceTo(at(j)) < 1e-6 && uv.getY(i) === uv.getY(j)))
+  const rearWheel = get('WheelSpin_RX'),
+    drive = get('Countershaft')
+  const maps = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'].map(
+    (k) => (chain.material[k] = new Texture()),
+  )
+  const rig = moto.createRig({ scene: car.group, animations: car.animations }, moto.chassis)
+  const revolution = 2 * Math.PI * rearWheel.userData.radius
+  for (const distance of [0, 0.5, 1, 1.25, 2]) {
+    rig.resetSpin()
+    rig.roll(revolution * distance)
+    assert.ok(Math.abs(drive.rotation.x + (2 * Math.PI * distance * 45) / 16) < 1e-7)
+    assert.ok(
+      Math.abs(
+        maps[0].offset.x + distance * 22.5 - Math.round(maps[0].offset.x + distance * 22.5),
+      ) < 1e-7,
+    )
+    const phase = maps[0].offset.x
+    for (const speed of [15, 11, 6, 0]) {
+      rig.steer(0.023, speed, 1 / 30)
+      rig.roll(0)
+      for (const map of maps) assert.equal(map.offset.x, phase)
+      car.group.updateMatrixWorld(true)
+      assert.ok(
+        chain
+          .localToWorld(new Vector3(0, 0, span))
+          .distanceTo(get('Steering_RX').localToWorld(new Vector3(-0.092, 0, 0))) < 1e-6,
+      )
+      assert.ok(
+        chain.getWorldPosition(new Vector3()).distanceTo(drive.getWorldPosition(new Vector3())) <
+          1e-6,
+      )
+    }
+  }
+  rig.resetSpin()
+  assert.equal(maps[0].offset.x, 0)
+  assert.equal(rearWheel.rotation.x, 0)
+})
+
+test('CF800-5 · непрерывный крен и частичная компенсация шлема при смене дуги', async () => {
+  const [, model] = await geometry(moto)
+  const hooks = { apply: () => () => {} }
+  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks, new Texture())
+  car.showCrew(1)
+  const head = car.riderFrame.getObjectByName('Head')
+  const up = new Vector3()
+  for (const sign of [-1, 1]) {
+    let previous = car.riderFrame.rotation.z
+    for (let i = 0; i < 60; i++) {
+      car.steer(0.035 * sign, 21, 1 / 60)
+      const roll = car.riderFrame.rotation.z
+      assert.ok(Math.abs(roll - previous) < (i === 0 ? 0.016 : 0.061))
+      assert.ok(Math.abs(roll) <= 0.49)
+      previous = roll
+      if (Math.abs(roll) > 0.1) {
+        up.set(0, 1, 0).applyQuaternion(head.getWorldQuaternion(new Quaternion()))
+        const ratio = Math.atan2(-up.x, up.y) / roll
+        assert.ok(ratio > 0.48 && ratio < 0.6, String(ratio))
+      }
+    }
+    assert.ok(sign * previous > 0.48)
   }
   car.dispose()
 })

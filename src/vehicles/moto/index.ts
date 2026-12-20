@@ -32,7 +32,7 @@ export const moto = {
   service: 'Дорожный патруль',
   model: 'fleet/moto.glb',
   route: 'road',
-  dimensions: { length: 2.328, width: 1.047, height: 1.598 },
+  dimensions: { length: 2.3085, width: 1.047, height: 1.598 },
   chassis: { wheelbase: 1.531, pivots: ['WheelSpin_FX', 'WheelSpin_RX'] },
   indicators: {
     front: {
@@ -180,7 +180,7 @@ export const moto = {
       straddle: { hipOffset: 0.128, kneePole: 0.468 },
       hip: [0, 0.921, 0.309],
       scale: 1.025,
-      lean: -0.29,
+      lean: -0.18,
       leftHand: [-0.391, 1.176, -0.237],
       rightHand: [0.391, 1.176, -0.237],
       leftFoot: [-0.266, 0.34, 0.143],

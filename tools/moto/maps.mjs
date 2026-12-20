@@ -1,3 +1,4 @@
+import { chainFinish } from './chain.mjs'
 import sharp from 'sharp'
 import { KHRMaterialsClearcoat } from '@gltf-transform/extensions'
 import { filmMaps, patrol, plate, png } from '../materials/vinyl.mjs'
@@ -114,5 +115,6 @@ export async function maps(w, source) {
     const k = 127 / Math.hypot(dx, dy, 1)
     normal.set([128 + k * dx, 128 + k * dy, 128 + k], 3 * i)
   }
+  w.chain = await chainFinish(surface, pbr)
   w.rubber = await pbr(surface('Trail', 1, 1), 'Trail', size, color, normal, orm)
 }

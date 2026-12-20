@@ -191,10 +191,10 @@
       ],
       "output": {
         "file": "moto.glb",
-        "bytes": 6120360,
-        "sha256": "2301e4fd398c032bc9086bd1b445cc769e71163dbf2c1a47238b1be430b3ff55"
+        "bytes": 5739392,
+        "sha256": "66b3974d338bd2be2554ce505b11ec6b197f8d8670b6823e13d3bcbbbe0da101"
       },
-      "adaptation": "База source-site. Новые спицованные колёса, тормоза, вилка, привод, кофры и оснащение. Раскладка условная. Ливрея #51BC33 и табличка «ЦОДД».",
+      "adaptation": "База source-site. Перестроены крыло, вилка, тормоза, двигатель, защита, подножки и свет. Цепь 520 на 122 звена, звёзды 16/45. Сохранены три кофра с условной укладкой, ливрея #51BC33 и табличка «ЦОДД».",
       "metricSource": "https://www.cfmoto.com/content/dam/cfmoto/site/global/product/motorcycle/mt----mult-touring/800mt-touring/documentation/2021_800MT%20brochure_International.pdf",
       "equipmentSource": "https://transport.mos.ru/mostrans/all_news/119847"
     },

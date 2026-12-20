@@ -15,7 +15,7 @@ test('CF800-5 · задняя шина, маятник и цепь на прям
   const frame = car.group.getObjectByName('Frame')
   car.group.updateMatrixWorld(true)
   const tire = faces(frame, 'Spokes_RX')
-  const arm = faces(frame, 'Swingarm')
+  const arm = faces(frame, 'Swingarm').concat(faces(frame, 'DriveChain'))
   assert.deepEqual(intersections(tire, arm), {})
   // Профиль вращается вокруг X. Проверка по ширине остаётся верна при любом угле качения.
   const half = Math.max(...tire.map((t) => t.bounds.max.x))
@@ -36,6 +36,14 @@ test('CF800-5 · передняя шина и радиатор на двух у�
   sim.frame(0, park, {})
   car.root.updateMatrixWorld(true)
   const fixed = faces(frame, 'Frame').concat(faces(frame, 'Engine'), faces(frame, 'Body'))
+  const guard = frame.getObjectByName('Mudguard')
+  assert.equal(guard.parent, frame.getObjectByName('Fork'))
+  const points = faces(frame, guard).flatMap((t) => t.vertices)
+  const axle = frame.getObjectByName('Steering_FX').getWorldPosition(new Vector3())
+  // Длинная часть закрывает заднюю четверть шины, козырёк смотрит вперёд.
+  assert.ok(Math.max(...points.map((p) => p.z)) - axle.z > 0.33)
+  assert.ok(Math.min(...points.map((p) => p.z)) - axle.z > -0.13)
+  assert.deepEqual(intersections(faces(frame, guard), faces(frame, 'Spokes_FX')), {})
   let first = false,
     second = false
   const collisions = []
@@ -44,12 +52,11 @@ test('CF800-5 · передняя шина и радиатор на двух у�
     const r = sim.road.station - sim.road.s
     if (Math.abs(r - 70.114) < 0.15) {
       first = true
-      // Контрольное сжатие вилки при 60 Гц на этом участке дуги.
-      assert.ok(Math.abs(frame.getObjectByName('Fork').position.y - rest - 0.020897) < 0.00001)
+      assert.ok(Math.abs(frame.getObjectByName('Fork').position.y - rest - 0.018807) < 0.00001)
     }
     if (Math.abs(r - 31) < 0.1) second = true
     car.root.updateMatrixWorld(true)
-    const pairs = intersections(faces(frame, 'Spokes_FX'), fixed)
+    const pairs = intersections(faces(frame, 'Spokes_FX').concat(faces(frame, guard)), fixed)
     if (Object.keys(pairs).length) collisions.push({ i, r, pairs })
   }
   car.dispose()
@@ -119,4 +126,27 @@ test('CF800-5 · внутренние поверхности обоих бёде
   }
   car.dispose()
   assert.deepEqual(pairs, {})
+})
+
+test('CF800-5 · диск свободно проходит между щеками, цепь обходит картер при ходе маятника', async () => {
+  const [, car] = await geometry(moto)
+  const frame = car.riderFrame
+  for (const key of ['FX', 'RX']) {
+    const wheel = frame.getObjectByName('WheelSpin_' + key)
+    const brake = frame.getObjectByName('BrakeCaliper_' + key)
+    assert.equal(brake.parent, wheel.parent)
+    for (let i = 0; i < 9; i++) {
+      wheel.rotation.x = i * 0.081
+      car.root.updateMatrixWorld(true)
+      assert.deepEqual(intersections(faces(frame, brake), faces(frame, wheel)), {})
+    }
+  }
+  const block = faces(frame, 'Engine')
+  for (const speed of [0, 5, 12, 22, 22, 16, 7, 0]) {
+    car.steer(0.02, speed, 0.12)
+    car.root.updateMatrixWorld(true)
+    const chain = frame.getObjectByName('DriveChain')
+    assert.ok(Math.abs(chain.scale.z - 1) < 0.002)
+    assert.deepEqual(intersections(faces(frame, chain), block.concat(faces(frame, 'Swingarm'))), {})
+  }
 })

@@ -48,11 +48,39 @@ SHOTS = [
 ]
 
 
+def animate_chain():
+    # Клип Wheels в GLB проходит два метра за секунду. В редакторе
+    # сдвигаем общий вектор всех трёх карт синхронно с тем же отрезком.
+    chain = bpy.data.objects['DriveChain']
+    drive = bpy.data.objects['Countershaft']
+    drive.rotation_mode = 'XYZ'
+    tree = chain.active_material.node_tree
+    uv = tree.nodes.new('ShaderNodeTexCoord')
+    scroll = tree.nodes.new('ShaderNodeVectorMath')
+    scroll.name = 'Chain UV'
+    scroll.operation = 'ADD'
+    images = [node for node in tree.nodes if node.type == 'TEX_IMAGE']
+    scroll.location = (min(node.location.x for node in images) - 260, 100)
+    uv.location = (scroll.location.x - 240, 100)
+    tree.links.new(uv.outputs['UV'], scroll.inputs[0])
+    for image in images:
+        tree.links.new(scroll.outputs[0], image.inputs['Vector'])
+    shift = scroll.inputs[1]
+    for frame in range(1, 27):
+        rotation = -(frame - 1) * 2 / (25 * bpy.data.objects['WheelSpin_RX']['radius'])
+        drive.rotation_euler.x = rotation * chain['rear'] / chain['front']
+        drive.keyframe_insert('rotation_euler', index=0, frame=frame)
+        shift.default_value[0] = rotation * chain['rear'] / (4 * pi)
+        shift.keyframe_insert('default_value', index=0, frame=frame)
+
+
 def create():
     # Студийный свет, обход и NLA те же, что в сцене Poer. Настройки живут
     # только в этом фоновом процессе и не меняют исходную сцену пикапа.
     studio = runpy.run_path(str(ROOT / 'tools/poer/blender.py'))
-    studio['studio'].__globals__.update(SHOTS=SHOTS, CUES=CUES, MARKERS=MARKERS)
+    # Blender сохраняет хвост исходного пути даже после упаковки HDRI.
+    # Загружаем его от корня проекта без абсолютного пути.
+    studio['studio'].__globals__.update(ROOT=Path('.'), SHOTS=SHOTS, CUES=CUES, MARKERS=MARKERS)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     scene = bpy.context.scene
@@ -62,6 +90,8 @@ def create():
     scene['source_glb_sha256'] = hashlib.sha256(GLB.read_bytes()).hexdigest()
     assert 'FINISHED' in bpy.ops.import_scene.gltf(filepath=str(GLB), import_pack_images=True)
     studio['schedule'](scene)
+    animate_chain()
+    scene.frame_set(1)
     studio['studio'](scene)
     studio['workspace'](scene)
     scene.render.filepath = '//renders/CFMOTO_'
@@ -93,6 +123,16 @@ def check():
     objects = bpy.data.objects
     assert set(CUES).issubset({a.name for a in bpy.data.actions})
 
+    chain = objects['DriveChain']
+    tree = chain.active_material.node_tree
+    scroll = tree.nodes['Chain UV']
+    maps = [node for node in tree.nodes if node.type == 'TEX_IMAGE']
+    assert len(maps) >= 3 and all(node.inputs['Vector'].links[0].from_node == scroll for node in maps)
+    for f in (1, 13, 26, 62):
+        scene.frame_set(f)
+        angle = -min(25, f-1) * 2 / (25 * .3209)
+        assert abs(objects['Countershaft'].rotation_euler.x - angle * 45 / 16) < 1e-5
+        assert abs(scroll.inputs[1].default_value[0] - angle * 45 / (4*pi)) < 1e-5
     assert scene.render.fps == 25
     for side in ('Left', 'Right', 'Top'):
         start, _, reverse = CUES[side + 'Case']

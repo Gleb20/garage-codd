@@ -11,6 +11,7 @@ type Loft = (
   rings: Ring[],
   shape?: (angle: number, row: number) => number,
   map?: (x: number, y: number, z: number) => [number, number, number],
+  tint?: (angle: number, row: number, tone: number) => number,
 ) => void
 
 export function mannequin(hat: Headwear) {
@@ -28,7 +29,7 @@ export function mannequin(hat: Headwear) {
     joints: number[] = [],
     weights: number[] = [],
     tones: number[] = []
-  const loft: Loft = (bone, n, rings, bend, map) => {
+  const loft: Loft = (bone, n, rings, bend, map, tint) => {
     const start = positions.length / 3
     const id = bones.indexOf(bone)
     rings.forEach(([y, rx, rz, z = 0, tone = 1, x = 0], row) => {
@@ -39,7 +40,7 @@ export function mannequin(hat: Headwear) {
           pz = z - rz * Math.cos(a)
         const [u, v, w] = map ? map(px, py, pz) : [px, py, pz]
         positions.push(u * 0.001, v * 0.001, w * 0.001)
-        tones.push(tone)
+        tones.push(tint?.(a, row, tone) ?? tone)
         joints.push(id, 0, 0, 0)
         weights.push(1, 0, 0, 0)
         if (row) {
@@ -92,12 +93,28 @@ export function mannequin(hat: Headwear) {
           [530, 60, 55],
         ],
   )
-  loft(chest, 12, [
-    [508, 72, 61],
-    [533, 59, 53, -5, 0.68],
-    [553, 55, 53, -13],
-    [614, 51, 48, -36],
-  ])
+  if (hat === 'motorcycle') {
+    loft(
+      chest,
+      14,
+      [
+        [486, 91, 81, 0, 0.45],
+        [502, 95, 82, 0, 0.38],
+        [526, 83, 74, -6, 0.62],
+        [536, 79, 72, -9, 0.32],
+        [542, 68, 64, -12, 0.22],
+        [565, 62, 61, -20, 0.32],
+        [611, 60, 55, -48, 0.33],
+      ],
+      (a) => -12 * Math.cos(a),
+    )
+  } else
+    loft(chest, 12, [
+      [508, 72, 61],
+      [533, 59, 53, -5, 0.68],
+      [553, 55, 53, -13],
+      [614, 51, 48, -36],
+    ])
   if (bicycle) {
     loft(
       chest,
@@ -122,18 +139,19 @@ export function mannequin(hat: Headwear) {
     )
   }
   // Плоскость подбородка, сужение к вискам и вытянутый затылок. Без черт лица.
-  loft(head, bicycle ? 16 : 18, [
-    [-115, 31, 42, -42],
-    [-105, 49, 60, -32],
-    [-80, 66, 79, -16],
-    [-49, 77, 91, -8],
-    [-12, 85, 101],
-    [34, 86, 103, 2],
-    [68, 80, 97, 5],
-    [97, 64, 78, 6],
-    [116, 43, 51, 6],
-    [123, 19, 23, 5],
-  ])
+  if (hat !== 'motorcycle')
+    loft(head, bicycle ? 16 : 18, [
+      [-115, 31, 42, -42],
+      [-105, 49, 60, -32],
+      [-80, 66, 79, -16],
+      [-49, 77, 91, -8],
+      [-12, 85, 101],
+      [34, 86, 103, 2],
+      [68, 80, 97, 5],
+      [97, 64, 78, 6],
+      [116, 43, 51, 6],
+      [123, 19, 23, 5],
+    ])
   headwear(loft, head, hat)
   const limbs = ([-1, 1] as const).map((side) => {
     const tag = side < 0 ? 'Left' : 'Right'
@@ -342,31 +360,64 @@ function headwear(loft: Loft, head: Bone, hat: Headwear) {
       ])
       break
     case 'motorcycle':
+      // Нижняя дуга выступает вперёд и поднимается к затылку. Ряды
+      // визора сходятся у шарниров, тёмная вставка заканчивается у виска.
       loft(
         head,
-        22,
+        28,
         [
-          [-106, 78, 105, -26, 0.34],
-          [-91, 95, 126, -23, 0.63],
-          [-53, 109, 137, -16],
-          [-27, 114, 132, -13, 0.82],
-          [-21, 112, 127, -9, 0.19],
-          [52, 110, 119, -4, 0.2],
-          [60, 112, 125, -5, 1.5],
-          [98, 98, 109, 4],
-          [126, 73, 82, 9],
-          [143, 44, 50, 11],
-          [149, 17, 20, 11],
+          [-99, 77, 114, -30, 0.21],
+          [-94, 91, 131, -22, 0.34],
+          [-87, 96, 136, -21, 0.82],
+          [-66, 107, 143, -18, 0.89],
+          [-44, 111, 141, -16, 0.72],
+          [-38, 111, 139, -14, 0.78],
+          [-33, 113, 144, -16, 0.14],
+          [-28, 115, 146, -16, 0.18],
+          [18, 116, 140, -9, 0.25],
+          [54, 113, 132, -4, 0.17],
+          [59, 114, 134, -4, 0.87],
+          [66, 113, 131, -2, 1.15],
+          [82, 108, 124, 3, 0.94],
+          [106, 95, 111, 8, 1],
+          [129, 73, 88, 11, 1],
+          [143, 51, 61, 12, 1],
+          [151, 27, 32, 12, 1],
+          [153, 11, 14, 12, 1],
         ],
-        (a, i) => (i < 6 ? -Math.cos(a) * (i < 4 ? 12 : 5) : 0),
+        (a, row) => {
+          const front = Math.max(0, Math.cos(a)),
+            rear = Math.max(0, -Math.cos(a))
+          if (row < 5) return (-25 * front + 32 * rear) * (1 - row * 0.115)
+          if (row <= 7) return 28 * (1 - front) - 6 * rear
+          if (row <= 11) return -12 * (1 - front)
+          return 0
+        },
+        (x, y, z) => [x, y, z + Math.max(0, -y - 42) * 0.26 * Math.max(0, 1 - Math.abs(x) / 100)],
+        (a, row, tone) => (row >= 6 && row <= 9 && Math.cos(a) < 0.16 ? 0.86 : tone),
       )
-      for (const s of [-1, 1])
-        loft(head, 10, [
-          [-9, 6, 12, 0, 0.3, s * 110],
-          [0, 9, 20, 0, 0.5, s * 111],
-          [19, 9, 20, 0, 0.6, s * 111],
-          [28, 6, 12, 0, 0.3, s * 110],
-        ])
+      for (const s of [-1, 1]) {
+        // Шарниры с концентрическими окантовками.
+        loft(
+          head,
+          12,
+          [
+            [108, 22, 22, 0, 0.26],
+            [117, 22, 22, 0, 0.32],
+            [120, 17, 17, 0, 0.69],
+            [121, 13, 13, 0, 0.44],
+            [122, 6, 6, 0, 0.95],
+          ],
+          undefined,
+          (x, y, z) => [s * y, 20 - s * x, z - 7],
+        )
+      }
+      loft(head, 8, [
+        [-91, 27, 6, -143, 0.25],
+        [-86, 33, 7, -146, 0.28],
+        [-74, 32, 8, -150, 0.36],
+        [-69, 23, 5, -150, 0.18],
+      ])
       break
     case 'bicycle':
       loft(

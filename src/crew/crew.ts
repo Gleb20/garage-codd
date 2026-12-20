@@ -125,7 +125,8 @@ export function createCrew(seat: Seat, gripTilt = 0, frame?: Object3D) {
   }
   root.add(hips)
   chest.rotation.x = seat.lean ?? 0.14
-  head.position.set(0, 0.655, -0.053)
+  const motorcycle = seat.hat === 'motorcycle'
+  head.position.set(0, motorcycle ? 0.642 : 0.655, motorcycle ? -0.066 : -0.053)
   head.rotation.x = -chest.rotation.x
   const toLocal = (point: Point) =>
     new Vector3(...point).sub(root.position).divideScalar(seat.scale)
@@ -173,7 +174,8 @@ export function createCrew(seat: Seat, gripTilt = 0, frame?: Object3D) {
         // Знак берём из непрерывного кватерниона колонки, включая проход через π.
         const cross = Math.max(0, 1 - 2 * q.w * q.w)
         const high = (q.y + q.z) * side > 0 ? cross : 0
-        pole.set(side * (0.56 + 0.64 * high), -1 + 1.95 * high, 0.42 - 0.35 * high)
+        if (motorcycle) pole.set(side * 0.76, -0.55, 0.86)
+        else pole.set(side * (0.56 + 0.64 * high), -1 + 1.95 * high, 0.42 - 0.35 * high)
         reachGrip(target, wrist)
       },
       pedal(angle: number, radius: number) {
@@ -192,6 +194,13 @@ export function createCrew(seat: Seat, gripTilt = 0, frame?: Object3D) {
   const previous = new Quaternion()
   let posed = false
   function turn(q: Quaternion) {
+    // Крен изменяется и при неподвижных рукоятках. Голову обновляем
+    // до пропуска повторного IK, в системе наклоняющейся рамы.
+    if (motorcycle && frame) {
+      head.quaternion.copy(chest.quaternion).invert()
+      head.rotateZ(-0.46 * frame.rotation.z)
+      head.rotateX(-0.068 - 0.32 * frame.rotation.x)
+    }
     if (posed && previous.equals(q)) return
     posed = true
     previous.copy(q)

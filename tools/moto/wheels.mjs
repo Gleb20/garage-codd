@@ -1,3 +1,5 @@
+import { cheek, sleeve } from './surfaces.mjs'
+import { transmission } from './chain.mjs'
 import * as T from 'three'
 import { rod, box, tau, rotation } from '../moskvich/parts.mjs'
 
@@ -65,30 +67,28 @@ export function wheels(w) {
         ).translate(x, 0, 0),
         c,
       )
-    ring(0, rim - 0.022, rim, 0.92 * lip, 0xb2751d, 72)
+    ring(0, rim - 0.022, rim, lip - 0.003, 0xb2751d, 52)
     drum(-0.062, 0.062, 0.032, 0x414244)
     for (const s of [-1, 1]) {
-      ring(s * lip, rim - 0.021, rim + 0.006, 0.004, 0xe6a135, 72)
+      ring(s * lip, rim - 0.021, rim + 0.006, 0.004, 0xe6a135, 56)
       drum(0.027 * s, 0.039 * s, 0.052, 0x5f6262)
-      drum(0.057 * s, 0.103 * s, 0.016, 0xb6b8bf, 12)
+      drum(0.057 * s, 0.082 * s, 0.016, 0xb6b8bf, 12)
       for (let i = 0; i < 18; i++) {
         const angle = (tau * (i + (s > 0 ? 0.5 : 0))) / 18
         const polar = (x, r, t) => [x, r * Math.sin(t), r * Math.cos(t)]
         const root = polar(0.032 * s, 0.045, angle + (i % 2 ? 0.43 : -0.43))
         const head = polar(0.014 * s, rim - 0.019, angle)
-        finish(rod(root, head, 0.0023, 5), 0xd3d5d9)
-        finish(rod(head, polar(0.014 * s, rim - 0.033, angle), 0.004, 6), 0x706c64)
+        finish(sleeve(root, head, 0.0023, 5), 0xd3d5d9)
+        finish(sleeve(head, polar(0.014 * s, rim - 0.033, angle), 0.004, 5, true), 0x706c64)
       }
       if (!front && s < 0) {
-        ring(-0.091, 0.068, 0.107, 0.005, 0x747377)
-        for (let j = 0; j < 6; j++)
-          finish(box([-0.075, 0, 0.052], [0.04, 0.024, 0.073]).rotateX((j * tau) / 6), 0x636468)
+        transmission(w, wheel)
         continue
       }
       const x = s * (front ? 0.067 : 0.072),
         disc = front ? 0.16 : 0.13
-      ring(x, disc - 0.034, disc, 0.0027, 0xb6b4af, 64)
-      ring(x, 0.043, 0.057, 0.003, 0x39383b)
+      ring(x, disc - 0.034, disc, 0.0027, 0xb6b4af, 56)
+      ring(x, 0.043, 0.057, 0.003, 0x39383b, 30)
       for (let i = 0; i < 10; i++) {
         const a = (tau * i) / 10
         finish(
@@ -96,7 +96,7 @@ export function wheels(w) {
           0x66635f,
         )
         finish(
-          rod([x - 0.005, 0, disc - 0.035], [x + 0.005, 0, disc - 0.035], 0.007, 8).rotateX(a),
+          sleeve([x, 0, disc - 0.035], [x + s * 0.005, 0, disc - 0.035], 0.007, 7, true).rotateX(a),
           0xc0ad83,
         )
       }
@@ -112,29 +112,69 @@ export function wheels(w) {
           0x222123,
         )
       }
-      const caliper = (g, c = 0x323336) => paint(brake, trim, c, g.rotateX(front ? -0.36 : -2.13))
-      caliper(box([x, 0, disc - 0.006], [0.054, 0.116, 0.052]))
-      for (const sign of [-1, 1]) {
-        caliper(
-          rod(
-            [x, sign * 0.028, disc - 0.011],
-            [x + s * 0.031, sign * 0.028, disc - 0.011],
-            0.022,
-            10,
-          ),
-          0x494848,
-        )
-        caliper(
-          rod(
-            [x + s * 0.03, sign * 0.028, disc - 0.011],
-            [x + s * 0.034, sign * 0.028, disc - 0.011],
-            0.008,
-            6,
-          ),
-          0x999999,
-        )
-        caliper(rod([x + s * 0.021, sign * 0.028, disc - 0.02], [s * 0.096, 0, 0.021], 0.012, 8))
+      // Две щеки разделены пазом под диск. Мостики охватывают его
+      // снаружи, крепёж к стакану и оси проходит с внешней стороны.
+      const caliper = (g, c = 0x323336, m = trim) =>
+        paint(brake, m, c, g.rotateX(front ? -0.07 : -1.99))
+      const face = 1000 * x,
+        r = disc * 1000
+      caliper(
+        cheek(
+          face - s * 11,
+          10,
+          [
+            [r - 32, -39],
+            [r + 9, -36],
+            [r + 9, 36],
+            [r - 32, 39],
+          ],
+          1,
+        ),
+      )
+      caliper(
+        cheek(
+          face + s * 18,
+          23,
+          [
+            [r - 26, -53],
+            [r - 5, -58],
+            [r + 14, -41],
+            [r + 17, 28],
+            [r + 8, 49],
+            [r - 19, 54],
+            [r - 36, 34],
+            [r - 36, -34],
+          ],
+          2,
+        ),
+      )
+      caliper(
+        cheek(
+          face + s * 24,
+          11,
+          [
+            [10, -18],
+            [r - 33, -47],
+            [r - 16, -23],
+            [r - 80, -9],
+            [r - 34, 28],
+            [r - 20, 46],
+            [r - 50, 48],
+            [9, 17],
+          ],
+          1,
+        ),
+        0x24252a,
+      )
+      for (const d of [-1, 1]) {
+        caliper(box([x, d * 0.026, disc + 0.009], [0.034, 0.022, 0.012]), 0x36383b)
+        const pin = (a, b, y, z, r, c, n = 8) =>
+          caliper(sleeve([x + s * a, y, z], [x + s * b, y, z], r, n, true), c, metal)
+        pin(0.025, 0.034, d * 0.022, disc - 0.011, 0.021, 0x555659, 12)
+        pin(0.033, 0.036, d * 0.022, disc - 0.011, 0.016, 0x313336, 10)
+        pin(0.026, 0.034, d * 0.041, disc - 0.024, 0.0065, 0xbabcbe, 6)
       }
+      caliper(box([x + s * 0.037, 0, disc - 0.009], [0.004, 0.051, 0.014]), 0x44464b)
     }
   }
 }
