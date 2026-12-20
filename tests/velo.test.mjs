@@ -23,7 +23,7 @@ test('Gelbert · метрический масштаб, габарит и атл
   car.group.traverse((o) => {
     if (o.isMesh) count += o.geometry.index.count / 3
   })
-  assert.equal(count, 49486)
+  assert.equal(count, 48318)
   assert.ok(count <= 80000)
   const root = (await new NodeIO().read('public/' + velo.model)).getRoot()
   assert.equal(root.listTextures().length, 9)
@@ -43,6 +43,35 @@ test('Gelbert · метрический масштаб, габарит и атл
       .filter((p) => p.getMaterial() === m)) {
       assert.ok(p.getAttribute('TEXCOORD_0') && p.getAttribute('TANGENT'))
     }
+  }
+})
+test('Gelbert · общие буферы шин и металла, раздельные катафоты, точность цвета', async () => {
+  const root = (await new NodeIO().read('public/' + velo.model)).getRoot()
+  const primitives = root.listMeshes().flatMap((mesh) => mesh.listPrimitives())
+  assert.equal(primitives.length, 62)
+  const colors = primitives.map((p) => p.getAttribute('COLOR_0')).filter(Boolean)
+  assert.ok(colors.length > 0)
+  for (const color of colors) {
+    assert.ok(color.getNormalized())
+    assert.ok(color.getArray() instanceof Uint16Array)
+  }
+  const [front, rear] = ['FX', 'RX'].map((tag) => {
+    const wheel = root.listNodes().find((node) => node.getName() === 'WheelSpin_' + tag)
+    const parts = wheel.getMesh().listPrimitives()
+    assert.equal(
+      parts.reduce((sum, p) => sum + p.getIndices().getCount() / 3, 0),
+      12568,
+    )
+    return (name) => parts.find((p) => p.getMaterial().getName() === name)
+  })
+  for (const name of ['Tread', 'Machined']) {
+    assert.ok(front(name).getIndices() === rear(name).getIndices())
+    for (const key of ['POSITION', 'NORMAL']) {
+      assert.ok(front(name).getAttribute(key) === rear(name).getAttribute(key))
+    }
+  }
+  for (const name of ['Graphite', 'Lens']) {
+    assert.ok(front(name).getAttribute('POSITION') !== rear(name).getAttribute('POSITION'))
   }
 })
 test('Gelbert · руль, наклон, колёса, неподвижные суппорты и контакт с покрытием', async () => {

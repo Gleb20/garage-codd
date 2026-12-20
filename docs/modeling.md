@@ -180,7 +180,7 @@ npm run moto:check-blend -- .cache/14/CFMOTO.blend
 
 [Фотографии по узлам и ограничения](velo.md) · [Сцена](../assets/vehicles/velo/Gelbert.blend) · [Материалы](materials.md#велосипед-gelbert)
 
-`npm run fleet:build` собирает `.cache/fleet/velo.glb` по [исходнику сайта](../assets/vehicles/velo/source-site/) и [генератору](../tools/velo/model.mjs). Перед обновлением поставки проверьте паспорт и байты GLB. После переноса в `public/fleet` выполните `npm run fleet:verify` и `npm run test:velo`. Сборка не меняет исходное седло и сумки на диске. Остальные части имеют собственную топологию. Бюджет со всем оснащением — 49 486 треугольников, у фигуры в браузере отдельно 3 992.
+`npm run fleet:build` собирает `.cache/fleet/velo.glb` по [исходнику сайта](../assets/vehicles/velo/source-site/) и [генератору](../tools/velo/model.mjs). Перед обновлением поставки проверьте паспорт и байты GLB. После переноса в `public/fleet` выполните `npm run fleet:verify` и `npm run test:velo`. Сборка не меняет исходное седло и сумки на диске. Остальные части имеют собственную топологию. Бюджет со всем оснащением — 48 318 треугольников, у фигуры в браузере отдельно 3 992.
 
 `npm run velo:blend` импортирует поставочный GLB в Blender 5.2, создаёт студию и записывает `.cache/16/Gelbert.blend`. Проверьте копию командой `npm run velo:check-blend -- .cache/16/Gelbert.blend`. После переноса в `assets/vehicles/velo/` повторите команду без пути. Проверяются SHA-256 GLB, карты, студийное освещение, треугольники и дорожки NLA. Камера и свет студии остаются в Blender. При ручных изменениях перенесите правки в генератор перед следующей сборкой.
 

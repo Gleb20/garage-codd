@@ -219,8 +219,8 @@
       ],
       "output": {
         "file": "velo.glb",
-        "bytes": 2083536,
-        "sha256": "a3fc11cc80eef8916c04a185ae57fab49844eaebe38265744c2c28892a691602"
+        "bytes": 1851540,
+        "sha256": "8ee2bb3fdd184e5fae417b54a9cbc02c3f5c618d609a290ef72810e2d9f651c5"
       },
       "adaptation": "Седло, сумки и графика из source-site. Рама, трансмиссия, колёса, руль, оптика, крепления и кофр воссозданы по фото. Укладка примерная.",
       "metricSource": "https://eltreco.ru/catalog/elektrovelosiped_gelbert_pegas_3_dual_pro/",

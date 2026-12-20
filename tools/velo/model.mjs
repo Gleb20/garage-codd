@@ -204,4 +204,14 @@ export async function veloModel(doc, scene, buffer, emit, source, body) {
   ])
   leg.setRotation(rotation([1, 0, 0], -1.6))
   w.flush()
+  // Стандартный COLOR_0 glTF. У линейных компонентов диапазон 0…1,
+  // ошибка округления до 16 бит меньше 0,000008 даже в тёмных материалах.
+  for (const mesh of doc.getRoot().listMeshes()) {
+    for (const primitive of mesh.listPrimitives()) {
+      const color = primitive.getAttribute('COLOR_0')
+      if (!color) continue
+      const packed = Uint16Array.from(color.getArray(), (v) => Math.round(v * 65535))
+      color.setArray(packed).setNormalized(true)
+    }
+  }
 }
