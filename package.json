@@ -26,6 +26,7 @@
     "test:route": "node tests/interchange.mjs",
     "test:prism": "node tests/prism-viewer.mjs",
     "test:daylight": "node tests/daylight-viewer.mjs",
+    "test:weather": "node tests/weather-viewer.mjs",
     "benchmark": "node tests/benchmark.mjs",
     "poer:build": "python3 tools/poer/build.py",
     "poer:validate": "node tools/poer/validate-glb.cjs",
