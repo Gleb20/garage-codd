@@ -3,6 +3,8 @@ import { defineConfig } from 'vite'
 import { driveFiles } from './tools/drive-poer.mjs'
 import { drivePoer } from './src/vehicles/poer/maps.ts'
 
+const glossary = '.agents/skills/visual-brief/references/glossary.html'
+
 // Только размеры, без импорта GLB и без предварительных запросов HEAD.
 const sizes = Object.fromEntries(
   globSync([
@@ -20,6 +22,22 @@ export default defineConfig(async ({ command }) => {
   return {
     base: './',
     plugins: [
+      {
+        name: 'visual-glossary',
+        configureServer(server) {
+          server.middlewares.use('/glossary.html', (_req, res) => {
+            res.setHeader('Content-Type', 'text/html; charset=utf-8')
+            res.end(readFileSync(glossary))
+          })
+        },
+        generateBundle() {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'glossary.html',
+            source: readFileSync(glossary),
+          })
+        },
+      },
       {
         name: 'drive-poer',
         apply: 'build',

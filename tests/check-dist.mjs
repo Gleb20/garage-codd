@@ -8,6 +8,11 @@ const files = readdirSync('dist', { recursive: true }).filter((path) =>
   statSync('dist/' + path).isFile(),
 )
 const page = readFileSync('dist/index.html', 'utf8')
+assert.ok(
+  readFileSync('dist/glossary.html').equals(
+    readFileSync('.agents/skills/visual-brief/references/glossary.html'),
+  ),
+)
 for (const match of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
   if (match[1].startsWith('data:')) continue
   assert.ok(match[1].startsWith('./'), match[1])
@@ -47,6 +52,6 @@ for (const name of ['ripples', 'reflection', 'wake']) {
 for (const file of files.filter((path) => !path.startsWith('drive/')))
   assert.match(
     file,
-    /^(index\.html|THIRD-PARTY\.txt|Poer\.glb|studio\.hdr|thumbnails\/[\w-]+\.webp|route\/[\w.-]+\.(jpg|hdr)|fleet\/(provenance\.json|[\w.-]+\.glb)|assets\/([\w.-]+\.(js|css|bin)|(ripples|reflection|wake)-[\w-]+\.webp))$/,
+    /^(index\.html|glossary\.html|THIRD-PARTY\.txt|Poer\.glb|studio\.hdr|thumbnails\/[\w-]+\.webp|route\/[\w.-]+\.(jpg|hdr)|fleet\/(provenance\.json|[\w.-]+\.glb)|assets\/([\w.-]+\.(js|css|bin)|(ripples|reflection|wake)-[\w-]+\.webp))$/,
   )
 console.log('Pages artifact:', files.length, 'files checked')
