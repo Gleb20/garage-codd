@@ -78,7 +78,7 @@ export default function Studio({
     const parent = group.current
     const shadow = shadeFloor()
     const mirror = reflections(gl, scene, parent)
-    const drops = precipitation(parent, roadScene.sections)
+    const drops = precipitation(scene, camera, roadScene.sections)
     const environment = conditions({ night, rain })
     const light = lighting(gl, scene, parent, sky, fill.current, key.current, roadScene)
     const fleet = fleetSession({
@@ -120,7 +120,7 @@ export default function Studio({
       }, deadline - now)
     }
     function rainFrame(dt) {
-      drops.frame(dt, sim, vehicles, environment.sample, ctrl.reducedMotion, camera.position)
+      drops.frame(dt, sim, vehicles, environment.sample, ctrl.reducedMotion)
     }
     function setConditions(target) {
       environment.request(target)

@@ -60,7 +60,7 @@ const fragmentShader = /* glsl */ `
   }
 `
 
-export function precipitation(parent, sections) {
+export function precipitation(scene, camera, sections) {
   const array = () => Array.from({ length: limit }, () => new T.Vector4())
   const uniforms = {
     seconds: { value: 0 },
@@ -88,8 +88,13 @@ export function precipitation(parent, sections) {
   mesh.frustumCulled = false
   mesh.renderOrder = 10
   mesh.raycast = () => {}
-  // Родитель уже исключён из всех камер отражений.
-  parent.add(mesh)
+  // У камер отражений остаётся нулевой слой. Дождь живёт всю сессию
+  // отдельно от группы сменяемых моделей.
+  const layer = 1
+  const wasEnabled = camera.layers.isEnabled(layer)
+  mesh.layers.set(layer)
+  camera.layers.enable(layer)
+  scene.add(mesh)
 
   function add(x, y, z, w, d, angle = 0) {
     const i = uniforms.count.value
@@ -98,7 +103,8 @@ export function precipitation(parent, sections) {
     uniforms.axes.value[i].set(Math.cos(angle), -Math.sin(angle), w * 0.5, d * 0.5)
     uniforms.count.value++
   }
-  function frame(dt, sim, cars, sample, reduced, eye) {
+  function frame(dt, sim, cars, sample, reduced) {
+    const eye = camera.position
     mesh.visible = sample.rain > 0
     if (!mesh.visible) return
     const { x, s } = sim.origin ?? sim.road
@@ -149,6 +155,7 @@ export function precipitation(parent, sections) {
   return {
     frame,
     dispose() {
+      if (!wasEnabled) camera.layers.disable(layer)
       mesh.removeFromParent()
       geo.dispose()
       material.dispose()
