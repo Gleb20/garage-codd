@@ -127,3 +127,42 @@ test('Дорожная симуляция · невидимые круги, об
   drive('poer', loop / cruise)
   assert.equal(sim.prism.index, 4)
 })
+
+test('Подача обочины и перенос к велостанции не прибавляют пробег круга', () => {
+  const cars = Object.fromEntries(
+    ['poer', 'velo'].map((id) => [
+      id,
+      { root: new Group(), roll() {}, length: 5, wheelbase: 1.1, height: 2 },
+    ]),
+  )
+  const sim = traffic(
+    cars,
+    'poer',
+    { focus() {}, vehicle() {}, exchange() {}, flyover() {}, reducedMotion: true },
+    () => {},
+  )
+  const drive = (dt, park = false, id = 'poer') =>
+    sim.frame(dt, { id, name: park ? 'home' : 'drive', park }, {})
+  const first = sim.road.s
+  drive(0, true)
+  assert.ok(sim.road.staging > 0)
+  drive(sim.road.remaining, true)
+  assert.equal(sim.mode, 'park')
+  drive(0)
+  drive(sim.road.remaining)
+  assert.equal(sim.mode, 'drive')
+  const distance = first + sim.road.travel
+  assert.ok(distance < sim.road.s)
+  drive(0, false, 'velo')
+  drive(90, false, 'velo')
+  drive(0)
+  assert.equal(sim.current, 'poer')
+  assert.ok(sim.road.s > distance)
+  drive((loop - distance - 0.1) / cruise)
+  assert.ok(sim.road.s > loop)
+  assert.equal(sim.prism.index, 0)
+  drive(0.2 / cruise)
+  assert.equal(sim.prism.index, 1)
+  drive(loop / cruise)
+  assert.equal(sim.prism.index, 2)
+})

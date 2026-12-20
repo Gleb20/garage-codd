@@ -1,6 +1,5 @@
-import { loop, sectors } from '../world/ring.ts'
+import { loop, boardSites, relativeZ } from '../world/ring.ts'
 
-export const site = sectors.map((s) => s.prismatron).find(Boolean)!
 export const projects = [
   { title: 'Электросудно', url: 'https://electrosudno.ru/' },
   { title: 'Московский транспорт детям', url: 'https://i.transport.mos.ru/kids' },
@@ -12,8 +11,28 @@ export const projects = [
   { title: 'Звёзды в метро', url: 'https://i.transport.mos.ru/metro_stars' },
 ] as const
 
+type Site = (typeof boardSites)[number]
+
+// Один и тот же сдвиг для скрытых граней, дальней плоскости и адреса в диалоге.
+export function projectIndex(site: Site, index: number) {
+  return (index + site.projectOffset) % projects.length
+}
+
+export function approachingBoard(s: number) {
+  let nearest: Site | undefined
+  let distance = 92
+  for (const site of boardSites) {
+    const ahead = relativeZ(site.s, s)
+    if (ahead >= 6 && ahead <= distance) {
+      nearest = site
+      distance = ahead
+    }
+  }
+  return nearest
+}
+
 export const count = 40
-export const pitch = site.width / count
+export const pitch = boardSites[0].width / count
 export const turn = (Math.PI * 2) / 3
 const width = pitch - 0.0025
 export const apothem = width / Math.sqrt(12)

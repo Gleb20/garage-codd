@@ -93,6 +93,10 @@ try {
       [422, 'under'],
       [432, 'crossing'],
       [475, 'dual'],
+      [540, 'cycle-station'],
+      [567, 'screen-2'],
+      [640, 'board-2'],
+      [756, 'shoulder-3'],
       [777, 'arch-wide'],
       [803, 'arch-near'],
       [828, 'arch-front'],
@@ -170,26 +174,31 @@ try {
 // Метры относительно машины. Проверяем каждый экземпляр отдельно, иначе
 // общий габарит целого ряда ограждений или деревьев закроет свободный проход.
 function checkSites() {
-  const { world, update } = inspectPoer.roadScene
-  const board = inspectPoer.roadScene.billboard.root
+  const { world, update, billboard } = inspectPoer.roadScene
+  const { boards } = billboard
   const tiles = world.children.filter((o) => o.userData.sector)
-  const [{ prismatron }, { station }, { bridge }] = [1, 2, 5].map((i) => tiles[i].userData.sector)
+  const [{ station }, { bridge }] = [2, 5].map((i) => tiles[i].userData.sector)
+  if (boards.length !== 2 || station.s !== 540)
+    throw Error('Неверное число щитов или положение станции')
   function inspect(s, target, check) {
     // Сбросить удержанный съезд после манёвра из последнего снимка.
     update(s + 648, 0)
     update(s, 0, 0, target)
     world.updateMatrixWorld(true)
-    let nearby = 0
+    // У второго щита в пределах 120 м одновременно видны станция 540 и съезд 756.
+    const expected = new Set(
+      [station.s, target].filter((stop) => stop != null && Math.abs(stop - s) < 120),
+    )
+    billboard.update({ position: world.position.clone().set(0, 9, 0) }, inspectPoer.sim.prism)
     const matrix = world.matrix.clone()
     world.traverseVisible((mesh) => {
       if (mesh.name === 'Depot_Markings' && Math.abs(mesh.matrixWorld.elements[14]) < 120) {
-        nearby++
-        if (mesh.matrixWorld.elements[14] !== s - (target ?? station.s))
-          throw Error('Смещена стоянка')
+        if (!expected.delete(s - mesh.matrixWorld.elements[14]))
+          throw Error('Смещена или повторена стоянка')
       }
       if (!mesh.isInstancedMesh) return
       // Резерв занят самим щитом. Проверяем его габарит отдельно от окружения.
-      const blade = mesh.parent === board
+      const blade = boards.some(({ root }) => mesh.parent === root)
       if (blade) {
         if (mesh.name !== 'Тривижн · ламели' || mesh.count !== 40) throw Error('Неверные ламели')
       }
@@ -200,7 +209,14 @@ function checkSites() {
         mesh.getMatrixAt(i, matrix)
         box.copy(geometry.boundingBox).applyMatrix4(matrix.premultiply(mesh.matrixWorld))
         if (blade) {
-          const [x, y, z] = board.matrixWorld.elements.slice(12, 15)
+          // Поворот описанного параллелепипеда даёт ложный выход углов.
+          // Для треугольного профиля измеряем его собственные вершины.
+          const point = world.position.clone()
+          const positions = geometry.attributes.position
+          box.makeEmpty()
+          for (let j = 0; j < positions.count; j++)
+            box.expandByPoint(point.fromBufferAttribute(positions, j).applyMatrix4(matrix))
+          const [x, y, z] = mesh.parent.matrixWorld.elements.slice(12, 15)
           if (
             box.min.x < x - 3.015 ||
             box.max.x > x + 3.015 ||
@@ -209,37 +225,40 @@ function checkSites() {
             box.min.y < y - 1.501 ||
             box.max.y > y + 1.501
           )
-            throw Error('Ламель за пределами рамы')
+            throw Error('Ламель за пределами рамы ' + JSON.stringify({ s, x, y, z, box }))
         } else if (!check(box.min, box.max))
           throw Error('Занятый резерв s=' + s + ' цель ' + target + ' ' + JSON.stringify(box))
       }
     })
-    const expected = target != null || s === station.s ? 1 : 0
-    if (nearby !== expected) throw Error('Неверное число стоянок у s=' + s)
+    if (expected.size) throw Error('Нет стоянки у s=' + s + ' ждали ' + [...expected])
   }
-  if (
-    board.parent !== tiles[1] ||
-    board.position.z !== -prismatron.offset ||
-    board.position.x !== prismatron.x ||
-    board.position.y !== prismatron.y
-  )
-    throw Error('Смещён щит')
-  for (const part of board.children) {
-    if (part.isInstancedMesh) continue
-    part.geometry.computeBoundingBox()
-    const { min: a, max: b } = part.geometry.boundingBox
-    if (a.x < -3.16 || b.x > 3.16 || a.y < -9.2 || b.y > 2.01 || a.z < -1 || b.z > 1)
-      throw Error('Выход за край рамы ' + part.name)
+  for (const [i, { root: board, site: prismatron }] of boards.entries()) {
+    if (
+      board.parent !== tiles[[1, 3][i]] ||
+      prismatron.s !== [208, 640][i] ||
+      board.position.z !== -prismatron.offset ||
+      board.position.x !== prismatron.x ||
+      board.position.y !== prismatron.y
+    )
+      throw Error('Смещён щит')
+    for (const part of board.children) {
+      if (part.isInstancedMesh) continue
+      part.geometry.computeBoundingBox()
+      const { min: a, max: b } = part.geometry.boundingBox
+      if (a.x < -3.16 || b.x > 3.16 || a.y < -9.2 || b.y > 2.01 || a.z < -1 || b.z > 1)
+        throw Error('Выход за край рамы ' + part.name)
+    }
   }
   for (const [index, site] of [
-    [1, prismatron],
+    [1, boards[0].site],
+    [3, boards[1].site],
     [5, bridge],
   ]) {
     const previous = tiles[index - 1].userData.sector
     const next = tiles[index].userData.sector
     // Сначала обычные обочины, затем предыдущий выезд и следующий съезд.
     for (const target of [null, previous.stop, next.stop]) {
-      if (site === prismatron) {
+      if (site !== bridge) {
         const { x, y, width, height } = site
         inspect(
           site.s,

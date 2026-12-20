@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { apothem, count, crossSection, pitch, site } from '../simulation/prism.ts'
+import { apothem, count, crossSection, pitch, projectIndex, projects } from '../simulation/prism.ts'
+import { boardSites } from './ring.ts'
 import { cell, inset, posterAtlas } from './posters.js'
 
-const { width, height } = site
+const { width, height } = boardSites[0]
 const center = (i) => (i + 0.5) * pitch - width / 2
 
 // Один замкнутый профиль. Грань k имеет нормаль с азимутом −120° k.
@@ -98,7 +99,8 @@ function printMaterial(map, projectors, faces, current) {
 }
 
 // Несущая рама и мелкая фурнитура собраны в два статических пакета.
-function housing(parent, projectors) {
+function housing(projectors) {
+  const parent = new T.Group()
   const steel = '#8696a1',
     bright = '#c5d0d5',
     dark = '#33404c',
@@ -186,7 +188,7 @@ function housing(parent, projectors) {
   for (let i = -3; i <= 3; i++) box(0.74 * i, -1.842, -0.15, 0.087, 0.16, 0.17, seal)
   box(2.523, -1.883, 0.058, 0.694, 0.266, 0.033, steel)
   for (let i = 0; i < 10; i++) box(2.33 + i * 0.04, -1.88, 0.078, 0.014, 0.143, 0.011, seal)
-  const detail = pack('Тривижн · привод, крепления и оси')
+  pack('Тривижн · привод, крепления и оси')
   for (const d of [-1, 1]) box(d * 1.5, 1.783, 0.826, 0.44, 0.02, 0.22, bright, -0.48)
   const lamps = pack('Тривижн · прожекторы')
   lamps.material.onBeforeCompile = (shader) => {
@@ -198,55 +200,73 @@ function housing(parent, projectors) {
         'totalEmissiveRadiance=projectors*vec3(3.,2.8,2.4);',
       )
   }
-  return { detail }
+  return parent
 }
 
-export function prismatron(parent, projectors, owned) {
-  const root = new T.Group()
-  root.name = 'Тривижн'
-  root.position.set(site.x, site.y, -site.offset)
-  parent.add(root)
-  const { detail } = housing(root, projectors)
+// Ресурсы принадлежат одной сцене. Клонируем узлы рамы с общей геометрией
+// и материалами. У печати свои uniform и прозрачность для каждой площадки.
+export function prismatrons(projectors, owned) {
   const map = posterAtlas()
   owned.push(map)
-  const faces = { value: new T.Vector3(0, 1, 7) },
-    current = { value: 0 }
-  const ink = printMaterial(map, projectors, faces, current)
-  const bars = new T.InstancedMesh(blade(), ink, count)
-  bars.name = 'Тривижн · ламели'
-  const farInk = printMaterial(map, projectors, faces, current)
-  farInk.transparent = true
-  farInk.depthWrite = false
-  const flat = new T.Mesh(new T.PlaneGeometry(width, height), farInk)
-  flat.position.z = 0.01
-  flat.name = 'Тривижн · дальний план'
-  root.add(flat, bars)
-  const matrix = new T.Matrix4(),
-    pos = new T.Vector3()
-  let dirty = true,
-    front = -1
-  function update(camera, prism) {
-    const distance = camera ? root.getWorldPosition(pos).distanceTo(camera.position) : Infinity
-    const moving = prism?.moving
-    detail.visible = distance < 42
-    bars.visible = distance < 36 || !!moving
-    // В покое гасим субпиксельные швы до отключения ламелей.
-    farInk.opacity = T.MathUtils.smoothstep(distance, 22, 36)
-    flat.visible = !moving && farInk.opacity > 0
-    if (!prism) return
-    if (front !== prism.front) dirty = true
-    front = prism.front
-    current.value = prism.index
-    faces.value.fromArray(prism.faces)
-    if (!moving && !dirty) return
+  const frame = housing(projectors)
+  const profile = blade()
+  const plane = new T.PlaneGeometry(width, height)
+  const boards = []
+
+  function add(parent, site) {
+    const root = frame.clone()
+    root.name = 'Тривижн'
+    root.position.set(site.x, site.y, -site.offset)
+    parent.add(root)
+    const detail = root.getObjectByName('Тривижн · привод, крепления и оси')
+    const index = (i) => projectIndex(site, i)
+    const faces = { value: new T.Vector3(index(0), index(1), index(projects.length - 1)) },
+      current = { value: index(0) }
+    const ink = printMaterial(map, projectors, faces, current)
+    const bars = new T.InstancedMesh(profile, ink, count)
+    bars.name = 'Тривижн · ламели'
+    const farInk = printMaterial(map, projectors, faces, current)
+    farInk.transparent = true
+    farInk.depthWrite = false
+    const flat = new T.Mesh(plane, farInk)
+    flat.position.z = 0.01
+    flat.name = 'Тривижн · дальний план'
+    root.add(flat, bars)
+    const matrix = new T.Matrix4(),
+      pos = new T.Vector3()
+    let dirty = true,
+      front = -1
+    function update(camera, prism) {
+      const distance = camera ? root.getWorldPosition(pos).distanceTo(camera.position) : Infinity
+      const moving = prism?.moving
+      detail.visible = distance < 42
+      bars.visible = distance < 36 || !!moving
+      // В покое гасим субпиксельные швы до отключения ламелей.
+      farInk.opacity = T.MathUtils.smoothstep(distance, 22, 36)
+      flat.visible = !moving && farInk.opacity > 0
+      if (!prism) return
+      if (front !== prism.front) dirty = true
+      front = prism.front
+      current.value = index(prism.index)
+      const [a, b, c] = prism.faces
+      faces.value.set(index(a), index(b), index(c))
+      if (!moving && !dirty) return
+      for (let i = 0; i < count; i++)
+        bars.setMatrixAt(
+          i,
+          matrix.makeRotationY(prism.angle(i)).setPosition(center(i), 0, -apothem),
+        )
+      bars.instanceMatrix.needsUpdate = true
+      dirty = moving
+    }
+    // До первого кадра (в том числе в диагностических пролётах) оси на своих местах.
     for (let i = 0; i < count; i++)
-      bars.setMatrixAt(i, matrix.makeRotationY(prism.angle(i)).setPosition(center(i), 0, -apothem))
-    bars.instanceMatrix.needsUpdate = true
-    dirty = moving
+      bars.setMatrixAt(i, matrix.makeTranslation(center(i), 0, -apothem))
+    update()
+    boards.push({ root, site, update, faces, current })
   }
-  // До первого кадра (в том числе в диагностических пролётах) оси на своих местах.
-  for (let i = 0; i < count; i++)
-    bars.setMatrixAt(i, matrix.makeTranslation(center(i), 0, -apothem))
-  update()
-  return { root, update }
+  function update(camera, prism) {
+    for (const board of boards) board.update(camera, prism)
+  }
+  return { add, boards, update }
 }

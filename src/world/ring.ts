@@ -8,20 +8,22 @@ export const laneWidth = 3.75
 export const laneLead = 53
 export const ground = { size: 960, y: -0.12, roadY: -0.006 } as const
 
+const board = { offset: -8, x: 10.5, y: 9, width: 6, height: 3 }
+
 type SectorPlan = {
   interchange?: 'stack' | 'paired' | 'arch'
   station?: { cycleX: number; flightY: number }
   bridge?: { minX: number; maxX: number; span: number; channelWidth: number; waterY: number }
-  prismatron?: { offset: number; x: number; y: number; width: number; height: number }
+  prismatron?: typeof board & { projectOffset: number }
 }
 
 // Порядок совпадает с тройками карт теней. Будущие объекты резервируют место,
 // их координаты не зависят от переключения обочины на временную стоянку.
 const layout: readonly SectorPlan[] = [
   { interchange: 'stack' },
-  { prismatron: { offset: -8, x: 10.5, y: 9, width: 6, height: 3 } },
+  { prismatron: { ...board, projectOffset: 0 } },
   { interchange: 'paired', station: { cycleX: 76, flightY: 14 } },
-  {},
+  { prismatron: { ...board, projectOffset: 4 } },
   { interchange: 'arch' },
   { bridge: { minX: -40, maxX: 8, span: 20, channelWidth: 14, waterY: -7 } },
 ]
@@ -46,6 +48,7 @@ export const sectors = layout.map(({ interchange, station, bridge, prismatron },
     prismatron: prismatron && { ...prismatron, s: crossing + prismatron.offset },
   }
 })
+export const boardSites = sectors.map((v) => v.prismatron).filter((site) => site !== undefined)
 export const loop = sectors.length * block
 
 // Только позиция в сцене циклична. Путь машины и цель манёвра сохраняют номер круга.

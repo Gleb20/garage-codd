@@ -1,5 +1,5 @@
 import { daylight } from '../simulation/conditions.ts'
-import { prismatron } from './prismatron.js'
+import { prismatrons } from './prismatron.js'
 import { unpack, parkBounds } from './masks.ts'
 import * as T from 'three'
 import { estateMaterials, tileRadius } from './estates.js'
@@ -114,7 +114,8 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   const projectors = { value: 0 }
   const dusk = { value: 0 }
   const sun = underpass({ ...light, dusk }, m.lights.irradiance)
-  let water, wake, billboard
+  const billboard = prismatrons(projectors, owned)
+  let water, wake
   const sections = sectors.map((sector) => {
     const k = sector.index
     const part = new T.Group(),
@@ -123,7 +124,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       lot = new T.Group()
     part.userData.sector = sector
     mainline(part, m, sector)
-    if (sector.prismatron) billboard = prismatron(part, projectors, owned)
+    if (sector.prismatron) billboard.add(part, sector.prismatron)
     verges(part, m, sector)
     const bank = sector.bridge && banks(part, diff, m, light, waterMaps)
     const paths = interchange(part, m, sector),

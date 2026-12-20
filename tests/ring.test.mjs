@@ -25,7 +25,7 @@ import {
   serviceActive,
 } from '../src/world/ring.ts'
 
-test('За круг шесть разных плит, три развязки и по одному месту для каждого объекта', () => {
+test('За круг шесть разных плит, три развязки и два постоянных щита', () => {
   assert.equal(block, 216)
   assert.equal(loop, 1296)
   assert.deepEqual(
@@ -52,13 +52,28 @@ test('За круг шесть разных плит, три развязки и
     sectors.map((s) => s.merge),
     [204, 420, 636, 852, 1068, 1284],
   )
-  for (const key of ['station', 'bridge', 'prismatron']) {
+  for (const key of ['station', 'bridge']) {
     assert.equal(sectors.filter((s) => s[key]).length, 1)
   }
   const { station } = sectors[2]
   assert.deepEqual([station.s, station.x, station.cycle.x, station.cycle.s], [540, 46, 76, 540])
-  const { prismatron } = sectors[1]
-  assert.deepEqual([prismatron.s, prismatron.width, prismatron.height], [208, 6, 3])
+  assert.deepEqual(
+    sectors
+      .filter((v) => v.prismatron)
+      .map(({ index, prismatron: p }) => [
+        index,
+        p.s,
+        p.x,
+        p.y,
+        p.width,
+        p.height,
+        p.projectOffset,
+      ]),
+    [
+      [1, 208, 10.5, 9, 6, 3, 0],
+      [3, 640, 10.5, 9, 6, 3, 4],
+    ],
+  )
   assert.equal(sectors[5].bridge.s, 1080)
   assert.equal(sectors[5].interchange, undefined)
 })
@@ -165,9 +180,9 @@ test('Пролёты и подходы остаются в пределах пл
   }
 })
 
-test('Оба края каждого съезда проходят вне резерва моста и щита', () => {
+test('Оба края каждого съезда проходят вне резерва моста и обоих щитов', () => {
   const { bridge } = sectors[5]
-  const { prismatron } = sectors[1]
+  const signs = sectors.map((v) => v.prismatron).filter(Boolean)
   assert.equal(bridge.y, ground.roadY)
   assert.ok(bridge.waterY < ground.y && ground.y < bridge.y)
   assert.ok(bridge.channelWidth < bridge.span)
@@ -180,10 +195,11 @@ test('Оба края каждого съезда проходят вне рез
       for (const sector of sectors) {
         for (const s of [sector.stop - z, sector.stop + z]) {
           gap = Math.min(gap, Math.abs(relativeZ(s, bridge.s)) - bridge.span / 2)
-          assert.ok(
-            Math.abs(relativeZ(s, prismatron.s)) > 1 ||
-              Math.abs(x - prismatron.x) > prismatron.width / 2,
-          )
+          for (const prismatron of signs)
+            assert.ok(
+              Math.abs(relativeZ(s, prismatron.s)) > 1 ||
+                Math.abs(x - prismatron.x) > prismatron.width / 2,
+            )
         }
       }
     }
@@ -200,7 +216,13 @@ test('Опоры камеры на постоянной станции, у щи�
     const road = cameraAnchors({ s: lap + 1080, x: -3.75 })
     assert.deepEqual(road.deck.toArray(), [0, ground.roadY, 0])
     assert.deepEqual(road.water.toArray(), [0, -7, 0])
-    assert.deepEqual(road.prismatron.toArray(), [14.25, 9, -424])
+    assert.deepEqual(
+      road.prismatrons.map((p) => p.toArray()),
+      [
+        [14.25, 9, -424],
+        [14.25, 9, 440],
+      ],
+    )
     assert.equal(cameraAnchors({ s: lap + 1188, x: 46 }).flight.z, -648)
   }
 })

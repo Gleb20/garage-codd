@@ -64,6 +64,9 @@ export function traffic(
       ? cycleJourney()
       : journey()
   let road = motion.road
+  // Сохраняем исходную отметку первого круга. Дальше только пробег МКАД,
+  // без перестановки обочины и привязки нового маршрута при перелёте.
+  let highwayDistance = vehicleById[initial].route === 'road' ? road.s : 0
   let crossing: ReturnType<typeof transfer> | ReturnType<typeof riverTransfer> | undefined
   let origin: { x: number; s: number } | undefined
   let current = initial
@@ -201,9 +204,12 @@ export function traffic(
     const car = cars[current]!
     const cycle = isCycle(current)
     if ('target' in motion && road.mode !== 'park' && !swap) motion.target(req.park)
-    const from = road.s
     const delta = motion.step(dt, car.wheelbase)
-    if (!cycle && !water(current)) prism.advanceLaps(lapCount(from, road.s))
+    if (!cycle && !water(current) && !crossing && delta > 0) {
+      const from = highwayDistance
+      highwayDistance += delta
+      prism.advanceLaps(lapCount(from, highwayDistance))
+    }
     prism.step(dt, camera.reducedMotion)
     const parked = road.mode === 'park'
     const changing = current !== req.id || !!swap

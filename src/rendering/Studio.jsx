@@ -326,7 +326,7 @@ export default function Studio({
       )
       commandRef.current = projects.command
       const params = new URLSearchParams(location.search)
-      const openBoard = debug && !tour && params.has('prism')
+      const openBoard = debug && !tour && definition.route === 'road' && params.has('prism')
       let intro =
         !byWater && !tour && !openBoard && !ctrl.reducedMotion && (!movie || params.has('intro'))
           ? wheelIntro(splash, vehicles[initialId], sim.road.speed)

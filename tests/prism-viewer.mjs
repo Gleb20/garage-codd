@@ -21,7 +21,9 @@ const browser = await chromium.launch({
   args: ['--enable-gpu', '--use-angle=metal'],
 })
 const errors = []
-async function check(mobile, reduced = false, night = mobile) {
+async function check(mobile, reduced = false, night = mobile, place = 0) {
+  const offset = 4 * place
+  const siteS = place ? 640 : 208
   const width = mobile ? 390 : 1366
   const page = await browser.newPage({
     viewport: { width, height: mobile ? 844 : 820 },
@@ -40,7 +42,16 @@ async function check(mobile, reduced = false, night = mobile) {
   const light = night === mobile ? '' : night ? 'night-' : 'day-'
   const shot = (n) =>
     page.screenshot({
-      path: dir + '/' + width + '-' + light + (reduced ? 'reduced-' : '') + n + '.jpg',
+      path:
+        dir +
+        '/' +
+        (place ? 'second-' : '') +
+        width +
+        '-' +
+        light +
+        (reduced ? 'reduced-' : '') +
+        n +
+        '.jpg',
       quality: 94,
     })
   const tick = (dt) =>
@@ -76,7 +87,8 @@ async function check(mobile, reduced = false, night = mobile) {
     assert.equal(await link.getAttribute('href'), null)
     for (const b of [prev, next, link]) assert.equal(await b.getAttribute('aria-disabled'), 'true')
   }
-  const visible = async (i) => {
+  const visible = async (base, target = place) => {
+    const i = (base + 4 * target) % 8
     await page.locator('.projects a[href]').waitFor()
     assert.equal(await link.getAttribute('href'), projects[i].url)
     assert.equal(await link.getAttribute('target'), '_blank')
@@ -84,10 +96,19 @@ async function check(mobile, reduced = false, night = mobile) {
     assert.equal(await by('-nav span').textContent(), '0' + (i + 1) + ' / 08')
     assert.equal(await trigger.isVisible(), false)
     assert.equal(await board.isVisible(), false)
-    const actual = await page.evaluate(() => {
-      const { roadScene, sim, camera } = inspectPoer
+    const actual = await page.evaluate((place) => {
+      const { roadScene, sim } = inspectPoer
       const { prism } = sim
-      const bars = roadScene.billboard.root.children.find((child) => child.isInstancedMesh)
+      const { boards } = roadScene.billboard
+      for (const [k, board] of boards.entries()) {
+        const slots = board.faces.value.toArray()
+        if (slots.some((value, j) => value !== (prism.faces[j] + k * 4) % 8))
+          throw Error('Несовпадение печати на гранях')
+        if (slots[prism.front] !== board.current.value)
+          throw Error('Дальний план расходится с ламелями')
+      }
+      const { root, faces, site } = boards[place]
+      const bars = root.children.find((child) => child.isInstancedMesh)
       const m = bars.matrix.clone()
       for (let j = 0; j < bars.count; j++) {
         bars.getMatrixAt(j, m)
@@ -98,14 +119,14 @@ async function check(mobile, reduced = false, night = mobile) {
         )
           throw Error('Полоса не встала на место')
       }
-      return [prism.faces[prism.front], prism.moving, bars.visible]
-    })
-    assert.deepEqual(actual, [i, false, true])
+      return [site.s, faces.value.getComponent(prism.front), prism.moving, bars.visible]
+    }, target)
+    assert.deepEqual(actual, [target ? 640 : 208, i, false, true])
   }
   async function bounds() {
-    const report = await page.evaluate(() => {
+    const report = await page.evaluate((place) => {
       const { roadScene, camera } = inspectPoer
-      const b = roadScene.billboard.root
+      const b = roadScene.billboard.boards[place].root
       camera.updateMatrixWorld()
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
       const nav = rect('.projects-bar'),
@@ -138,42 +159,58 @@ async function check(mobile, reduced = false, night = mobile) {
           outside.push([el.outerHTML.slice(0, 90), r])
       }
       return outside.slice(0, 5)
-    })
+    }, place)
     assert.deepEqual(report, [])
   }
   await page.goto(url + '?qa&movie')
   await page.locator('main.ready').waitFor()
   if (night) await hit(page.locator('[data-id=night]'))
   await settleLight(page, night)
-  await tick(((165 - 47) * 3.6) / 80)
+  await tick(((siteS - 43 - 47) * 3.6) / 80)
+  assert.equal(await by('').count(), 0)
   const atlas = await page.evaluate(() => {
-    const { children } = inspectPoer.roadScene.billboard.root
-    const map = children.find((child) => child.isInstancedMesh).material.map
+    const { boards } = inspectPoer.roadScene.billboard
+    const [a, b] = boards.map((board) => board.root.children)
+    const map = a.find((child) => child.isInstancedMesh).material.map
     return {
-      shared: children.filter((child) => child.material.map === map).length,
+      shared: [...a, ...b].filter((child) => child.material.map === map).length,
+      sameGeometry: a.length === b.length && a.every((mesh, i) => mesh.geometry === b[i].geometry),
+      initial: boards.map((v) => v.current.value),
       width: map.image.width,
       height: map.image.height,
     }
   })
-  assert.equal(atlas.shared, 2)
+  assert.equal(atlas.shared, 4)
+  assert.ok(atlas.sameGeometry)
+  assert.deepEqual(atlas.initial, [0, 4])
   assert.equal(atlas.width, atlas.height)
   assert.ok(atlas.width > 0 && atlas.width < 2048, JSON.stringify(atlas))
-  // Без автоповорота щит может быть за спиной. Один сценарий
-  // проверяет саму проекцию после ручного поворота, остальные — кнопку.
-  if (!mobile && !reduced) {
-    await page.mouse.move(width / 2, 410)
-    await page.mouse.down()
-    await page.mouse.move(width / 2 - 605, 410, { steps: 10 })
-    await page.mouse.up()
-    await tick(0)
-    await board.waitFor()
+  // На обеих площадках проверяем клик и касание по полотну, а также кнопку.
+  const direct = !reduced && (!mobile || !night)
+  if (direct) {
+    // Поворачиваем орбиту вручную, кино само не наводится на щит.
+    const delta = await page.evaluate(() => {
+      const { x, z } = inspectPoer.camera.position
+      const angle = Math.atan2(x, z) + Math.atan2(14.25, 43)
+      return (Math.atan2(Math.sin(angle), Math.cos(angle)) * innerHeight) / (Math.PI * 2 * 0.64)
+    })
+    const steps = Math.ceil(Math.abs(delta) / (width * 0.65))
+    for (let n = 0; n < steps; n++) {
+      const start = width / 2 - delta / steps / 2
+      await page.mouse.move(start, 410)
+      await page.mouse.down()
+      await page.mouse.move(start + delta / steps, 410 - (place && !mobile ? 42 : 0), { steps: 10 })
+      await page.mouse.up()
+      await tick(0)
+    }
+    await board.waitFor({ timeout: 3000 })
   }
   const initial = await snap()
   await shot('road')
   if (reduced) {
     await trigger.focus()
     await page.keyboard.press('Enter')
-  } else await hit(mobile ? trigger : board)
+  } else await hit(direct ? board : trigger)
   await back.waitFor()
   assert.equal(await back.evaluate((el) => document.activeElement === el), true)
   if (!reduced) {
@@ -184,7 +221,7 @@ async function check(mobile, reduced = false, night = mobile) {
   await tick(reduced ? 0 : 1)
   await visible(0)
   await bounds()
-  await shot('0')
+  await shot(String(offset))
   let i = 0
   for (const d of [1, -1]) {
     for (let k = 0; k < 8; k++) {
@@ -205,7 +242,7 @@ async function check(mobile, reduced = false, night = mobile) {
       i = (i + d + 8) % 8
       await visible(i)
       assert.equal((await snap())[0], initial[0])
-      if (d === 1 && !reduced) await shot(String(i))
+      if (d === 1 && !reduced) await shot(String((i + offset) % 8))
     }
   }
   if (mobile && !reduced) {
@@ -229,7 +266,7 @@ async function check(mobile, reduced = false, night = mobile) {
   }
   if (!mobile) {
     // Проверяем новую вкладку, не делая доступность стороннего сервера условием CI.
-    const dest = projects[0].url
+    const dest = projects[offset].url
     await page
       .context()
       .route(dest, (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' }))
@@ -276,26 +313,46 @@ async function check(mobile, reduced = false, night = mobile) {
         return [sim.road.x, sim.road.speed, sim.prism.index, sim.prism.moving]
       })
       assert.deepEqual(road, [-laneWidth, 80 / 3.6, index, false])
-      await shot('drive-' + index)
+      await shot('drive-' + ((index + offset) % 8))
       await hit(trigger)
       await tick(1.5)
       await visible(index)
     }
   }
+  if (reduced && !place) {
+    // Одна непрерывная поездка. До второго щита круг ещё не закончился.
+    const visit = async (meters) => {
+      await hit(back)
+      await tick(0)
+      await tick((meters * 3.6) / 80)
+      await hit(trigger)
+      await tick(0)
+    }
+    await visit(640 - 208)
+    await visible(4, 1)
+    await hit(prev)
+    await tick(0)
+    await visible(3, 1)
+    await visit(loop - (640 - 208))
+    await visible(4, 0)
+  }
   await page.close()
   console.log(
     width,
+    siteS,
     night ? 'ночь' : 'день',
     reduced ? 'уменьшенное движение, 4 круга' : 'волна, 12 кругов',
     '16 поворотов, возврат',
   )
 }
 try {
-  await check(false)
-  await check(true)
-  await check(true, true)
-  await check(false, false, true)
-  await check(true, false, false)
+  for (const place of [1, 0]) {
+    await check(false, false, true, place)
+    await check(true, false, false, place)
+    await check(true, true, true, place)
+    await check(false, false, false, place)
+    await check(true, false, true, place)
+  }
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()

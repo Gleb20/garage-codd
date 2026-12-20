@@ -1,9 +1,8 @@
 import { Vector3 } from 'three'
-import { laneWidth, relativeZ, sectors } from '../world/ring.ts'
+import { boardSites, laneWidth, relativeZ, sectors } from '../world/ring.ts'
 
 const station = sectors.map((sector) => sector.station).find(Boolean)!
 const bridge = sectors.map((sector) => sector.bridge).find(Boolean)!
-const sign = sectors.map((sector) => sector.prismatron).find(Boolean)!
 
 // Резервы схемы кольца в координатах камеры. Не зависят от того,
 // какая временная стоянка сейчас видна. Маршруты здесь не включаются.
@@ -17,6 +16,6 @@ export function cameraAnchors(road: { s: number; x: number }) {
     cycle: local(station.cycle),
     deck,
     water: deck.clone().setY(bridge.waterY),
-    prismatron: local(sign),
+    prismatrons: boardSites.map(local),
   }
 }

@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from 'three'
-import { site } from '../simulation/prism.ts'
-import { relativeZ } from '../world/ring.ts'
+import { approachingBoard, projectIndex } from '../simulation/prism.ts'
+import { boardSites, relativeZ } from '../world/ring.ts'
+import { vehicleById } from '../vehicles/registry.ts'
 import { cameraAnchors } from './anchors.ts'
 
 const { lerp, smoothstep, smootherstep } = MathUtils
@@ -9,26 +10,32 @@ const flightTime = 1.36
 // При ручном вращении и обменах объектив может оказаться за экраном.
 export function clearBoard(eye, origin) {
   const x = eye.x + origin.x
-  const dz = Math.abs(relativeZ(origin.s, site.s) - eye.z)
-  const left = site.x - 3.42
-  if (dz > 9 || eye.y > 12 || x < left || x > site.x + 3.42) return
-  const clear = Math.max(smoothstep(dz, 1.35, 9), smoothstep(eye.y, 11.3, 12))
-  eye.x = lerp(left, x, clear) - origin.x
+  for (const site of boardSites) {
+    const dz = Math.abs(relativeZ(origin.s, site.s) - eye.z)
+    const left = site.x - 3.42
+    if (dz > 9 || eye.y > 12 || x < left || x > site.x + 3.42) continue
+    const clear = Math.max(smoothstep(dz, 1.35, 9), smoothstep(eye.y, 11.3, 12))
+    eye.x = lerp(left, x, clear) - origin.x
+    return
+  }
 }
 
 // Не меняем цель, часы режиссуры и состояние OrbitControls во время паузы.
 export function projectView(camera, orbit, sim, ctrl, scene, getSize, invalidate, ui) {
   const { prism } = sim
-  let flight,
-    shortcut = false
+  let flight, shortcut
+  function available() {
+    if (sim.mode !== 'drive' || vehicleById[sim.current]?.route !== 'road' || prism.moving) return
+    return approachingBoard(sim.road.s)
+  }
   const corner = new Vector3()
   function project() {
     const layer = ui.current
     if (!layer || flight) return
     const { road } = sim
+    const site = (shortcut = available())
+    if (!site) return layer.place(false)
     const ahead = relativeZ(site.s, road.s)
-    shortcut = sim.mode === 'drive' && ahead >= 6 && ahead <= 92 && !prism.moving
-    if (!shortcut) return layer.place(false)
     camera.updateMatrixWorld()
     const { width, height } = getSize()
     let x = Infinity,
@@ -57,7 +64,7 @@ export function projectView(camera, orbit, sim, ctrl, scene, getSize, invalidate
     if (!flight) return ui.current?.show(null)
     const { time, back } = flight
     ui.current?.show({
-      index: prism.index,
+      index: projectIndex(flight.site, prism.index),
       ready: !back && time === flightTime && !prism.moving,
       back,
     })
@@ -72,14 +79,15 @@ export function projectView(camera, orbit, sim, ctrl, scene, getSize, invalidate
       return
     }
     if (action === 'open') {
-      if (!shortcut || flight || !ui.current) return
+      if (!shortcut || flight || !ui.current || shortcut !== available()) return
       flight = {
         start: camera.position.clone(),
         gaze: camera.quaternion.clone(),
         fov: camera.fov,
         horizontal: camera.view.offsetX / camera.view.fullWidth,
         offset: camera.view.offsetY / camera.view.fullHeight,
-        center: cameraAnchors(sim.road).prismatron,
+        site: shortcut,
+        center: cameraAnchors(sim.road).prismatrons[boardSites.indexOf(shortcut)],
         time: 0,
         back: false,
         enabled: orbit.enabled,
