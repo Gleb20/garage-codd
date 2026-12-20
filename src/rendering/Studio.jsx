@@ -30,6 +30,7 @@ export default function Studio({
   hotspotRef,
   inspect,
   night,
+  rain,
   selectRef,
   active,
   request,
@@ -76,7 +77,7 @@ export default function Studio({
     const parent = group.current
     const shadow = shadeFloor()
     const mirror = reflections(gl, scene, parent)
-    const environment = conditions({ night })
+    const environment = conditions({ night, rain })
     const light = lighting(gl, scene, parent, sky, fill.current, key.current, roadScene)
     const fleet = fleetSession({
       load: (model) => loadFleet(model, () => new T.TextureLoader().loadAsync(wake)),
@@ -97,8 +98,8 @@ export default function Studio({
     })
     const { vehicles } = fleet
     const sim = traffic(vehicles, initialId, ctrl, notify)
-    function setNight(on) {
-      environment.request({ night: on })
+    function setConditions(target) {
+      environment.request(target)
       busy()
       invalidate()
     }
@@ -106,9 +107,11 @@ export default function Studio({
       gl.domElement.setAttribute('aria-busy', String(environment.moving))
     }
     function updateLight(dt) {
-      if (!environment.frame(dt, ctrl.reducedMotion)) return false
-      light.apply(environment.light)
-      for (const car of Object.values(vehicles)) car.illuminate(environment.light)
+      const previous = environment.sample
+      environment.frame(dt, ctrl.reducedMotion)
+      if (previous === environment.sample) return false
+      light.apply(environment.sample)
+      for (const car of Object.values(vehicles)) car.illuminate(environment.sample)
       if (!environment.moving) busy()
       return true
     }
@@ -143,7 +146,7 @@ export default function Studio({
       splash.recovering(true)
     }
     function restored() {
-      light.restore(environment.light)
+      light.restore(environment.sample)
       mirror.update(false, true, reflective(vehicles))
       watchFrame()
       invalidate()
@@ -203,7 +206,7 @@ export default function Studio({
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
       const preview = tour ? routePreview(camera, roadScene, movie, tour) : undefined
       if (preview) orbit.enabled = false
-      light.apply(environment.light)
+      light.apply(environment.sample)
       busy()
       mirror.update(false, true, reflective(vehicles))
       const projects = projectView(
@@ -243,7 +246,7 @@ export default function Studio({
         ctrl,
         mirror,
         roadScene,
-        setNight,
+        setConditions,
         environment,
         updateLight,
         preview,
@@ -266,6 +269,9 @@ export default function Studio({
           environment: {
             get light() {
               return environment.light
+            },
+            get weather() {
+              return environment.weather
             },
             get target() {
               return environment.target
@@ -295,7 +301,7 @@ export default function Studio({
     }
   }
 
-  useLayoutEffect(() => state.current?.setNight(night), [night])
+  useLayoutEffect(() => state.current?.setConditions({ night, rain }), [night, rain])
 
   function reflective(vehicles) {
     return Object.values(vehicles).some(

@@ -19,6 +19,7 @@ export function useGarage(initialId: VehicleId) {
   const [failed, setFailed] = useState<Partial<Record<VehicleId, boolean>>>({})
   const selectRef = useRef<((id?: VehicleId) => void) | null>(null)
   const [ok, ready] = useState(false)
+  const [rain, setRain] = useState(false)
   const [night, setNight] = useState(false)
   const [full, setFull] = useState(false)
   const [tour, play] = useState(false)
@@ -153,6 +154,8 @@ export function useGarage(initialId: VehicleId) {
     inspecting,
     closeInspection,
     night,
+    rain,
+    toggleRain: () => setRain((on) => !on),
     toggleNight: () => setNight((on) => !on),
     model,
     request,

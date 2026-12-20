@@ -104,6 +104,7 @@ export default function App({ splash }) {
                   commandRef,
                   hotspotRef,
                   inspect: controls.inspecting,
+                  rain: controls.rain,
                   night: tour ? params.has('night') : controls.night,
                   tour,
                   selectRef: controls.selectRef,

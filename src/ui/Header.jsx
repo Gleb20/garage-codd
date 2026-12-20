@@ -10,6 +10,7 @@ import {
   Rotate3d,
   Play,
   Square,
+  CloudRain,
   Moon,
   Sun,
   ChevronDown,
@@ -35,6 +36,16 @@ function Options({ controls, close }) {
           {request.name === 'rear' ? 'Вид спереди' : 'Вид сзади'}
         </button>
       )}
+      <button
+        data-id="rain"
+        role="switch"
+        aria-checked={controls.rain}
+        onClick={controls.toggleRain}
+      >
+        <CloudRain aria-hidden="true" />
+        Дождь
+        <span aria-hidden="true" />
+      </button>
       <button disabled={switching} onClick={run(() => handle('reset'))}>
         <RotateCcw />
         Сбросить всё
