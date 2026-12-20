@@ -125,6 +125,7 @@ export default function App({ splash }) {
                   night: tour ? params.has('night') : controls.night,
                   tour,
                   selectRef: controls.selectRef,
+                  pending: controls.pending,
                   active,
                   request,
                   ready,

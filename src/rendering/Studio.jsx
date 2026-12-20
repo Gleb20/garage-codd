@@ -13,6 +13,8 @@ import { traffic } from '../simulation/traffic.ts'
 import { route } from '../world/route'
 import { lighting } from './lighting.js'
 import { vehicleById } from '../vehicles/registry.ts'
+import { inspectionMaps } from './inspectionMaps.ts'
+import { drivePoer } from '../vehicles/poer/maps.ts'
 import { prepareVehicle } from './prepareVehicle.ts'
 import { fleetSession } from '../vehicles/session.ts'
 import { wheelIntro } from '../camera/intro.js'
@@ -35,6 +37,7 @@ export default function Studio({
   night,
   rain,
   selectRef,
+  pending,
   active,
   request,
   ready,
@@ -96,6 +99,17 @@ export default function Studio({
         loadFleet(model, () => new T.TextureLoader().loadAsync(wake), undefined, mark),
       mount: (car) => {
         const rig = mountVehicle(car, parent, roadScene, mirror, shadow, light)
+        if (car.definition.model === drivePoer) {
+          const inspect = inspectionMaps(car.group, gl, invalidate)
+          return {
+            ...rig,
+            inspect,
+            dispose() {
+              inspect(false)
+              rig.dispose()
+            },
+          }
+        }
         if (!car.wakeMap) return rig
         const trail = roadScene.attachWake(car.wakeMap, patrol.beam)
         return {
@@ -385,7 +399,7 @@ export default function Studio({
     state.current?.ctrl.resize(size, state.current.projects.paused)
     if (state.current?.projects.paused) state.current.projects.frame(0)
   }, [size])
-  useLayoutEffect(() => invalidate(), [request, hover, active, inspect])
+  useLayoutEffect(() => invalidate(), [request, hover, active, inspect, pending])
   useLayoutEffect(() => {
     currentCar()?.hover(hover)
   }, [hover, request.id])
@@ -397,6 +411,7 @@ export default function Studio({
     if (state.current.projects.frame(dt)) return
     const { intro } = state.current
     if (intro) dt = intro.step(dt)
+    fleet.vehicles.poer?.inspect?.(!pending && request.id === 'poer' && request.park)
     const previous = sim.current
     const moving = sim.frame(dt, request, active)
     if (last.current && last.current.mode !== sim.mode) last.current = null

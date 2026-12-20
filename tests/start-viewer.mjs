@@ -3,10 +3,11 @@ import { checkWheel } from './start-wheel.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { extname } from 'node:path'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
+import { drivePoer } from '../src/vehicles/poer/maps.ts'
 import { vehicleById } from '../src/vehicles/registry.ts'
 import { frameView } from '../src/camera/views.ts'
 
@@ -53,6 +54,7 @@ const phase = async () =>
     Number(document.querySelector('[role=progressbar]').ariaValueNow),
     !!document.querySelector('main.ready'),
   ])
+const modelPath = (id) => (id === 'poer' ? drivePoer : vehicleById[id].model)
 const glbs = () => requests.filter((key) => key.endsWith('.glb'))
 async function fresh(mobile = false, reduced = false, diskCache = false) {
   if (cacheProfile) {
@@ -142,7 +144,7 @@ async function ready(label, expected, options = {}) {
   assert.ok(result.hidden && result.controls)
   assert.equal(page.workers().length, 0)
   assert.equal(await page.locator('#startup canvas, #startup svg').count(), 0)
-  const key = vehicleById[id].model
+  const key = modelPath(id)
   assert.deepEqual(
     glbs(),
     Array(options.warm ? 0 : options.retry || options.bitmap ? 2 : 1).fill(key),
@@ -324,9 +326,22 @@ async function brokenBitmap(index) {
   })
 }
 
-async function slow(known) {
+async function slow(known, id = 'bus') {
   await fresh(!known)
-  const key = 'fleet/bus.glb'
+  const key = modelPath(id)
+  // Размеры HDR, теней и GLB зависят от сборки. Остальные семь карт
+  // уже декодированы, у модели без Content-Length пока зачтено 0 байт.
+  const maps = [...files].filter((file) =>
+    /^(route\/|assets\/(road-shadows|reflection|ripples)-)/.test(file),
+  )
+  const bytes = maps.reduce((sum, file) => sum + statSync('dist/' + file).size, 0)
+  const size = statSync('dist/' + key).size
+  const expected = (fraction) =>
+    Math.floor(
+      4 +
+        (66 * (bytes + (known ? Math.floor(size * fraction) : 0))) / (bytes + size) +
+        (14 * maps.length) / (1 + maps.length),
+    )
   let send, finish
   intercept = (name, res, data) => {
     if (name !== key) return
@@ -336,28 +351,31 @@ async function slow(known) {
     finish = () => res.end(data.subarray(data.length / 2))
     return true
   }
-  await page.goto(url + '?start=bus', { waitUntil: 'domcontentloaded' })
+  await page.goto(url + '?start=' + id, { waitUntil: 'domcontentloaded' })
   await page.waitForFunction(
-    () => Number(document.querySelector('[role=progressbar]').ariaValueNow) >= 65,
+    (value) => Number(document.querySelector('[role=progressbar]').ariaValueNow) >= value,
+    expected(0.25),
   )
   await page.waitForTimeout(500)
   const before = await phase()
+  assert.equal(before[1], expected(0.25))
   assert.equal(before[0], 'resources')
   assert.equal(before[2], false)
   assert.ok(requests.some((n) => n.includes('road-shadows')))
   assert.ok(requests.includes('route/sky.hdr'))
-  await shot(known ? 'progress' : 'unknown')
+  await shot(id === 'poer' ? 'drive-progress' : known ? 'progress' : 'unknown')
   send()
   await page.waitForTimeout(450)
   const after = await phase()
   assert.equal(after[2], false)
+  assert.equal(after[1], expected(0.5))
   if (known) assert.ok(after[1] > before[1])
   else assert.deepEqual(before, after)
   await page.waitForTimeout(300)
   assert.deepEqual(after, await phase())
   finish()
   console.log('Части GLB', known, before, after)
-  await ready(known ? 'known' : 'unknown', 'bus')
+  await ready(id === 'poer' ? 'drive-size' : known ? 'known' : 'unknown', id)
 }
 
 async function checkpoints() {
@@ -454,7 +472,7 @@ try {
     await page
       .locator('.fleet img')
       .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())))
-    assert.deepEqual(glbs(), [vehicleById[id].model])
+    assert.deepEqual(glbs(), [modelPath(id)])
     if (i === 0) {
       requests = []
       responses = []
@@ -477,6 +495,7 @@ try {
   await checkpoints()
   await slow(true)
   await slow(false)
+  await slow(true, 'poer')
   await fresh(false, true)
   let resume
   intercept = (name, res, data) => {

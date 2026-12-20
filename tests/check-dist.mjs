@@ -1,6 +1,8 @@
 import sharp from 'sharp'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
+import { driveFiles } from '../tools/drive-poer.mjs'
+import { drivePoer } from '../src/vehicles/poer/maps.ts'
 import { fleet } from '../src/vehicles/registry.ts'
 const files = readdirSync('dist', { recursive: true }).filter((path) =>
   statSync('dist/' + path).isFile(),
@@ -13,8 +15,15 @@ for (const match of page.matchAll(/(?:src|href)="([^"]+)"/g)) {
 }
 assert.deepEqual(
   files.filter((file) => file.endsWith('.glb')).sort(),
-  fleet.map((v) => v.model).sort(),
+  [...fleet.map((v) => v.model), drivePoer].sort(),
 )
+const drive = await driveFiles()
+assert.deepEqual(
+  files.filter((file) => file.startsWith('drive/')).sort(),
+  Object.keys(drive).sort(),
+)
+for (const [name, data] of Object.entries(drive))
+  assert.ok(readFileSync('dist/' + name).equals(data), name)
 const thumbnails = fleet.map(({ id }) => 'thumbnails/' + id + '.webp').sort()
 assert.deepEqual(files.filter((file) => file.startsWith('thumbnails/')).sort(), thumbnails)
 for (const path of thumbnails) {
@@ -35,7 +44,7 @@ for (const name of ['ripples', 'reflection', 'wake']) {
       readFileSync('dist/' + file).equals(readFileSync('assets/environment/' + name + '.webp')),
   )
 }
-for (const file of files)
+for (const file of files.filter((path) => !path.startsWith('drive/')))
   assert.match(
     file,
     /^(index\.html|THIRD-PARTY\.txt|Poer\.glb|studio\.hdr|thumbnails\/[\w-]+\.webp|route\/[\w.-]+\.(jpg|hdr)|fleet\/(provenance\.json|[\w.-]+\.glb)|assets\/([\w.-]+\.(js|css|bin)|(ripples|reflection|wake)-[\w-]+\.webp))$/,

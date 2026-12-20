@@ -204,7 +204,12 @@ export async function opening(page, url, responses, cdp) {
     r.cdp = bytes.slice()
     r.responseBytes = bytes.reduce((s, [, n]) => s + n, 0)
     r.bodyBytes = responses.reduce((s, e) => s + e.body, 0)
-    if (cache === 'cold') assert(responses.some((e) => e.path === '/Poer.glb'))
+    if (cache === 'cold') {
+      // Эталонные сборки до 24D используют исходный GLB.
+      const models = responses.filter((e) => e.path.endsWith('.glb'))
+      assert.equal(models.length, 1)
+      assert.match(models[0].path, /^\/(drive\/)?Poer\.glb$/)
+    }
     r.cacheMisses = cache === 'warm' ? r.http.filter((e) => e.path !== '/').map((e) => e.path) : []
     assert(
       r.marks.interactive > r.marks.frame && r.marks.frame >= r.marks.prepared && r.contexts.length,
