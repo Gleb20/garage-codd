@@ -124,14 +124,17 @@ async function ready(label, expected, options = {}) {
   assert.equal(result.qa, !!options.qa)
   assert.ok(result.hidden && result.controls)
   const key = vehicleById[id].model
-  assert.deepEqual(glbs(), Array(options.warm ? 0 : options.retry ? 2 : 1).fill(key))
+  assert.deepEqual(
+    glbs(),
+    Array(options.warm ? 0 : options.retry || options.bitmap ? 2 : 1).fill(key),
+  )
   // Chrome не всегда включает непрочитанное тело 503 в Resource Timing.
   // Все попытки считаем независимо на сервере и по статусам ответов в браузере.
   assert.deepEqual(
     responses.filter(([name]) => name.endsWith('.glb')),
-    options.retry
+    options.retry || options.bitmap
       ? [
-          [key, 503],
+          [key, options.bitmap ? 200 : 503],
           [key, 200],
         ]
       : [[key, 200]],
@@ -245,6 +248,62 @@ async function retry(pattern, label, options = {}) {
   )
 }
 
+// GLTFLoader может вернуть сцену без одной карты даже при HTTP 200.
+async function brokenBitmap(index) {
+  await fresh()
+  await page.addInitScript((index) => {
+    const decode = window.createImageBitmap
+    const make = URL.createObjectURL,
+      revoke = URL.revokeObjectURL
+    const live = new Map(),
+      bitmaps = []
+    let calls = 0
+    URL.createObjectURL = (blob) => {
+      const url = make(blob)
+      live.set(url, blob.size)
+      return url
+    }
+    URL.revokeObjectURL = (url) => {
+      live.delete(url)
+      revoke(url)
+    }
+    window.createImageBitmap = async (...args) => {
+      if (++calls === index) throw Error('Ошибка декодирования карты MAN')
+      const image = await decode(...args)
+      bitmaps.push(image)
+      return image
+    }
+    window.auditImages = () => ({
+      calls,
+      urls: [...live.values()],
+      closed: bitmaps.filter((b) => !b.width).length,
+      open: bitmaps.filter((b) => b.width).length,
+    })
+  }, index)
+  await page.goto(url + '?start=bus')
+  await page.waitForSelector('#startup[data-phase=error],main.ready')
+  await page.waitForTimeout(300)
+  const audit = await page.evaluate(() => window.auditImages())
+  console.log('MAN', index, await phase(), audit)
+  assert.deepEqual(audit, { calls: 9, urls: [], closed: 8, open: 0 })
+  assert.equal((await phase())[0], 'error')
+  assert.ok(
+    await page.evaluate(
+      () => updates.every(([v]) => v < 84) && document.querySelector('main').inert,
+    ),
+  )
+  const before = [...requests].sort()
+  await page.getByRole('button', { name: 'Повторить' }).click()
+  await ready('bitmap-' + index, 'bus', { bitmap: true })
+  assert.deepEqual([...requests].sort(), [...before, 'fleet/bus.glb'].sort())
+  assert.deepEqual(await page.evaluate(() => window.auditImages()), {
+    calls: 18,
+    urls: [],
+    closed: 8,
+    open: 9,
+  })
+}
+
 async function slow(known) {
   await fresh(!known)
   const key = 'fleet/bus.glb'
@@ -353,6 +412,7 @@ async function checkpoints() {
 }
 
 try {
+  for (const index of [1, 2, 3]) await brokenBitmap(index)
   for (let i = 0; i < 6; i++) {
     await fresh(i % 2 === 1)
     await page.goto(url)

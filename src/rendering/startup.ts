@@ -1,8 +1,7 @@
 import { Texture } from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { asset } from '../shared/assets.ts'
-import { disposeModel, prepareFleet } from '../vehicles/loadFleet.ts'
+import { disposeModel, loadFleet } from '../vehicles/loadFleet.ts'
 import type { VehicleDefinition } from '../vehicles/types.ts'
 import { readAtlas } from './atlas.ts'
 import { progress, readBytes, type Report } from './progress.ts'
@@ -28,7 +27,7 @@ async function texture(bytes: ArrayBuffer) {
   }
 }
 
-type Car = Awaited<ReturnType<typeof prepareFleet>>
+type Car = Awaited<ReturnType<typeof loadFleet>>
 type Start = (
   car: Car,
   hdr: Texture,
@@ -108,8 +107,7 @@ export function startup(
     return result
   }
   async function model() {
-    const gltf = await new GLTFLoader().parseAsync(await download(definition.model), '')
-    const car = await prepareFleet(definition, gltf)
+    const car = await loadFleet(definition, undefined, await download(definition.model))
     if (signal.aborted) disposeModel(car.group)
     else {
       first = car

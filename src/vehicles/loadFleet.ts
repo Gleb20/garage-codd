@@ -1,4 +1,4 @@
-import type { Mesh, Object3D, SkinnedMesh } from 'three'
+import { LoadingManager, type Mesh, type Object3D, type SkinnedMesh } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { asset } from '../shared/assets.ts'
 import type { Model, VehicleDefinition } from './types.ts'
@@ -46,20 +46,23 @@ export function bindModel(definition: VehicleDefinition, model: Model) {
 export async function loadFleet(
   definition: VehicleDefinition,
   loadWake?: () => Promise<import('three').Texture>,
+  bytes?: ArrayBuffer,
 ) {
-  return prepareFleet(
-    definition,
-    await new GLTFLoader().loadAsync(asset(definition.model)),
-    loadWake,
-  )
-}
-
-export async function prepareFleet(
-  definition: VehicleDefinition,
-  model: Model,
-  loadWake?: () => Promise<import('three').Texture>,
-) {
+  // GLTFLoader при отказе встроенной карты может вернуть сцену без неё.
+  // Отдельный менеджер изолирует параллельные загрузки разных машин.
+  const manager = new LoadingManager()
+  let failed = false
+  manager.onError = (url) => {
+    failed = true
+    // При успешном декодировании этот URL освобождает сам GLTFLoader.
+    if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+  }
+  const loader = new GLTFLoader(manager)
+  const model = bytes
+    ? await loader.parseAsync(bytes, '')
+    : await loader.loadAsync(asset(definition.model))
   try {
+    if (failed) throw Error('Не удалось декодировать текстуру модели ' + definition.id)
     const rig = bindModel(definition, model)
     const wakeMap = definition.route === 'water' && loadWake ? await loadWake() : undefined
     return { ...rig, wakeMap }
