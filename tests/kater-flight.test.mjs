@@ -38,9 +38,11 @@ function rig(width, boat) {
     camera.updateMatrixWorld()
   }
   function reach(req) {
+    // Совмещённый запрос — сначала пролёт МКАД → река, затем подход к пирсу.
+    const limit = req.park && req.id === 'kater' && sim.current !== req.id ? 1440 : 1000
     for (
       let i = 0;
-      i < 1000 && (sim.current !== req.id || sim.mode !== (req.park ? 'park' : 'drive'));
+      i < limit && (sim.current !== req.id || sim.mode !== (req.park ? 'park' : 'drive'));
       i++
     )
       frame(req)
@@ -54,12 +56,18 @@ function rig(width, boat) {
   return { sim, camera, frame, reach, eye, style: orbit.domElement.style }
 }
 
+function ahead(clock, at) {
+  const { channel, bypass } = patrolPaths()
+  const lap = channel.duration + bypass.duration
+  return (at - (clock % lap) + lap) % lap
+}
+
 function check(width, from, id, time) {
   const { frame, sim, camera, eye, reach } = rig(width)
   const drive = target(from),
     next = target(id)
   reach(drive)
-  frame(drive, from === 'kater' ? time - sim.boat.clock : (time - sim.road.distance) / 6)
+  frame(drive, from === 'kater' ? ahead(sim.boat.clock, time) : (time - sim.road.distance) / 6)
   frame(drive, 0)
   let angle = 0,
     shift = 0,
@@ -120,7 +128,7 @@ for (const width of [320, 390, 1366])
     const drive = target('kater'),
       park = target('kater', true)
     reach(drive)
-    frame(drive, 48 - sim.boat.clock)
+    frame(drive, ahead(sim.boat.clock, 48))
     frame(drive, 0)
     for (let i = 0; i < 15; i++) frame(park)
     for (let i = 0; i < 120; i++) {
@@ -184,9 +192,7 @@ test('Корму, нос и надстройки видно на всём кру
     }
     for (let i = 0; i < 1000; i++) sample(drive, 0.1)
     // В последнюю секунду перед развилкой проходит весь естественный заход.
-    const { channel, bypass } = patrolPaths()
-    const period = channel.duration + bypass.duration
-    frame(drive, (channel.duration - 1 - (sim.boat.clock % period) + period) % period)
+    frame(drive, ahead(sim.boat.clock, patrolPaths().channel.duration - 1))
     for (let i = 0; i < 1100; i++) sample(home)
     assert.equal(sim.mode, 'park')
     for (let i = 0; i < 1200; i++) sample(drive)

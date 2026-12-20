@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
-import { liftView, flightPlan } from '../camera/transfer.ts'
+import { bridgeFlight } from '../camera/bridge.ts'
+import { liftView } from '../camera/transfer.ts'
 import { boatView, riverEye } from '../camera/boat.ts'
 import { bridge } from '../world/river.ts'
 import { relativeZ, halfBlock } from '../world/ring.ts'
@@ -23,13 +24,14 @@ export function riverTransfer(
   const view = parked ? 'home' : 'drive'
   const land = toWater ? car : next,
     boat = toWater ? next : car
-  const lead = toWater && !bike ? flightPlan(motion.road, true).lead : 1.28
+  const pass = toWater && !bike && !parked ? bridgeFlight(land, motion.road.s) : undefined
+  const lead = pass?.lead ?? 1.28
   const distance = Math.abs(relativeZ(motion.road.s, bridge.s))
-  const span = 5.1 + (bike ? 2.45 : distance / 232)
+  const span = pass?.span ?? 5.1 + (bike ? 2.45 : distance / 232)
   const end = lead + span + 1.08
   const duration = camera.reducedMotion ? 0 : end
   const destination = toWater
-    ? voyage(next, camera, parked, parked ? 0 : 27 - duration)
+    ? voyage(next, camera, parked, parked ? 0 : pass && duration ? pass.startClock : 27 - duration)
     : bike
       ? cycleJourney(parked ? 0 : -14 - cycleSpeed * duration, parked)
       : journey(bridge.s + halfBlock + (parked ? 0 : 12 - cruise * duration), parked)
@@ -42,7 +44,7 @@ export function riverTransfer(
   let turn = 0,
     time = 0,
     landing = false
-  if (duration) camera.focus(toWater ? 'lift' : view, false, 1.28)
+  if (duration) camera.focus(toWater ? 'lift' : view, false, lead)
   next.showCrew?.(parked ? 0 : 1)
   next.support?.(parked ? 0 : 1)
   function step(dt: number) {
@@ -63,7 +65,8 @@ export function riverTransfer(
     if (time >= lead && outlet === undefined)
       outlet = !toWater && water.x < (bridge.minX + bridge.maxX) / 2 ? -64 : 32
 
-    const origin = {
+    const deck = pass?.step(time, ground, water, boat)
+    const origin = (deck && instant ? road : deck?.origin) ?? {
       x: lerp(lerp(lerp(ground.x, -6, across), outlet ?? 32, open), water.x, dive),
       s: lerp(lerp(ground.s, center, across), center + (water.s - bridge.s), dive),
     }
@@ -71,7 +74,7 @@ export function riverTransfer(
       [boat, water],
       [land, ground],
     ] as const) {
-      const z = relativeZ(origin.s, state.s)
+      const z = relativeZ(origin.s, vehicle === land && deck ? deck.s : state.s)
       if (vehicle === land) vehicle.root.position.set(0, 0, 0)
       vehicle.root.position.x += state.x - origin.x
       vehicle.root.position.z += z
@@ -85,7 +88,8 @@ export function riverTransfer(
         if (!instant && !toWater) camera.focus('lift', true)
         camera.focus(view, instant || toWater, 1.08)
       }
-    } else if (time >= lead)
+    } else if (time >= lead && deck) camera.flyover?.(deck.frame)
+    else if (time >= lead)
       camera.flyover?.((size) => {
         const a = liftView(size, land.length, bike)
         const b = boatView(view, boat.views, size, water.yaw, undefined, water.x)
