@@ -2,7 +2,8 @@ import { daylight } from '../simulation/conditions.ts'
 import { prismatron } from './prismatron.js'
 import { unpack, parkBounds } from './masks.ts'
 import * as T from 'three'
-import { facade, foliage, sign, parking } from './surfaces'
+import { estateMaterials, tileRadius } from './estates.js'
+import { foliage, sign, parking } from './surfaces'
 import { sectors, ownsTile, lane, relativeZ, serviceActive } from './ring.ts'
 import { interchange } from './interchanges'
 import { mainline, roadside } from './furniture'
@@ -93,11 +94,6 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       t.wrapS = t.wrapT = T.ClampToEdgeWrapping
       return printed(t, { side: T.DoubleSide, alphaTest: 0.47 })
     }),
-    walls: [0, 1, 2, 3].map((i) => {
-      const t = facade(i)
-      t.repeat.set(1, i === 3 ? 3 : 2)
-      return printed(t)
-    }),
     signs: [
       sign('МКАД', 'ВНЕШНЯЯ', '#14664a'),
       sign('МОСКВА', 'ЦЕНТР'),
@@ -110,6 +106,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     bend: printed(marker('bend')),
     reverse: printed(marker('reverse')),
   }
+  m.estates = estateMaterials(m.solid, owned)
   m.rail = m.solid.clone()
   const bed = roadbed(m, diff, normal, arm, owned)
   const light = bed.lights.uniforms
@@ -186,7 +183,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       const dz = relativeZ(s, v.sector.stop)
       if (ownsTile(z)) sun.update(v.shade, x, z)
       v.part.position.z = z
-      v.part.visible = Math.abs(z) < 366
+      v.part.visible = Math.abs(z) < tileRadius
       if (v.sector.bridge) {
         land.update(z, v.part.visible)
         if (v.part.visible && time !== undefined) water.seconds.value = time
@@ -207,52 +204,12 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     sections.forEach((v, i) => v.mark(v, sections.at(i - 1)))
     if (lampsPower.value) m.lights.update(sections, -world.position.x)
   }
-  // Дневной фасад остаётся на месте. По ячейке атласа определяем,
-  // когда загорится конкретное окно, в том числе при обратном ходе.
-  const windows = { value: 0 }
-  const facades = new Map()
-  world.traverse(({ material }) => {
-    const day = material?.map
-    if (!day || facades.has(material)) return
-    const index = m.walls.findIndex((mat) => mat.map === day)
-    if (index < 0) return
-    const lit = { value: null }
-    facades.set(material, () => {
-      lit.value = facade(index, true)
-      owned.push(lit.value)
-    })
-    const before = material.onBeforeCompile
-    material.onBeforeCompile = (shader, gl) => {
-      before(shader, gl)
-      Object.assign(shader.uniforms, { lit, windows, dusk })
-      shader.fragmentShader =
-        'uniform sampler2D lit; uniform float windows,dusk;\n' +
-        shader.fragmentShader.replace(
-          '#include <map_fragment>',
-          `
-        vec3 wall=texture2D(map,vMapUv).rgb;
-        if(dusk>0.) {
-          vec3 evening=texture2D(lit,vMapUv).rgb;
-          float order=fract(dot(floor(vMapUv*8.),vec2(.377,.719)));
-          float lamp=smoothstep(.04,.31,max(evening.r,evening.g));
-          float blend=mix(dusk,smoothstep(.78*order,.78*order+.22,windows),lamp);
-          wall=mix(wall,evening,blend);
-        }
-        diffuseColor.rgb*=wall;
-      `,
-        )
-    }
-  })
-  let current = daylight(0),
-    prepared = false
+  let current = daylight(0)
   const white = new T.Color()
   const signs = [...m.signs, ...m.km, m.nose, m.bend, m.reverse, m.park]
   function illuminate(sample) {
     current = sample
-    if (!prepared && sample.dusk > 0) {
-      for (const prepare of facades.values()) prepare()
-      prepared = true
-    }
+    m.estates.illuminate(sample)
     const cover = sample.cover ?? 0
     light.wet.value = sample.wet ?? 0
     water.clouds.value = sample.clouds ?? 0
@@ -261,7 +218,6 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     light.headlights.value = sample.headlights
     lampsPower.value = sample.lamps
     projectors.value = sample.board
-    windows.value = sample.windows
     dusk.value = water.dusk.value = sample.dusk
     water.lampsPower.value = sample.lamps
     water.phase.value = sample.phase
@@ -269,8 +225,6 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     water.solar.value.fromArray(sample.sun).normalize()
     m.lights.toggle(sample.lamps)
     const shade = sample.dusk + (1 - sample.dusk) * 0.32 * cover
-    for (const mat of facades.keys())
-      mat.color.copy(white).multiplyScalar(1 - cover * 0.23 * (1 - sample.dusk))
     for (const section of sections) section.park?.illuminate(shade)
     for (const mat of m.trees)
       mat.color

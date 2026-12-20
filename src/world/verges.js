@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { cycleStation } from './cycle.ts'
-import { batches } from './batches'
-import { random } from './surfaces'
+import { batches } from './batches.js'
+import { random } from './surfaces.js'
 
 // A 4 m acoustic cassette. Keep perforations, narrow folds, edge shadows
 // and grime in the mipmapped skin. Uprights and joint covers are extrusions.
@@ -82,29 +82,6 @@ const paints = [
   ['#485c4b', '#719277', '#9db39a', '#cbd4bd'],
 ]
 const quarter = Math.PI / 2
-
-// Pavement haze is densest near the ground. Keep upper storeys legible
-// and return to full fog before a section leaves the streaming radius.
-function skyline(wall) {
-  if (shared.has(wall)) return shared.get(wall)
-  const mat = wall.clone()
-  mat.onBeforeCompile = (shader, renderer) => {
-    wall.onBeforeCompile(shader, renderer)
-    shader.vertexShader = shader.vertexShader.replace(
-      '#include <fog_vertex>',
-      `
-      #include <fog_vertex>
-      #if defined(USE_FOG) && defined(USE_INSTANCING)
-        float height = (instanceMatrix * vec4(transformed,1.)).y;
-        vFogDepth *= 1. - .32 * smoothstep(1.,32.,height)
-          * (1. - smoothstep(225.,300.,vFogDepth));
-      #endif
-    `,
-    )
-  }
-  shared.set(wall, mat)
-  return mat
-}
 
 // Each range is one run of identical bays. Dimensions include the concrete
 // toe, half-metre cassettes and an optional transparent upper panel.
@@ -273,7 +250,9 @@ export function verges(parent, m, { index: k, interchange, crossing, bridge }) {
   // for the same depth samples when seen across the junction.
   function estate(side, offset, z0, count) {
     const type = k === 5 ? 0 : k === 0 ? 2 : k
-    const wall = skyline(m.walls[type])
+    const wall = m.estates.walls[type]
+    const houses = batches(parent, { ...m, solid: m.estates.roof })
+    const { face, box } = houses
     for (let j = 0; j < count; j++) {
       const x = side * (offset + 19 * r()),
         z = z0 + (j - (count - 1) * 0.5) * 29
@@ -298,6 +277,7 @@ export function verges(parent, m, { index: k, interchange, crossing, bridge }) {
       box(x, h + 2.96, z + 3, 8.35, 0.28, 7.1, '#646c73')
       box(x + 3, h + 1.44, z - 6, 2.6, 1.56, 2.6, '#acaba5')
     }
+    houses.end()
   }
   if (k === 1 || k === 5) estate(-1, 118, k === 1 ? 64 : -65, 2)
   if (k === 0 || k === 3) estate(1, 122, k === 0 ? 65 : -64, 2)
