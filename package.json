@@ -47,6 +47,7 @@
     "bus:check-blend": "python3 tools/bus/scene.py check",
     "test:smoke": "node tests/smoke.mjs",
     "test:start": "node tests/start-viewer.mjs",
+    "test:intro": "node tests/intro-viewer.mjs",
     "test:moto": "node --test tests/moto.test.mjs tests/moto-clearance.test.mjs tests/steering.test.mjs tests/crew-drive.test.mjs tests/equipment.test.mjs",
     "moto:blend": "python3 tools/moto/scene.py build",
     "moto:check-blend": "python3 tools/moto/scene.py check",
