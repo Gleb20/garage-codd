@@ -57,8 +57,10 @@ async function check(mobile, reduced = false, night = mobile) {
         sim.road.x,
         sim.road.travel,
         ...camera.position.toArray(),
-        ...camera.quaternion.toArray(),
+        // Противоположные знаки всех компонент задают один поворот.
+        ...camera.quaternion.toArray().map((v) => (camera.quaternion.w < 0 ? -v : v)),
         camera.fov,
+        camera.view.offsetX,
         camera.view.offsetY,
       ]
     })
@@ -156,12 +158,22 @@ async function check(mobile, reduced = false, night = mobile) {
   assert.equal(atlas.shared, 2)
   assert.equal(atlas.width, atlas.height)
   assert.ok(atlas.width > 0 && atlas.width < 2048, JSON.stringify(atlas))
+  // Без автоповорота щит может быть за спиной. Один сценарий
+  // проверяет саму проекцию после ручного поворота, остальные — кнопку.
+  if (!mobile && !reduced) {
+    await page.mouse.move(width / 2, 410)
+    await page.mouse.down()
+    await page.mouse.move(width / 2 - 605, 410, { steps: 10 })
+    await page.mouse.up()
+    await tick(0)
+    await board.waitFor()
+  }
   const initial = await snap()
   await shot('road')
   if (reduced) {
     await trigger.focus()
     await page.keyboard.press('Enter')
-  } else await hit(board)
+  } else await hit(mobile ? trigger : board)
   await back.waitFor()
   assert.equal(await back.evaluate((el) => document.activeElement === el), true)
   if (!reduced) {

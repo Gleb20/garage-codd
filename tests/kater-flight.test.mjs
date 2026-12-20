@@ -177,14 +177,24 @@ test('Корму, нос и надстройки видно на всём кру
         boat.root.matrixWorld,
       )
       let min = Infinity,
-        max = -Infinity
+        max = -Infinity,
+        top = -Infinity,
+        bottom = Infinity
       for (const point of points) {
         v.copy(point).applyMatrix4(m)
         min = Math.min(min, v.x)
+        top = Math.max(top, v.y)
+        bottom = Math.min(bottom, v.y)
         max = Math.max(max, v.x)
       }
       margin = Math.min(margin, ((1 + min) * width) / 2, ((1 - max) * width) / 2)
-      small = Math.min(small, (max - min) / 2)
+      // При виде строго с кормы или носа масштаб на широком экране
+      // задаёт высота с мачтой. На стоянке и в портрете проверяем ширину.
+      const fill = (max - min) / 2
+      small = Math.min(
+        small,
+        camera.aspect > 1 && sim.mode === 'drive' ? Math.max(fill, (top - bottom) / 2) : fill,
+      )
       big = Math.max(big, (max - min) / 2)
       const p = eye()
       gap = Math.min(gap, bankWidth(p.x, Math.sign(p.z)) - Math.abs(p.z))

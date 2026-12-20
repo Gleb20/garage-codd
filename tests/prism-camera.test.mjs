@@ -25,7 +25,7 @@ test('Поочерёдно все три лицевые стороны попа�
   }
 })
 
-test('Пять машин · видимость на скорости и просвет при подлёте с разных дистанций', (t) => {
+test('Пять машин · кнопка на скорости, ручной ракурс щита и просвет при подлёте', (t) => {
   const before = globalThis.matchMedia
   globalThis.matchMedia = () => ({ matches: false })
   t.after(() => {
@@ -48,12 +48,14 @@ test('Пять машин · видимость на скорости и про�
       rig.focus('drive', true)
       const drive = journey()
       const { road } = drive
-      let rect,
+      let shortcut,
+        rect,
         visible = 0
       const ui = {
         current: {
           reserve: () => ({ top: 64, bottom: 112 }),
           place: (on, r) => {
+            shortcut = on
             rect = r
           },
           show() {},
@@ -87,6 +89,15 @@ test('Пять машин · видимость на скорости и про�
         rig.frame(1 / cruise, road)
         look.project()
         clearance()
+        assert.equal(shortcut, site.s - road.s >= 6 && site.s - road.s <= 92, context())
+        // Видимую поверхность можно нажать и без автоповорота.
+        if (s === 110) {
+          rig.focus('drive')
+          orbit.dispatchEvent({ type: 'start' })
+          camera.position.set(-4.3, orbit.target.y + 0.66, 18)
+          orbit.update()
+          orbit.dispatchEvent({ type: 'end' })
+        }
         if (
           rect &&
           rect.x >= 0 &&

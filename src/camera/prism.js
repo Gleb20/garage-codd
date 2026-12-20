@@ -77,6 +77,7 @@ export function projectView(camera, orbit, sim, ctrl, scene, getSize, invalidate
         start: camera.position.clone(),
         gaze: camera.quaternion.clone(),
         fov: camera.fov,
+        horizontal: camera.view.offsetX / camera.view.fullWidth,
         offset: camera.view.offsetY / camera.view.fullHeight,
         center: cameraAnchors(sim.road).prismatron,
         time: 0,
@@ -117,7 +118,14 @@ export function projectView(camera, orbit, sim, ctrl, scene, getSize, invalidate
     camera.quaternion.slerp(gaze, 1 - smoothstep(u, 0, 0.62))
     camera.fov = lerp(fov, finalFov, u)
     const shift = lerp(offset, (bottom - top) / (2 * height), u)
-    camera.setViewOffset(width, height, 0, height * shift, width, height)
+    camera.setViewOffset(
+      width,
+      height,
+      width * flight.horizontal * (1 - u),
+      height * shift,
+      width,
+      height,
+    )
     scene.billboard.update(camera, prism)
     if (back && !time) {
       orbit.enabled = flight.enabled

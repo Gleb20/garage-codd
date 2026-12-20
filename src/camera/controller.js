@@ -1,16 +1,17 @@
 import { roadState } from '../simulation/journey.ts'
-import { pairSight, roadSight } from './roadSight.ts'
+import { pairSight, roadEye, roadSight } from './roadSight.ts'
 import { bridge } from '../world/river.ts'
 import { boatView, inCabin, narrowRiverView, riverEye } from './boat.ts'
 import { cycleArrival } from './cycle.ts'
 import { wheelCamera } from './intro.js'
-import { frameView, maxDriveRadius } from './views.ts'
+import { frameView } from './views.ts'
 import { liftView, ridingView } from './transfer.ts'
-import { site } from '../simulation/prism.ts'
-import { block, relativeZ } from '../world/ring.ts'
+import { cinemaProfile, idleSeconds, joinSeconds, period } from './cinema.ts'
 import { Vector3, CatmullRomCurve3, Euler, Spherical, MathUtils } from 'three'
 
 const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))
+const tangent = (fov) => Math.tan(MathUtils.degToRad(fov) / 2)
+const field = (fov, scale) => MathUtils.radToDeg(2 * Math.atan(tangent(fov) * scale))
 export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   const sight = roadSight(camera)
   const startupRoad = roadState(0, false)
@@ -27,7 +28,18 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     pairScale = 1,
     raise = 0,
     follow = false,
-    clock = 0
+    profile = cinemaProfile(cameras),
+    clock = 0,
+    entering = 0,
+    approachingPier = false,
+    lastRoad,
+    manual = false,
+    held = false,
+    idle = 0,
+    joining,
+    lens = 1,
+    shiftX = 0,
+    originalField
   // Orbit controls turn around the exterior. In the cabin keep the eye fixed
   // between the front seats and allow the passenger to look around instead.
   const canvas = ctrl.domElement
@@ -68,15 +80,30 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   canvas.addEventListener('pointerup', release)
   canvas.addEventListener('pointercancel', release)
   const orient = () => new Spherical().setFromVector3(camera.position.clone().sub(ctrl.target))
-  function place(theta, phi, radius, target, fov, shift) {
+  function place(theta, phi, radius, target, fov, shift, horizontal = 0) {
     camera.fov = fov
-    camera.setViewOffset(size.width, size.height, 0, size.height * shift, size.width, size.height)
+    camera.setViewOffset(
+      size.width,
+      size.height,
+      size.width * horizontal,
+      size.height * shift,
+      size.width,
+      size.height,
+    )
     ctrl.target.copy(target)
     camera.position.setFromSpherical(new Spherical(radius, phi, theta)).add(target)
     ctrl.update()
   }
   function focus(name, instant = false, seconds) {
     const previousBlend = sightBlend
+    const horizontal = camera.view?.offsetX / camera.view?.fullWidth || 0
+    restoreField()
+    const previousLens = lens
+    shiftX = 0
+    lens = 1
+    joining = undefined
+    manual = false
+    idle = 0
     const unobstructed =
       name === 'lift' ||
       name === 'exchange' ||
@@ -108,6 +135,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     tracking = false
     follow = false
     clock = 0
+    entering = 0
 
     awaitingCard = !opening && (inside || cameras[name]?.height > 0)
     const from = orient(),
@@ -129,7 +157,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     const tangent = arrival || (cycle && (name === 'drive' || name === 'lift'))
     const initialHeading = tangent ? heading : 0
     let to = resolve()
-    let prevFov = camera.fov
+    let prevFov = field(camera.fov, previousLens)
     let prevShift = camera.view?.offsetY / camera.view?.fullHeight || 0
     let az = wrap(to.azimuth + initialHeading - from.theta)
     const duration =
@@ -271,6 +299,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
           start.clone().lerp(end, t),
           field,
           shift,
+          horizontal * (1 - t),
         )
       if (u === 1 && wheelhouse) {
         seated = true
@@ -289,9 +318,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         if (arrival) arrivalView = to
         tracking = name === 'merge' || name === 'depart'
         flight = null
-        follow = afloat
-          ? name === 'drive'
-          : tangent || ((name === 'drive' || name === 'return') && !motion.matches)
+        follow = tangent || name === 'drive' || name === 'return'
         ctrl.minDistance = inside ? 0.36 : 0.52
       }
     }
@@ -317,12 +344,20 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   ctrl.zoomSpeed = 0.8
   const stop = () => {
     if (exchanging || !ctrl.enabled) return
+    held = true
+    manual = current === 'drive' || current === 'return'
+    joining = undefined
+    idle = 0
     flight = null
     awaitingCard = false
     follow = false
     tracking = false
   }
+  function end() {
+    held = false
+  }
   ctrl.addEventListener('start', stop)
+  ctrl.addEventListener('end', end)
   function vehicle(len, h, views, riding = false, rotation = 0, water = false) {
     if (!water) wheelhouseEye = false
     afloat = water
@@ -332,9 +367,128 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     length = len
     cycle = riding
     heading = rotation
-    if (views) cameras = views
+    if (views) {
+      cameras = views
+      profile = cinemaProfile(views)
+    }
     scale = Math.max(len / 5.31, h / 2.26, 0.84)
     raise = (h - 2.12) * 0.51
+  }
+  // Поправка кадра применяется к уже ограниченной орбите. При жесте
+  // сохраняем её без автоматического вписывания, чтобы не отменять зум.
+  function restoreField() {
+    if (originalField !== undefined) {
+      camera.fov = originalField
+      originalField = undefined
+    }
+  }
+  function showField() {
+    if (lens === 1 && !shiftX) return
+    originalField = camera.fov
+    camera.fov = field(camera.fov, lens)
+    camera.setViewOffset(
+      size.width,
+      size.height,
+      shiftX * size.width,
+      camera.view.offsetY,
+      size.width,
+      size.height,
+    )
+  }
+
+  function constrain(road) {
+    if (afloat && road && !wheelhouseEye) {
+      riverEye(camera.position, road.x, bridge.s - road.s, true)
+      camera.lookAt(ctrl.target)
+    }
+    if (road && !cycle && !afloat && !seated && sightBlend && !(leavingCabin && flight))
+      sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend)
+  }
+
+  function cinema(dt, road, shownAngle, shownField) {
+    const yaw = cycle || afloat ? heading : 0
+    const base = afloat ? boatView('drive', cameras, size, 0).azimuth : cameras.drive.azimuth
+    if (manual) {
+      idle += dt
+      if (idle <= idleSeconds) return
+      dt = idle - idleSeconds
+      const pose = orient()
+      entering = period
+      clock = profile.phase(shownAngle - yaw, base, size.width / size.height, road)
+      joining = {
+        pose,
+        fov: camera.fov,
+        target: ctrl.target.clone(),
+        time: 0,
+        span: tangent(shownField),
+        shiftX,
+      }
+      manual = false
+      follow = true
+    }
+    const start = joining
+    if (start) {
+      // Интеграл разгона до скорости проезда. В конце совпадают и
+      // положение, и скорость. Время сверх стыка не теряется.
+      const advance = (time) => {
+        const u = Math.min(1, time / joinSeconds)
+        return joinSeconds * u ** 3 * (1 - u * 0.5) + Math.max(0, time - joinSeconds)
+      }
+      clock += advance(start.time + dt) - advance(start.time)
+      start.time += dt
+      if (start.time >= joinSeconds) joining = undefined
+    } else {
+      clock += dt
+      entering = Math.min(period, entering + dt)
+    }
+    clock %= period
+    const view = afloat
+      ? boatView('drive', cameras, size, yaw, undefined, riverX)
+      : cycle
+        ? ridingView(size, cameras, 'drive')
+        : frameView(current, cameras, size, scale, raise)
+    const shot = profile.shot(clock, base, size.width / size.height, road)
+    const t = MathUtils.smootherstep(start ? start.time : entering, 0, joinSeconds)
+    // У длинного кузова при наезде от обочины сначала проходим через
+    // фронтальную ось, иначе ограничитель развернёт камеру назад.
+    const dolly = start || cycle || afloat ? t : MathUtils.smootherstep(entering, 4.5, 10)
+    const from = start?.pose
+    const az = shot.azimuth + yaw
+    const target = new Vector3(0, view.target.y, 0)
+    const phi = MathUtils.lerp(
+      from?.phi ?? Math.PI / 2 - view.elevation,
+      Math.PI / 2 - shot.elevation,
+      dolly,
+    )
+    const radius = MathUtils.lerp(from?.radius ?? view.radius, shot.radius, dolly)
+    let angle = afloat && !start ? az + wrap(view.azimuth - base - yaw) * (1 - t) : az
+    let destination
+    if (start && t < 1) {
+      // Считаем поле зрения у движущегося конечного плана. В ручном
+      // крупном плане вершины кузова могут быть за объективом.
+      camera.position
+        .setFromSphericalCoords(shot.radius, Math.PI / 2 - shot.elevation, az)
+        .add(target)
+      if (afloat) riverEye(camera.position, road.x, bridge.s - road.s, true)
+      else if (!cycle) roadEye(camera.position, road, length, vehicleHeight)
+      camera.lookAt(target)
+      destination = profile.frame(camera, yaw)
+      angle = profile.orbitAngle(
+        Math.atan2(camera.position.x, camera.position.z),
+        radius,
+        phi,
+        road,
+      )
+    }
+    place(
+      angle,
+      phi,
+      radius,
+      (start?.target ?? view.target).clone().lerp(target, t),
+      MathUtils.lerp(start?.fov ?? view.fov, view.fov, t),
+      view.offset,
+    )
+    return { t, yaw, start, destination }
   }
   if (dimensions) vehicle(dimensions.length, dimensions.height)
   focus('drive', true)
@@ -369,6 +523,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       // Сбрасываем и указатели, уже зажатые при загрузке модели.
       if (active) {
         release()
+        end()
         if (canvas.ownerDocument) ctrl.connect(canvas)
       }
       exchanging = active
@@ -387,10 +542,32 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       size = s
       if (paused) return
       if (aerial) paintFlight()
-      else if (exchanging && flight) flight(0, true)
-      else focus(current, true)
+      else if (exchanging && flight) {
+        // Между кадрами симуляции пересчитываем и защиту объектива.
+        // Иначе в портрете при возврате из салона теряется поправка двора.
+        sight.restore()
+        flight(0, true)
+        constrain(lastRoad)
+      } else if (!flight && (current === 'drive' || current === 'return')) {
+        const offset = camera.view.offsetY / camera.view.fullHeight
+        camera.setViewOffset(
+          size.width,
+          size.height,
+          shiftX * size.width,
+          offset * size.height,
+          size.width,
+          size.height,
+        )
+      } else focus(current, true)
     },
     frame(dt, road) {
+      if ((canvas.ownerDocument ?? globalThis.document)?.hidden) return !!flight
+      lastRoad = road
+      const shownField = camera.fov
+      const shownAngle = manual
+        ? Math.atan2(camera.position.x - ctrl.target.x, camera.position.z - ctrl.target.z)
+        : 0
+      restoreField()
       sight.restore()
       if (aerial) {
         paintFlight()
@@ -401,9 +578,24 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         riverX = road.x
       }
       if (cycle && road) heading += wrap(road.yaw - heading)
-      if (motion.matches && !cycle && !afloat) follow = tracking = false
+      const driving = (current === 'drive' || current === 'return') && road?.mode === 'drive'
+      // При отмене захода на пирс больше не нужно спешить к крупному
+      // плану кормы. Подхватываем показанный ракурс до следующего шага.
+      if (afloat && approachingPier && driving && flight && !exchanging) focus('drive', false, 1.28)
+      approachingPier = afloat && road?.mode === 'enter'
+      let shot
+      if (motion.matches) {
+        tracking = false
+        if ((cycle || afloat) && follow && entering && driving) focus('drive', true)
+      }
       if (flight) flight(dt)
-      else if (afloat && follow) {
+      else if (driving && !exchanging && !motion.matches && !held && (manual || follow)) {
+        shot = cinema(road.speed === 0 ? 0 : dt, road, shownAngle, shownField)
+        if (!shot) ctrl.update()
+      } else if (afloat && follow && entering && road.mode === 'enter' && !motion.matches) {
+        focus('drive', false, 2.5)
+        flight(dt)
+      } else if (afloat && follow) {
         const v = boatView('drive', cameras, size, heading, undefined, road.x)
         place(v.azimuth, Math.PI / 2 - v.elevation, v.radius, v.target, v.fov, v.offset)
       } else if (tracking && road) {
@@ -440,61 +632,17 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
           camera.fov,
           camera.view.offsetY / size.height,
         )
-      } else if (follow) {
-        clock += dt
-        // Open out before the next junction, settle behind the vehicle to
-        // travel under the spans, then drift to the front three-quarter view.
-        const span = block * 2,
-          station = ((road.s % span) + span) % span
-        const wave = (a, b, t) => {
-          const u = MathUtils.clamp((t - a) / (b - a), 0, 1)
-          return u * u * (3 - 2 * u)
-        }
-        const blend = wave(0, 2.4, clock)
-        const facing =
-          (wave(94, 198, station) - wave(407, 477, station) - wave(-25, 45, station) + 1) * blend
-        const crane = (wave(249, 344, station) - wave(352, 405, station)) * blend
-        const theta =
-          2.61 - 2.43 * facing + 0.025 * crane - 0.21 * (1 - Math.cos(clock * 0.55)) * (1 - facing)
-        const lift =
-          0.062 +
-          0.045 * (1 - Math.cos(clock * 0.61)) * (1 - facing) +
-          0.058 * facing +
-          0.261 * crane
-        const radius = Math.min(maxDriveRadius, driveRadius * (1 + 0.19 * facing + 2.55 * crane))
-        const look = new Vector3(
-          -1.55 * crane,
-          0.94 + raise + 0.24 * facing,
-          -0.6 * facing - 4 * crane,
-        )
-        const narrow = size.width < 701 && size.width < size.height
-        // Только один подход за полный круг. Смотрим поверх машины вправо к щиту.
-        const ahead = relativeZ(site.s, road.s)
-        const pass = wave(0, 2.4, clock) * wave(-31, 21, ahead) * (1 - wave(110, 169, ahead))
-        const angle = -Math.atan2(site.x - road.x, Math.max(15, ahead)) + (narrow ? 0.105 : 0.29)
-        const shift = (narrow ? 0.055 : 0.051) - 0.095 * facing - 0.09 * crane
-        const yaw = MathUtils.lerp(theta, angle, pass)
-        const distance = MathUtils.lerp(radius, Math.min(37, driveRadius * 1.37), pass)
-        // Длинный MAN проходит под порталом позже машины. Удерживаем объектив ниже балки.
-        const portal = ahead + 5 + distance * Math.cos(yaw)
-        const under = 1 - wave(5, 28, Math.abs(portal))
-        const rise = MathUtils.lerp(lift, 0.045, pass)
-        const low = Math.min(rise, Math.atan2(5.2 - look.y, distance))
-        place(
-          yaw,
-          Math.PI / 2 - MathUtils.lerp(rise, low, under),
-          distance,
-          look,
-          narrow ? 54 : 35.8 + 7.5 * crane,
-          MathUtils.lerp(shift, narrow ? -0.1 : -0.172, pass),
-        )
       } else if (!seated) ctrl.update()
-      if (afloat && road && !wheelhouseEye) {
-        riverEye(camera.position, road.x, bridge.s - road.s, true)
-        camera.lookAt(ctrl.target)
+      constrain(road)
+      if (shot) {
+        const { t, yaw, start } = shot
+        const frame = shot.destination ?? profile.frame(camera, yaw)
+        const span = tangent(camera.fov)
+        const first = start?.span ?? span
+        lens = (first * (frame.tan / first) ** t) / span
+        shiftX = MathUtils.lerp(start?.shiftX ?? 0, frame.shiftX, t)
       }
-      if (road && !cycle && !afloat && !seated && sightBlend && !(leavingCabin && flight))
-        sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend)
+      showField()
       return !!flight
     },
     dispose() {
@@ -503,6 +651,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       canvas.removeEventListener('pointerup', release)
       canvas.removeEventListener('pointercancel', release)
       ctrl.removeEventListener('start', stop)
+      ctrl.removeEventListener('end', end)
       ctrl.dispose()
     },
   }
