@@ -14,7 +14,6 @@ import { route } from '../world/route'
 import { lighting } from './lighting.js'
 import { vehicleById } from '../vehicles/registry.ts'
 import { inspectionMaps } from './inspectionMaps.ts'
-import { drivePoer } from '../vehicles/poer/maps.ts'
 import { prepareVehicle } from './prepareVehicle.ts'
 import { fleetSession } from '../vehicles/session.ts'
 import { wheelIntro } from '../camera/intro.js'
@@ -99,8 +98,8 @@ export default function Studio({
         loadFleet(model, () => new T.TextureLoader().loadAsync(wake), undefined, mark),
       mount: (car) => {
         const rig = mountVehicle(car, parent, roadScene, mirror, shadow, light)
-        if (car.definition.model === drivePoer) {
-          const inspect = inspectionMaps(car.group, gl, invalidate)
+        if (car.definition.inspectionMaps) {
+          const inspect = inspectionMaps(car.group, car.definition.inspectionMaps, gl, invalidate)
           return {
             ...rig,
             inspect,
@@ -411,8 +410,9 @@ export default function Studio({
     if (state.current.projects.frame(dt)) return
     const { intro } = state.current
     if (intro) dt = intro.step(dt)
-    fleet.vehicles.poer?.inspect?.(!pending && request.id === 'poer' && request.park)
     const previous = sim.current
+    if (previous !== request.id) fleet.vehicles[previous]?.inspect?.(false)
+    fleet.vehicles[request.id]?.inspect?.(!pending && request.park)
     const moving = sim.frame(dt, request, active)
     if (last.current && last.current.mode !== sim.mode) last.current = null
     if (previous !== sim.current) {

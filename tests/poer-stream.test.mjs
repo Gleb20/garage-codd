@@ -88,7 +88,7 @@ function session(t) {
       uploads.push([frames, map.image.width])
     },
   }
-  const request = inspectionMaps(group, gl, () => draws++)
+  const request = inspectionMaps(group, details, gl, () => draws++)
   replace('createImageBitmap', async (size) => {
     const bitmap = image(size)
     images.push(bitmap)

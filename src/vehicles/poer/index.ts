@@ -9,7 +9,7 @@ import {
   TrafficCone,
   Ruler,
 } from 'lucide-react'
-import { drivePoer } from './maps.ts'
+import { details, drivePoer } from './maps.ts'
 import { views } from './views.ts'
 import { tourCues } from './tour.ts'
 import { fourWheels } from '../wheels.ts'
@@ -22,6 +22,7 @@ export const poer = {
   service: 'Дорожный патруль',
   shortName: 'Poer',
   model: import.meta.env?.PROD ? drivePoer : 'Poer.glb',
+  inspectionMaps: import.meta.env?.PROD ? details : undefined,
   route: 'road',
   dimensions: { length: 5.31, width: 2.05, height: 2.12 },
   chassis: { wheelbase: 3.14, pivots: fourWheels, radius: 0.386 },

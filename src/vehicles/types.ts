@@ -47,12 +47,15 @@ export type Tour = {
 }
 export type Selection = { name: string; active: EquipmentState }
 
+export type InspectionMaps = Record<string, { path: string; size: number; preview: number }>
+
 export interface VehicleDefinition {
   id: string
   title: string
   service: string
   shortName: string
   model: string
+  inspectionMaps?: InspectionMaps
   route: 'road' | 'cycle' | 'water'
   dimensions: { length: number; width: number; height: number }
   chassis: Chassis

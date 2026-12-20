@@ -1,6 +1,6 @@
 import type { Group, Mesh, MeshStandardMaterial, Texture, WebGLRenderer } from 'three'
 import { asset } from '../shared/assets.ts'
-import { details } from '../vehicles/poer/maps.ts'
+import type { InspectionMaps } from '../vehicles/types.ts'
 
 async function decode(blob: Blob) {
   if (typeof createImageBitmap === 'function')
@@ -24,6 +24,7 @@ function close(image: ImageData) {
 // и клоны материала. Уменьшенные карты остаются рабочими до декодирования.
 export function inspectionMaps(
   group: Group,
+  details: InspectionMaps,
   gl: Pick<WebGLRenderer, 'initTexture'>,
   invalidate: () => void,
 ) {
