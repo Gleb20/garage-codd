@@ -9,19 +9,19 @@ export function urban(g, title) {
     const a = row * 0.109
     for (let col = -17; col <= 17; col++) {
       const b = col * 0.088
-      const x = 828 + 328 * Math.cos(a) * Math.sin(b),
+      const x = 845 + 305 * Math.cos(a) * Math.sin(b),
         y = 285 + 297 * Math.sin(a)
       const size = 2 + 5 * Math.cos(a) * Math.cos(b)
       box(g, '#5e5e85', x, y, size, size)
     }
   }
   g.save()
-  g.translate(794, 322)
-  const point = (x, y) => [38 * (x - y), 19 * (x + y)]
+  g.translate(815, 323)
+  const point = (x, y) => [34 * (x - y), 18 * (x + y)]
   const path = (...pts) => 'M' + pts.map(([x, y]) => point(x, y).join(' ')).join('L')
   shape(g, '#29224f', path([-4, -4], [4, -4], [4, 4], [-4, 4]))
   for (let i = -4; i <= 4; i++) line(g, '#7569b5', 2, path([i, -4], [i, 4]) + path([-4, i], [4, i]))
-  line(g, lime, 14, path([-4, 2], [-1, 2], [-1, 1], [2, 1], [2, -3], [4, -3]))
+  line(g, lime, 14, path([-3, 2], [-1, 2], [-1, 1], [2, 1], [2, -3], [4, -3]))
   // Высоты столбцов условные, без привязки к показателям конкретного города.
   for (const [x, y, h, accent] of [
     [-3, -1, 96],
@@ -31,9 +31,9 @@ export function urban(g, title) {
     [0, 0, 89],
     [1, -1, 163, 1],
     [3, 0, 97],
-    [0, 3, 44],
-    [1, 3, 82],
-    [3, 2, 43],
+    [1, 3.2, 44],
+    [0, 3.2, 82],
+    [3.3, 2.4, 43],
   ]) {
     g.save()
     g.translate(...point(x, y))
@@ -53,10 +53,10 @@ export function urban(g, title) {
     oval(g, '#10101e', u, v, 9, 5)
   }
   g.restore()
-  const [a, b, c] = title.split(' ')
-  type(g, a, '#eaeaff', 45, 156, 382, 141)
-  type(g, b, '#eaeaff', 41, 283, 556, 135)
-  type(g, c, lime, 45, 437, 314, 154)
+  const [city, transport, data] = title.split(' ')
+  type(g, city, '#eaeaff', 45, 156, 382, 141)
+  type(g, transport, '#eaeaff', 41, 283, 536, 135)
+  type(g, data, lime, 45, 437, 314, 154)
   box(g, violet, 386, 392, 46, 46)
 }
 
@@ -89,7 +89,7 @@ export function metro(g, title) {
     g.restore()
   }
   g.restore()
-  box(g, gradient(g, 460, 0, 727, 0, '#12202d', '#11263300'), 457, -10, 270, 520)
+  box(g, gradient(g, 460, 0, 727, 0, '#12202d', '#11263300'), 445, -10, 282, 520)
   // Два контура. Узлы распределены вдоль бирюзовой петли.
   const path = 'M742 93C938 -103 1061 265 816 442C705 526 461 325 579 163C615 114 690 134 742 93Z'
   const heart = 'M757 171C909 45 996 244 758 384C520 244 607 45 757 171Z'
@@ -113,5 +113,5 @@ export function metro(g, title) {
   }
   const [online, bkl] = title.split('-')
   type(g, online, '#ebffff', 45, 191, 442, 134)
-  type(g, bkl, ice, 47, 384, 420, 239, -0.06)
+  type(g, bkl, ice, 47, 384, 423, 230, 0.025)
 }

@@ -1,21 +1,20 @@
 import { box, gradient, line, oval, paper, shape, type } from './print.js'
 
 export function codd(g, title) {
-  paper(g, gradient(g, 0, 50, 900, 450, '#24453c', '#479841', '#98db5f'))
+  paper(g, gradient(g, 0, 50, 900, 450, '#163c39', '#327539', '#98db5f'))
   const ash = '#232638',
     lime = '#bcfb71'
-  // Эстакада переходит в три наклонные фирменные полосы.
-  shape(g, '#244330', 'M-20 435Q370 445 659 219L875 240L491 518H-20Z')
-  shape(g, ash, 'M-20 421Q408 463 656 217H899L521 518H-20Z')
-  line(g, '#f1ffe3', 6, 'M-20 422Q417 464 656 217')
+  // Дуга магистрали под знаком ЦОДД.
+  shape(g, ash, 'M-20 411Q572 444 698 278H899L489 532H-20Z')
+  line(g, '#f1ffe3', 6, 'M-20 411Q572 444 698 278')
   g.setLineDash([66, 31])
-  line(g, '#ddf5cf', 8, 'M160 497Q453 462 683 236')
-  line(g, '#ddf5cf', 10, 'M376 522Q511 469 723 245')
+  line(g, '#ddf5cf', 8, 'M-20 482Q498 475 685 323')
+  line(g, '#ddf5cf', 10, 'M256 522Q526 472 687 365')
   g.setLineDash([])
   for (let i = 0; i < 3; i++) shape(g, lime, `M${39 + i * 69} 154l74 -96h48l-74 96Z`)
   const [site, brand] = title.split(' ')
   type(g, site, '#e8f4e3', 318, 154, 229, 111)
-  type(g, brand, '#f1faea', 44, 340, 505, 195, -0.06)
+  type(g, brand, '#f1faea', 44, 334, 505, 187, 0.038)
   // Корпус светофора в сильном ракурсе. Горит нижний сигнал.
   g.save()
   g.translate(779, 283)
@@ -40,6 +39,8 @@ export function codd(g, title) {
       for (let y = -8; y < 9; y++)
         for (let x = -8; x < 9; x++) oval(g, '#d6ff96', x * 14 + (y % 2) * 7, y * 14, 4)
       g.restore()
+    } else {
+      for (let i = 0; i < 5; i++) oval(g, i % 2 ? '#473c37' : '#593f30', 0, 0, 96 - i * 9)
     }
     shape(
       g,
@@ -57,23 +58,23 @@ export function cycle(g, title) {
     yellow = '#d6e400',
     paperWhite = '#ffffe1'
   paper(g, yellow)
-  const bend = 'M-50 501Q1050 434 757 275C553 164 560 47 995 -55'
+  const bend = 'M-50 510Q1015 448 807 256C618 102 571 49 995 -55'
   line(g, '#a5bf00', 219, bend)
   line(g, '#f1f5a6', 166, bend)
   g.setLineDash([39, 22])
   line(g, '#fffef1', 8, bend)
   g.setLineDash([])
   for (const [x, y] of [
-    [290, 461],
-    [569, 88],
+    [290, 475],
+    [615, 83],
   ]) {
     oval(g, paperWhite, x, y, 27)
     oval(g, ink, x, y, 17)
     oval(g, yellow, x, y, 9)
   }
-  const [a, b] = title.split(' ')
-  type(g, a, ink, 40, 198, 488, 127)
-  type(g, b, ink, 42, 331, 428, 153)
+  const [green, ring] = title.split(' ')
+  type(g, green, ink, 40, 198, 488, 127)
+  type(g, ring, ink, 42, 331, 428, 153)
   // Велосипедист наклонён вперёд, заднее колесо входит в изгиб маршрута.
   g.save()
   g.translate(727, 347)
@@ -98,11 +99,14 @@ export function cycle(g, title) {
   line(g, ink, 47, 'M-32 -170L56 -129L20 -37')
   line(g, paperWhite, 28, 'M21 -44L58 -32')
   shape(g, ink, 'M-74 -173Q-62 -228 34 -270L69 -202L-18 -143Z')
-  shape(g, paperWhite, 'M-70 -188Q-37 -257 45 -273L68 -204L-28 -159Z')
+  line(g, ink, 26, 'M43 -244L81 -250')
+  shape(g, '#008465', 'M-70 -188Q-37 -257 45 -273L68 -204L-28 -159Z')
+  shape(g, paperWhite, 'M-55 -213Q-21 -258 33 -270L54 -243Q-4 -224 -38 -195Z')
   line(g, ink, 29, 'M36 -224L62 -163L135 -137')
-  line(g, paperWhite, 45, 'M29 -244L46 -202')
-  oval(g, ink, 90, -244, 38, 44)
+  line(g, '#008465', 45, 'M29 -244L46 -202')
+  line(g, paperWhite, 10, 'M30 -195L60 -209')
+  shape(g, ink, 'M54 -270L122 -270L136 -224L123 -223Q117 -182 69 -208L54 -225Z')
   shape(g, ink, 'M42 -262Q86 -334 144 -253L81 -259L59 -225Z')
-  line(g, paperWhite, 7, 'M81 -283L87 -277M100 -280L105 -274M101 -238H129')
+  line(g, paperWhite, 7, 'M81 -283L87 -277M100 -280L105 -274M90 -242H129')
   g.restore()
 }

@@ -2,7 +2,7 @@ import { box, gradient, line, oval, paper, shape, type } from './print.js'
 
 export function electric(g, title) {
   paper(g, gradient(g, 0, 85, 0, 410, '#070917', '#102552', '#476eca', '#121a3b'))
-  type(g, title.toUpperCase(), '#e8f4ff', 40, 141, 920, 132)
+  type(g, title.toUpperCase(), '#e8f4ff', 40, 135, 920, 126)
   // Панорамное остекление и световой пояс круглого павильона.
   box(g, '#0e2249', 726, 215, 320, 113)
   for (let i = 0; i < 14; i++) {
@@ -73,7 +73,7 @@ export function electric(g, title) {
 
 export function river(g, title) {
   paper(g, gradient(g, 0, 92, 0, 367, '#101941', '#483777', '#ba618d', '#ffb18d'))
-  type(g, title, '#f4f0ff', 39, 131, 921, 128)
+  type(g, title, '#f4f0ff', 39, 123, 921, 121)
   oval(g, '#ffd3a4', 752, 290, 104)
   // Высотка и арочный пролёт над рекой.
   for (let i = 0; i < 29; i++) box(g, '#804b83', i * 38 - 22, 266 + ((i * 23) % 32), 37, 77)
@@ -82,29 +82,42 @@ export function river(g, title) {
   shape(
     g,
     navy,
-    'M587 332V273H621V241H634V214H649V184H661L668 143L675 184H687V214H701V241H714V273H747V334Z',
+    'M587 332V273H621V241H634V214H649V184H661L668 162L675 184H687V214H701V241H714V273H747V334Z',
   )
   for (let i = -5; i <= 5; i++) {
     const h = 195 + Math.abs(i) * 21
     box(g, i % 2 ? gold : '#995b91', 666 + i * 13, h, 4, 319 - h)
   }
-  shape(g, navy, 'M-20 317H1020V369H-20Z')
-  box(g, gradient(g, 0, 335, 0, 494, '#9f5296', '#303170', '#0d1841'), -20, 335, 1040, 180)
-  for (let i = 0; i < 20; i++) {
+  shape(g, navy, 'M-20 317H1020V354H-20Z')
+  box(g, gradient(g, 0, 346, 0, 494, '#9f5296', '#303170', '#0d1841'), -20, 346, 1040, 180)
+  for (let i = 0; i < 14; i++) {
     const w = 157 - i * 6
-    box(g, i % 3 ? '#e98495' : '#ffa585', 746 - w / 2 + 21 * Math.sin(i * 37), 339 + i * 8, w, 4, 2)
+    box(
+      g,
+      i % 3 ? '#e9849555' : '#ffa58566',
+      746 - w / 2 + 21 * Math.sin(i * 37),
+      349 + i * 9,
+      w,
+      4,
+      2,
+    )
   }
   line(g, navy, 14, 'M107 340Q324 105 552 340')
   for (let x = 149; x < 539; x += 24)
     line(g, navy, 4, `M${x} 321V${224 + 0.00235 * (x - 327) ** 2}`)
+  for (let i = 0; i < 14; i++) {
+    const x = i * 78
+    line(g, navy, 3, `M${x} 317v-27h12`)
+    oval(g, gold, x + 12, 291, 5, 3)
+  }
   line(g, gold, 5, 'M-20 317H1020')
   for (let i = 0; i < 4; i++)
     shape(g, navy, `M${i * 320 - 120} 351q160 -52 320 0v34q-160 -90 -320 0Z`)
   // Аудиодорожка вписана в линию набережной.
   const wave = gradient(g, 0, 0, 1000, 0, '#7fdfff', '#edbfff', '#ffeff6', '#91dcff')
   for (let i = 0; i < 81; i++) {
-    const amp = 54 + 32 * Math.sin(i * 0.22)
+    const amp = 43 + 22 * Math.sin(i * 0.22)
     const h = 9 + amp * (1 + Math.cos(i * 0.53)) * Math.abs(Math.sin(i * 1.1))
-    box(g, wave, 17 + i * 12, 411 - h / 2, 7, h, 4)
+    box(g, wave, 17 + i * 12, 421 - h / 2, 8, h, 4)
   }
 }

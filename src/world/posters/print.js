@@ -24,13 +24,14 @@ export function oval(g, color, x, y, w, h = w) {
   g.fill()
 }
 export function box(g, color, x, y, w, h, r = 0) {
+  g.fillStyle = color
+  if (!r) return g.fillRect(x, y, w, h)
   g.beginPath()
   g.roundRect(x, y, w, h, r)
-  g.fillStyle = color
   g.fill()
 }
 // Ширина строки фиксирована и при подстановке системного шрифта на телефоне.
-export function type(g, text, color, x, y, width, size, spacing = -0.045) {
+export function type(g, text, color, x, y, width, size, spacing = -0.018) {
   g.save()
   g.font = '900 ' + size + 'px Arial, sans-serif'
   g.letterSpacing = size * spacing + 'px'

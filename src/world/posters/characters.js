@@ -12,7 +12,7 @@ export function kids(g, title) {
   const ink = '#102065',
     yellow = '#ffdf40',
     red = '#f32743'
-  paper(g, gradient(g, 300, 0, 480, 500, '#3f51e0', '#18a8ff', '#7bf3ff'))
+  paper(g, gradient(g, 300, 0, 480, 500, '#443acf', '#007ddf', '#7bf3ff'))
   for (let i = 0; i < 11; i++) {
     const x = i * 102 - 41,
       y = 330 + ((i * 29) % 80)
@@ -23,10 +23,10 @@ export function kids(g, title) {
   shape(g, red, 'M775 330Q624 344 386 512H719Z')
   shape(g, '#ac1951', 'M775 355Q663 402 578 512H704Z')
   const [city, transport, children] = title.split(' ')
-  type(g, city, '#fff9e7', 44, 141, 552, 105)
-  type(g, transport, '#fff9e7', 46, 245, 502, 116)
+  type(g, city, '#fff9e7', 44, 135, 541, 105)
+  type(g, transport, '#fff9e7', 46, 237, 495, 116)
   g.save()
-  g.translate(28, 298)
+  g.translate(34, 309)
   g.rotate(-0.07)
   box(g, '#962965', 0, 10, 494, 164, 50)
   box(g, red, 0, 0, 494, 162, 50)
@@ -63,9 +63,9 @@ export function kids(g, title) {
   box(g, '#ff9280', -224, -93, 13, 39, 7)
   g.restore()
   for (const [x, y, r] of [
-    [612, 70, 30],
+    [639, 73, 31],
     [568, 281, 36],
-    [954, 96, 23],
+    [945, 127, 21],
     [521, 453, 21],
   ])
     flash(g, yellow, x, y, r)
@@ -77,8 +77,8 @@ export function stars(g, title) {
     skin = '#ffad9e',
     blue = '#4559cf',
     white = '#ffefea'
-  paper(g, '#eddfe2')
-  shape(g, red, 'M405 520L661 -20L831 228L996 -20H1030V520H929V289L831 447L692 267L582 520Z')
+  paper(g, '#e1dbe2')
+  shape(g, red, 'M405 520L655 18L807 196L976 6H1030V520H929V289L831 447L692 267L582 520Z')
   const cut = title.indexOf(' ')
   type(g, title.slice(0, cut), ink, 43, 199, 474, 147)
   type(g, title.slice(cut + 1), red, 44, 327, 437, 137)
@@ -112,16 +112,16 @@ export function stars(g, title) {
     'M555 518L602 350L694 302L731 387L681 371L741 514M814 291L885 309L818 377L851 395L742 513Z',
   )
   line(g, ink, 4, 'M631 508L641 445M944 514L891 392M741 514L732 392')
-  shape(g, ink, 'M352 514L527 351L569 395L465 516Z')
-  shape(g, skin, 'M475 510L507 424Q525 369 547 354L583 392L571 432L512 510Z')
-  line(g, ink, 37, 'M449 517L570 335')
-  line(g, white, 9, 'M486 489L576 344')
+  shape(g, '#e34b58', 'M352 514L457 411L531 453L490 516Z')
+  shape(g, skin, 'M450 427L516 364Q539 352 554 377L576 408Q568 451 507 465Z')
+  line(g, ink, 37, 'M443 526L570 335')
+  line(g, white, 9, 'M478 479L557 363')
   oval(g, ink, 567, 324, 49)
   line(g, white, 5, 'M527 318L589 362')
   g.lineCap = 'round'
   for (let i = 0; i < 4; i++) line(g, skin, 17, `M${522 - i * 9} ${378 + i * 16}l39 22`)
   flash(g, white, 903, 213, 56)
-  flash(g, red, 496, 75, 37)
+  flash(g, red, 489, 62, 33)
   flash(g, white, 940, 132, 18)
   flash(g, red, 119, 427, 51)
 }
