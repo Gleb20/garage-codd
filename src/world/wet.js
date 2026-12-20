@@ -1,5 +1,5 @@
-// Тот же слой асфальта и та же карта нормалей. Плёнка воды сначала
-// заполняет углубления, затем сглаживает зерно. Газон остаётся матовым.
+// Карты нормалей и шероховатости асфальта задают рельеф водяной плёнки.
+// Один отражённый луч на фрагмент для опор, фар и габаритов.
 export function wetSurface(shader, lamps, mask, vehicles = false) {
   shader.uniforms.nearest = lamps
   shader.fragmentShader =
@@ -7,13 +7,11 @@ export function wetSurface(shader, lamps, mask, vehicles = false) {
     uniform float wet;
     uniform vec4 nearest[6];
 
-    // Блик от зеркального источника под дорогой. Ширина растёт
-    // вдоль направления взгляда, амплитуда убывает с расстоянием.
-    float highlight(vec3 eye,vec3 source,float spread) {
+    float highlight(vec3 ray,vec3 source,float spread) {
       vec3 l=normalize(source);
-      float along=dot(l.xz,eye.xz)-eye.y*l.y+1.;
-      float across=eye.x*l.z-eye.z*l.x;
-      float radius=(along*3.1+across*across*63.)*spread;
+      float along=max(0.,1.-dot(l,ray));
+      float across=ray.x*l.z-ray.z*l.x;
+      float radius=(along*5.2+across*across*96.)*spread;
       return 1./((1.+radius)*(1.+radius));
     }
     ` +
@@ -24,18 +22,21 @@ export function wetSurface(shader, lamps, mask, vehicles = false) {
     float film=wet*(${mask});
     if(film>0.){
       float smoothness=film*(1.-.52*smoothstep(.04,.23,grain));
+      // Опорная шероховатость асфальта из зелёного канала ARM — 198/255.
+      float relief=clamp(1.+14.*(.775*roughness-roughnessFactor),.28,1.72);
       diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.38,.44),film);
-      roughnessFactor=mix(roughnessFactor,.115,smoothness);
-      normal=normalize(mix(normal,nonPerturbedNormal,.72*smoothness));
+      roughnessFactor=mix(roughnessFactor,.24-.08*relief,smoothness);
+      normal=normalize(mix(normal,nonPerturbedNormal,.48*smoothness));
       vec3 view=vec3(vec4(vViewPosition,0.)*viewMatrix);
-      vec3 eye=normalize(view);
+      vec3 ray=vec3(vec4(reflect(-normalize(vViewPosition),normal),0.)*viewMatrix);
       vec2 at=(cameraPosition-view).xz;
       vec3 gloss=vec3(0.);
       if(lampsPower>0.){
         for(int i=0;i<6;i++){
           vec4 lamp=nearest[i];
           vec3 toLight=lamp.xyz-vec3(at.x,0.,at.y);
-          gloss+=lampsPower*vec3(1.35,.86,.43)*lamp.w*highlight(eye,toLight,1.3);
+          float decay=lamp.w/(1.+.0018*dot(toLight.xz,toLight.xz));
+          gloss+=lampsPower*vec3(1.35,.86,.43)*decay*highlight(ray,toLight,1.2);
         }
       }
       ${
@@ -45,21 +46,27 @@ export function wetSurface(shader, lamps, mask, vehicles = false) {
         vec4 car=beams[i];
         if(car.w<=0.)break;
         vec2 local=mat2(car.x,car.y,-car.y,car.x)*(at-vec2(lateral[i],car.z));
-        float back=sign(local.y);
         float dist=abs(local.y)-car.w;
-        if(dist>0. && dist<14.){
-          vec3 lamp=back>0.?vec3(1.47,.032,.006):vec3(1.66,1.9,2.45);
+        if(dist>-.25 && dist<18.){
+          bool rear=local.y>0.;
+          vec3 lamp=rear ? vec3(1.35,.032,.006) : vec3(1.64,1.9,2.4);
+          float fade=smoothstep(-.25,rear?1.1:1.75,dist)
+                    *(1.-smoothstep(2.,rear?9.:18.,dist));
+          // У каждой фары свой конус. Сбоку блик гаснет до плоскости бампера.
+          float width=.64+max(0.,dist)*(rear ? .38 : .44);
           for(int k=0;k<2;k++){
-            vec2 diff=vec2((k==0?-1.:1.)*spread[i]-local.x,-back*dist);
+            vec2 diff=vec2((k==0?-1.:1.)*spread[i]-local.x,rear?-dist:dist);
             vec2 offset=mat2(car.x,-car.y,car.y,car.x)*diff;
-            gloss+=headlights*lamp*highlight(eye,vec3(offset.x,.79,offset.y),.85)
-              *smoothstep(0.,.26,dist)*(1.-smoothstep(2.,11.,dist));
+            float slope=diff.x/width;
+            float cone=1./(1.+slope*slope);
+            gloss+=headlights*lamp*highlight(ray,vec3(offset.x,.79,offset.y),.95)
+              *fade*cone*cone;
           }
         }
       }`
           : ''
       }
-      totalEmissiveRadiance+=gloss*smoothness*smoothness*clamp(grain*6.,.2,1.2);
+      totalEmissiveRadiance+=gloss*smoothness*smoothness*relief*clamp(grain*6.,.2,1.2);
     }`,
     )
 }

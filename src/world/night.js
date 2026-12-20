@@ -139,7 +139,7 @@ export function streetLights() {
           const x = p.x + (part === group ? 0 : part.position.x) + 44
           const z = p.z + dz + halfBlock
           const rx = p.y * 1.65,
-            rz = p.y * 2.3
+            rz = p.y * 2.65
           for (let j = Math.max(0, Math.floor(z - rz)); j < Math.min(h, z + rz); j++) {
             for (let i = Math.max(0, Math.floor(x - rx)); i < Math.min(w, x + rx); i++) {
               const r2 = ((i + 0.5 - x) / rx) ** 2 + ((j + 0.5 - z) / rz) ** 2
@@ -217,13 +217,16 @@ uniform vec2 services;
 vec3 lamps(vec2 p,vec4 pose,float width) {
   p.y -= pose.z;
   vec2 local = mat2(pose.x,pose.y,-pose.y,pose.x) * p;
-  float forward = -local.y-pose.w;
-  float behind = local.y-pose.w;
-  float x = abs(local.x)-width;
-  float falloff = smoothstep(-.15,2.4,forward) * (1.-smoothstep(5.,29.,forward));
-  float cone = x / (.48 + .18 * max(forward,0.));
-  float rear = smoothstep(-.24,.35,behind) * exp(-x*x*1.6-max(behind,0.)*1.14);
-  return vec3(1.37,1.58,1.91) * exp(-cone*cone) * falloff
-      + vec3(.51,.012,.003) * rear;
+  float dist = abs(local.y)-pose.w;
+  if(dist<=-.28 || dist>=39.) return vec3(0.);
+  vec2 x = local.x+vec2(-width,width);
+  if(local.y>0.){
+    float rear = smoothstep(-.28,.68,dist) * exp(-max(dist,0.)*1.14);
+    return vec3(.51,.012,.003) * dot(exp(-x*x*1.6),vec2(rear));
+  }
+  float falloff = smoothstep(-.12,3.5,dist) * (1.-smoothstep(9.,39.,dist));
+  vec2 cone = x / (.56 + .135 * max(dist,0.));
+  float beam = dot(exp(-cone*cone),vec2(.5)) * falloff / (1.+.00135*dist*dist);
+  return vec3(1.78,2.05,2.48) * beam;
 }
 `
