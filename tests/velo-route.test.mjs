@@ -33,15 +33,16 @@ test('Велопетля · непрерывные круги, оба повор
     for (const distance of [-12.001, -12, -11.999, 0, 85, 150, 290, 365, cycleLength * 2 + 290]) {
       const { road, step, begin } = cycleJourney(distance)
       const stop = begin()
-      assert.ok(stop >= 4.96 && stop < 14.5)
+      assert.ok(stop >= 4.96 && stop <= 8.96)
       let wheel = 0
       while (road.remaining > 0) {
         const delta = step(dt, base)
-        assert.ok(delta >= -1e-8)
+        assert.ok(delta >= -1e-8 && delta <= 6 * dt + 1e-8)
         wheel += delta
         if (road.elapsed > road.approach)
           near(road.speed, cycleTrip(tripTime - road.remaining + 0.96).speed)
       }
+      near(wheel, 6 * road.approach + 12)
       near(road.travel, wheel)
       near(road.distance, distance + wheel)
       near(road.s, 540)
@@ -262,7 +263,7 @@ for (const width of [320, 390, 1366])
     const drive = target('velo')
     const helmet = new Vector3()
     function check() {
-      helmet.set(0, 1.90, -0.15).project(camera)
+      helmet.set(0, 1.9, -0.15).project(camera)
       assert.ok(Math.abs(helmet.y) < 0.9, 'Шлем, Y = ' + helmet.y)
     }
     for (let i = 0; i < 960 && sim.mode !== 'park'; i++) {
@@ -276,3 +277,74 @@ for (const width of [320, 390, 1366])
       if (i > 20) check()
     }
   })
+
+test('Подача станции · колёса идут по одометру даже при пропуске кадров и повторном выезде', () => {
+  for (let d = -12; d < cycleLength; d += 1.37) {
+    const { road, step, begin } = cycleJourney(d)
+    const stop = begin()
+    assert.ok(stop >= 4.96 && stop <= 8.96)
+    const distance = road.approach * 6 + 12
+    near(step(stop + 0.7, 1.24), distance)
+    assert.equal(road.mode, 'park')
+    near(road.travel, distance)
+    begin()
+    step(6, 1.24)
+    near(road.s, cyclePoint(24).s)
+    near(road.x, cyclePoint(24).x)
+    const again = begin()
+    step(again, 1.24)
+    assert.equal(road.mode, 'park')
+    near(road.travel, distance + 24 + road.approach * 6 + 12)
+    near(road.s, 540)
+    near(road.x, 76)
+  }
+})
+
+for (const width of [320, 390, 844, 1366, 2060])
+  test(
+    'Подача станции · в момент смены участка видны только велосипед и велодорожка · ' + width,
+    (t) => {
+      const { sim, frame, camera, pref, orbit } = setup(t, width)
+      pref.matches = true
+      const drive = target('velo')
+      frame(drive)
+      pref.matches = false
+      frame(drive, (194 - sim.road.distance) / 6)
+      const park = target('velo', true)
+      frame(park, 0)
+      const ray = new Raycaster()
+      const helmet = new Vector3()
+      let switched = false
+      for (let i = 0; i < 600 && sim.mode !== 'park'; i++) {
+        const { x, s, yaw, travel } = sim.road
+        const prior = helmet.clone()
+        frame(park)
+        const road = sim.road
+        helmet
+          .set(0, 1.9, -0.15)
+          .applyAxisAngle(new Vector3(0, 1, 0), road.yaw)
+          .project(camera)
+        assert.ok(road.travel - travel <= 0.100001)
+        if (Math.hypot(x - road.x, s - road.s) > 1) {
+          assert.ok(!switched)
+          switched = true
+          assert.ok(!orbit.enabled)
+          assert.ok(Math.abs(road.yaw - yaw) > 0.1)
+          assert.ok(prior.distanceTo(helmet) < 0.001)
+          near(road.travel - travel, 0.1)
+          for (const x of [-1, 1])
+            for (const y of [-1, 1]) {
+              ray.setFromCamera(new Vector2(x, y), camera)
+              const { origin, direction } = ray.ray
+              assert.ok(direction.y < 0)
+              const p = ray.ray.at(-origin.y / direction.y, new Vector3())
+              p.applyAxisAngle(new Vector3(0, 1, 0), -road.yaw)
+              assert.ok(Math.abs(p.x) < 1.6 && Math.abs(p.z) < 2.5)
+            }
+        }
+      }
+      assert.ok(switched)
+      assert.equal(sim.mode, 'park')
+      assert.ok(orbit.enabled)
+    },
+  )

@@ -163,6 +163,10 @@ test('Gelbert · накат при торможении и первое движ
         start = sim.road.travel
       sim.frame(1 / 60, req, {})
       const delta = sim.road.travel - start
+      if (sim.road.speed === 6) {
+        near(delta, 0.1, 1e-10)
+        near(before - crank.rotation.x, 0.1 / (radius * ratio), 1e-10)
+      }
       if (delta > 0 && sim.road.speed <= 2.6) {
         near(before - crank.rotation.x, park ? 0 : delta / (radius * ratio), 1e-10)
         moved += delta

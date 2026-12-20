@@ -96,8 +96,13 @@ export function traffic(
     status(road.mode)
     if (water(current)) return
     if (isCycle(current)) {
-      if (road.mode === 'enter' && road.remaining < 2.45 && !chasing) {
-        camera.focus('boarding', false, 1.64)
+      const arrival = 'reframe' in road && road.reframe
+      if (
+        road.mode === 'enter' &&
+        !chasing &&
+        (arrival ? road.elapsed >= road.approach : road.remaining < 2.45)
+      ) {
+        camera.focus('boarding', false, arrival ? 3.2 : 1.64)
         chasing = true
       }
       return
@@ -255,6 +260,8 @@ export function traffic(
         chasing = false
         status(road.mode)
         if (water(current)) camera.focus('drive', false, 1.14)
+        else if (cycle && 'reframe' in road && road.reframe)
+          camera.focus('cycleArrival', false, 1.58)
         else if (cycle) camera.focus('drive', false, 1.25)
         else
           camera.focus(

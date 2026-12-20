@@ -1,5 +1,6 @@
 import { bridge } from '../world/river.ts'
 import { boatView, inCabin, narrowRiverView, riverEye } from './boat.ts'
+import { cycleArrival } from './cycle.ts'
 import { wheelCamera } from './intro.js'
 import { frameView, maxDriveRadius } from './views.ts'
 import { liftView, ridingView } from './transfer.ts'
@@ -26,6 +27,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   const canvas = ctrl.domElement
   let exchanging = false
   let aerial,
+    arrivalView,
     length = 5.31,
     cycle = false,
     afloat = false,
@@ -79,7 +81,8 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     if (afloat && !cutaway && canvas.style) canvas.style.opacity = ''
     const inside = name === 'cabin' || door !== undefined
     const exit = leaving ? cameras[current]?.door : undefined
-    ctrl.enabled = name !== 'nose' && !exchanging && !leaving && !inside && !cutaway
+    const arrival = cycle && name === 'cycleArrival'
+    ctrl.enabled = name !== 'nose' && !exchanging && !leaving && !inside && !cutaway && !arrival
     release()
     if (name === 'exchange' || name === 'overtake') pairScale = scale
     const previous = current
@@ -91,15 +94,17 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     awaitingCard = !opening && (inside || cameras[name]?.height > 0)
     const from = orient(),
       start = ctrl.target.clone()
-    const resolve = () =>
-      afloat
+    const resolve = () => {
+      if (arrival) return cycleArrival(size.width / size.height)
+      return afloat
         ? boatView(name, cameras, size, heading, opening, riverX)
         : name === 'lift'
           ? liftView(size, length, cycle)
           : cycle && (name === 'drive' || name === 'home' || name === 'boarding')
             ? ridingView(size, cameras, name)
             : frameView(name, cameras, size, scale, raise, opening)
-    const tangent = cycle && (name === 'drive' || name === 'lift')
+    }
+    const tangent = arrival || (cycle && (name === 'drive' || name === 'lift'))
     const initialHeading = tangent ? heading : 0
     let to = resolve()
     let prevFov = camera.fov
@@ -252,8 +257,9 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         pitch = door === undefined ? -0.372 : -to.elevation
       }
       if (u === 1) {
-        ctrl.enabled = name !== 'nose' && !exchanging && !seated
+        ctrl.enabled = name !== 'nose' && !exchanging && !seated && !arrival
         driveRadius = radius
+        if (arrival) arrivalView = to
         tracking = name === 'merge' || name === 'depart'
         flight = null
         follow = afloat
@@ -385,7 +391,12 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         )
       } else if (cycle && follow) {
         // Только следование за касательной, без автоматического облёта.
-        const view = current === 'lift' ? liftView(size, length, true) : cameras.drive
+        const view =
+          current === 'lift'
+            ? liftView(size, length, true)
+            : current === 'cycleArrival'
+              ? arrivalView
+              : cameras.drive
         place(
           view.azimuth + heading,
           Math.PI / 2 - view.elevation,

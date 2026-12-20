@@ -2,6 +2,20 @@ import { CatmullRomCurve3, MathUtils, Vector3 } from 'three'
 import { cyclePoint, cycleStation } from '../world/cycle.ts'
 import { cycleTrip, tripTime } from '../simulation/cycle.ts'
 
+// В верхнем крупном плане шлем и кисти остаются в кадре. Ограничиваем
+// горизонтальный угол даже на широком экране, чтобы за велосипедом
+// было видно только полотно велодорожки.
+export function cycleArrival(aspect: number) {
+  return {
+    target: new Vector3(0, 1.32, 0),
+    azimuth: Math.PI,
+    elevation: 1.24,
+    radius: 2.26,
+    fov: MathUtils.radToDeg(2 * Math.atan(Math.min(0.43, 0.36 / aspect))),
+    offset: 0.11 * MathUtils.smoothstep(aspect, 0.9, 1.52),
+  }
+}
+
 const { cycle, flight, x: lot } = cycleStation
 const flightTime = 6,
   inspectTime = 4
