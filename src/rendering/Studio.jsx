@@ -7,6 +7,7 @@ import { addAfterEffect, addTail, useFrame, useThree } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import * as T from 'three'
+import { driveResolution } from './resolution.ts'
 import { precipitation } from './rain.js'
 import { reflections } from './reflections'
 import { traffic } from '../simulation/traffic.ts'
@@ -27,6 +28,8 @@ import wake from '../../assets/environment/wake.webp'
 
 export default function Studio({
   splash,
+  limitDpr,
+  steady,
   perf,
   speedRef,
   projectsRef,
@@ -124,6 +127,27 @@ export default function Studio({
     })
     const { vehicles } = fleet
     const sim = traffic(vehicles, initialId, ctrl, notify)
+    const resolution =
+      limitDpr &&
+      driveResolution(matchMedia('(pointer: coarse)').matches, (cap) => {
+        mark('dpr-limit-' + cap)
+        limitDpr(cap)
+      })
+    const previousRotation = camera.quaternion.clone()
+    function quality(ms, driving) {
+      // При резком развороте (около 2 рад/с) заново собираем полное окно.
+      const calm = Math.abs(previousRotation.dot(camera.quaternion)) > 1 - 0.5 * (ms / 1000) ** 2
+      previousRotation.copy(camera.quaternion)
+      const live =
+        driving &&
+        calm &&
+        sim.mode === 'drive' &&
+        sim.road.speed > 0 &&
+        !state.current.intro &&
+        !state.current.projects.paused &&
+        !environment.moving
+      resolution.frame(ms, sim.mode === 'park' ? 'park' : live ? 'drive' : 'hold', devicePixelRatio)
+    }
     let timer,
       deadline = 0
     function cancelRain() {
@@ -174,6 +198,7 @@ export default function Studio({
     }
     // В demand скрытый кадр может оказаться последним запрошенным.
     function resume() {
+      resolution?.pause()
       cancelRain()
       deadline = 0
       if (!document.hidden) invalidate()
@@ -196,6 +221,7 @@ export default function Studio({
     function lost(event) {
       event.preventDefault()
       recovering = true
+      resolution?.pause()
       unwatch?.()
       cancelAnimationFrame(handoff)
       splash.recovering(true)
@@ -288,6 +314,7 @@ export default function Studio({
       state.current = {
         projects,
         openBoard,
+        quality: resolution && quality,
         get intro() {
           return intro
         },
@@ -464,6 +491,8 @@ export default function Studio({
     if (state.current?.intro)
       advance(movie || document.hidden ? 0 : Math.min(0.05, d), request, active)
     else if (!movie && !document.hidden) advance(Math.min(0.09, d), request, active)
+    // d — реальный интервал кадров R3F, до ограничения шага симуляции.
+    state.current?.quality?.(d * 1000, steady)
     const place = hotspotRef.current
     if (!place) return
     const sim = state.current?.sim

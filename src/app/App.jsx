@@ -7,10 +7,14 @@ import { Hotspots } from '../ui/Hotspots.tsx'
 import { Hud } from '../ui/Hud'
 import { createPerf } from './perf.ts'
 import { useGarage } from './useGarage'
+import { fullDpr } from '../rendering/resolution.ts'
 import Studio from '../rendering/Studio'
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('qa')
+// Новый размер буфера пока проверяем отдельно. Отчёт perf сам по себе
+// должен показывать тот же режим, что и обычный просмотр.
+const adaptive = !debug && params.get('quality') === 'adaptive'
 const perf = !debug && params.get('perf') === '1' ? createPerf() : undefined
 
 function Measurements({ controls }) {
@@ -42,6 +46,7 @@ class Boundary extends React.Component {
 }
 export default function App({ splash }) {
   const controls = useGarage(splash.id)
+  const [cap, limitDpr] = React.useState(fullDpr)
   useLayoutEffect(() => {
     if (controls.ok) splash.open()
   }, [controls.ok, splash])
@@ -101,7 +106,7 @@ export default function App({ splash }) {
           <Canvas
             frameloop={debug ? 'always' : 'demand'}
             shadows={{ type: PCFShadowMap }}
-            dpr={[1, 1.6]}
+            dpr={[1, cap]}
             camera={{ fov: 35.8, near: 0.045, far: 420, position: [-6, 3, -7] }}
             gl={{
               alpha: true,
@@ -115,6 +120,14 @@ export default function App({ splash }) {
               <Studio
                 {...{
                   splash,
+                  limitDpr: adaptive ? limitDpr : undefined,
+                  steady:
+                    ok &&
+                    !controls.pending &&
+                    !controls.failure &&
+                    !controls.switching &&
+                    !controls.panel &&
+                    !controls.park,
                   perf,
                   speedRef,
                   projectsRef,
