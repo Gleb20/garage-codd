@@ -12,6 +12,7 @@ import { route } from '../world/route'
 import { lighting } from './lighting.js'
 import { vehicleById } from '../vehicles/registry.ts'
 import { fleetSession } from '../vehicles/session.ts'
+import { wheelIntro } from '../camera/intro.js'
 import { cameraRig } from '../camera/controller'
 import { loadFleet } from '../vehicles/loadFleet.ts'
 import { mountVehicle, shadeFloor } from './vehicleEffects'
@@ -105,6 +106,7 @@ export default function Studio({
     let unwatch, handoff
     function dispose() {
       unwatch?.()
+      state.current?.intro?.dispose()
       cancelAnimationFrame(handoff)
       state.current = undefined
       selectRef.current = null
@@ -143,9 +145,24 @@ export default function Studio({
         projectsRef,
       )
       commandRef.current = projects.command
+      const params = new URLSearchParams(location.search)
+      const openBoard = debug && !tour && params.has('prism')
+      let intro =
+        !tour && !openBoard && !ctrl.reducedMotion && (!movie || params.has('intro'))
+          ? wheelIntro(splash, vehicles[initialId], sim.road.speed)
+          : undefined
       state.current = {
         projects,
-        openBoard: debug && !tour && new URLSearchParams(location.search).has('prism'),
+        openBoard,
+        get intro() {
+          return intro
+        },
+        finishIntro() {
+          intro.dispose()
+          intro = undefined
+          ctrl.focus('drive', true)
+          handoff = requestAnimationFrame(() => ready(true))
+        },
         sim,
         fleet,
         ctrl,
@@ -169,6 +186,9 @@ export default function Studio({
           roadScene,
           mirror,
           advance,
+          get intro() {
+            return state.current.intro
+          },
           get rig() {
             return vehicles[sim.current]
           },
@@ -183,7 +203,12 @@ export default function Studio({
           sim.current === initialId &&
           (preview || (parent.visible && vehicles[initialId].root.visible)),
         () => {
-          if (stages.frame()) handoff = requestAnimationFrame(() => ready(true))
+          if (!stages.frame()) return
+          handoff = requestAnimationFrame(() => {
+            if (!intro) return ready(true)
+            intro.start()
+            invalidate()
+          })
         },
       )
       invalidate()
@@ -229,6 +254,8 @@ export default function Studio({
     if (!state.current) return
     const { sim, ctrl, roadScene, mirror, fleet } = state.current
     if (state.current.projects.frame(dt)) return
+    const { intro } = state.current
+    if (intro) dt = intro.step(dt)
     const previous = sim.current
     const moving = sim.frame(dt, request, active)
     if (last.current && last.current.mode !== sim.mode) last.current = null
@@ -249,7 +276,10 @@ export default function Studio({
       const meter = speedRef.current
       if (meter) meter.textContent = kmh
     }
-    if (ctrl.frame(dt, sim.road) || moving) invalidate()
+    if (intro) {
+      if (intro.paint(ctrl) || (intro.duration && ctrl.reducedMotion)) state.current.finishIntro()
+      invalidate()
+    } else if (ctrl.frame(dt, sim.road) || moving) invalidate()
     clearBoard(camera.position, sim.origin ?? sim.road)
     roadScene.billboard.update(camera, sim.prism)
     state.current.projects.project()
@@ -261,7 +291,9 @@ export default function Studio({
       advance((165 - state.current.sim.road.s) / state.current.sim.road.speed, request, active)
       projectsRef.current.open()
     }
-    if (!movie && !document.hidden) advance(Math.min(0.09, d), request, active)
+    if (state.current?.intro)
+      advance(movie || document.hidden ? 0 : Math.min(0.05, d), request, active)
+    else if (!movie && !document.hidden) advance(Math.min(0.09, d), request, active)
     const place = hotspotRef.current
     if (!place) return
     const sim = state.current?.sim

@@ -96,6 +96,9 @@ canvas:active {
   cursor: grabbing !important;
 }
 
+main[inert] > :is(header, footer) {
+  visibility: hidden;
+}
 header,
 footer {
   position: absolute;

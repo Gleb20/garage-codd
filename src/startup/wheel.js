@@ -60,7 +60,7 @@ function mountWheel(host, id) {
     paused: null,
     reduced: motion.matches,
   }
-  let painter, rolling
+  let painter
 
   // Координаты в CSS-пикселях области просмотра. Фаза и скорость по часовой
   // стрелке в радианах и рад/с. Читаем раскладку только по запросу и при resize.
@@ -78,8 +78,9 @@ function mountWheel(host, id) {
       distance,
       x: left + width / 2,
       y: top + width / 2,
-      ...(rolling ?? wheelPose(clock, now())),
+      ...(clock.pose ?? wheelPose(clock, now())),
       fast: clock.fast,
+      shortFlight: clock.shortFlight,
     }
   }
 
@@ -169,6 +170,16 @@ function mountWheel(host, id) {
         worker.postMessage({ canvas: surface, options }, [surface])
         return {
           update: () => worker.postMessage({ clock }),
+          // Переданный OffscreenCanvas нельзя вернуть в окно. Для последних
+          // кадров нужен синхронный draw в том же такте, что и у сцены.
+          takeOver() {
+            const local = document.createElement('canvas')
+            const shader = wheelShader(local, options, fallback)
+            this.dispose()
+            if (!shader) return fallback()
+            host.replaceChildren(local)
+            painter = animateWheel(shader)
+          },
           dispose() {
             worker.onmessage = worker.onerror = null
             worker.terminate()
@@ -215,17 +226,26 @@ function mountWheel(host, id) {
 
   return {
     sample,
-    // Рабочий поток отдаёт последний собранный рисунок. Дальше угол
-    // обоих слоёв задаёт один и тот же кадр основной сцены.
-    lock(pose) {
-      rolling = clock.pose = { assembly: 1, phase: pose.phase, omega: pose.omega }
+    lock() {
+      try {
+        painter.takeOver?.()
+      } catch {
+        fallback()
+      }
+      const pose = sample()
+      clock.pose = { assembly: 1, phase: pose.phase, omega: pose.omega }
+      painter.update(clock)
+      return pose
+    },
+    roll(phase) {
+      if (clock.pose.phase === phase) return
+      clock.pose.phase = phase
       painter.update(clock)
     },
-    roll(phase, omega) {
-      rolling = { assembly: 1, phase, omega }
-      host.firstElementChild.style.transform = 'rotate(' + (phase - clock.pose.phase) + 'rad)'
-    },
-    progress(percent) {
+    progress(percent, phase) {
+      // Долгая загрузка последнего ресурса возможна и при ускоренной сборке.
+      if (phase === 'scene')
+        clock.shortFlight = clock.fast && (clock.paused ?? now()) - clock.start < 1100
       // Сокращаем только оставшуюся часть сборки, не меняя уже показанную фазу.
       if (percent < 60 || clock.reduced || (clock.fast && percent < 100)) return
       const time = clock.paused ?? now()
@@ -241,7 +261,7 @@ function mountWheel(host, id) {
       motion.removeEventListener('change', sync)
       window.removeEventListener('resize', sync)
       painter.dispose()
-      canvas.remove()
+      host.replaceChildren()
     },
   }
 }

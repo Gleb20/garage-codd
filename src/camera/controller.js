@@ -1,5 +1,6 @@
 import { bridge } from '../world/river.ts'
 import { boatView, inCabin, narrowRiverView, riverEye } from './boat.ts'
+import { wheelCamera } from './intro.js'
 import { frameView } from './views.ts'
 import { liftView, ridingView } from './transfer.ts'
 import { site } from '../simulation/prism.ts'
@@ -301,6 +302,11 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   focus('drive', true)
   return {
     focus,
+    intro(spin, pose, progress) {
+      ctrl.enabled = false
+      const drive = frameView('drive', cameras, size, scale, raise)
+      wheelCamera(camera, spin, pose, size, drive, progress)
+    },
     cover(opacity) {
       if (canvas.style) canvas.style.opacity = String(1 - opacity)
     },

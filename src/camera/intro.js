@@ -39,3 +39,67 @@ export function wheelCamera(camera, spin, wheel, { width, height }, drive, progr
   )
   camera.updateMatrixWorld()
 }
+
+// Единственный запуск после монтажа. Пока основной кадр за заставкой
+// готовится, её часы продолжают идти независимо от времени сцены.
+export function wheelIntro(splash, car, velocity) {
+  const { wheel } = splash
+  const spin = car.group.getObjectByName('WheelSpin_FR')
+  let elapsed = 0,
+    duration = 0,
+    phase = 0,
+    scale = 0,
+    running = false,
+    resumed = false
+  let pose,
+    revealed = false
+  function resume() {
+    resumed = true
+  }
+  document.addEventListener('visibilitychange', resume)
+  return {
+    get elapsed() {
+      return elapsed
+    },
+    get duration() {
+      return duration
+    },
+    start() {
+      running = true
+    },
+    dispose() {
+      document.removeEventListener('visibilitychange', resume)
+    },
+    step(dt) {
+      if (!duration) {
+        const lock = running && !document.hidden
+        pose = lock ? wheel.lock() : wheel.sample()
+        car.roll(MathUtils.euclideanModulo(pose.phase - phase, 2 * Math.PI) * pose.radius)
+        phase = pose.phase
+        if (!lock) return 0
+        duration = pose.shortFlight ? 0.8 : 1.6
+        scale = (pose.omega * pose.radius) / velocity
+        dt = 0
+      }
+      if (resumed || document.hidden) dt = 0
+      resumed = false
+      const previous = sceneTime(elapsed, duration, scale)
+      elapsed += dt
+      const delta = sceneTime(elapsed, duration, scale) - previous
+      phase += (delta * velocity) / pose.radius
+      return delta
+    },
+    paint(ctrl) {
+      const t = duration ? Math.min(1, elapsed / duration) : 0
+      const layout = wheel.sample()
+      if (duration && !revealed) {
+        wheel.roll(phase)
+        revealed = t >= 0.2 || ctrl.reducedMotion
+        splash.reveal(layout, revealed ? 1 : t / 0.2)
+      }
+      if (t === 1) return true
+      ctrl.intro(spin, layout, Math.max(0, (t - 0.2) / 0.8))
+      return false
+    },
+  }
+}

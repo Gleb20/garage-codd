@@ -43,6 +43,7 @@
     width: min(67vw, 55vh, 470px); aspect-ratio: 1;
     margin: 0 auto clamp(12px, 3vmin, 28px);
   }
+  #startup:not([data-phase=error]) { touch-action: none }
   #startup-wheel:empty { display: none }
   #startup-wheel :is(canvas,svg) { display: block; width: 100%; height: 100%; stroke-width: 1 }
   #startup [role=progressbar] {
@@ -82,6 +83,15 @@
       const button = error.querySelector('button')
       const id = document.documentElement.dataset.start
       screen.dataset.car = id
+      // Жест принадлежит заставке до отпускания, даже если HUD уже открылся.
+      function capture(event) {
+        if (error.hidden) screen.setPointerCapture(event.pointerId)
+      }
+      function suppressTap(event) {
+        if (error.hidden && event.cancelable) event.preventDefault()
+      }
+      screen.addEventListener('pointerdown', capture)
+      screen.addEventListener('touchstart', suppressTap, { passive: false })
       performance.mark('garage:entry')
       /* startup-wheel */
       const start = () => {
@@ -104,9 +114,21 @@
           }
           meter.setAttribute('aria-valuenow', percent)
           meter.firstElementChild.textContent = percent
-          window.garageStart.wheel?.progress(percent)
+          window.garageStart.wheel?.progress(percent, phase)
+        },
+        reveal({x, y, diameter}, t) {
+          // Узкая мягкая граница идёт от ступицы к шине. За ней уже
+          // настоящий диск, перед ней всё ещё непрозрачный рисунок.
+          const radius = diameter * (0.69 * t - 0.1)
+          meter.style.opacity = Math.max(0, 1 - t * 3)
+          screen.style.maskImage = t === 1 ? '' :
+            'radial-gradient(circle at ' + x + 'px ' + y + 'px, transparent ' +
+            radius + 'px, black ' + (radius + 0.1 * diameter) + 'px)'
+          const u = Math.max(0, (t - 0.38) / 0.62)
+          screen.style.opacity = 1 - u * u * (3 - 2 * u)
         },
         fail(webgl = false, retry = reload) {
+          screen.style.maskImage = screen.style.opacity = meter.style.opacity = ''
           screen.hidden = false
           screen.dataset.phase = 'error'
           stop()
@@ -130,6 +152,8 @@
           screen.dataset.phase = 'interactive'
           performance.mark('garage:interactive')
           screen.hidden = true
+          screen.removeEventListener('pointerdown', capture)
+          screen.removeEventListener('touchstart', suppressTap)
           stop()
         },
       }
