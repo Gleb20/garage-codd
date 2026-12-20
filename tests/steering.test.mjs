@@ -11,7 +11,7 @@ const columns = {
   poer: [0.359, 1, 722, 79074],
   moskvich: [0.505, 1, 3088, 68997],
   bus: [1, 0.48, 1452, 77514],
-  kamaz: [1, 0.325, 1348, 79576],
+  kamaz: [1, 0.325, 1348, 79993],
 }
 for (const definition of fleet.filter((v) => v.route === 'road')) {
   test(definition.title + ' · поворот ступиц и качение на настоящей GLB', async () => {

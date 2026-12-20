@@ -9,6 +9,7 @@ import { fleet } from '../src/vehicles/registry.ts'
 import { selectEquipment } from '../src/vehicles/equipment.ts'
 import { traffic } from '../src/simulation/traffic.ts'
 import { pixels } from '../tools/materials/vinyl.mjs'
+import { faces, intersections } from './clearance.mjs'
 import { geometry } from './vehicle.mjs'
 
 const active = Object.fromEntries(Object.values(drives).map((id) => [id, true]))
@@ -421,4 +422,81 @@ test('КамАЗ · цветные полосы конусов без пар в�
   }
   assert.ok(edges.size > 0)
   for (const [edge, count] of edges) assert.equal(count, 2, edge)
+})
+
+test('КамАЗ · рычаг КПП опирается на тоннель и не проходит сквозь подушки', async () => {
+  const [, car] = await geometry(kamaz)
+  car.group.updateMatrixWorld(true)
+  const cabin = faces(car.group, 'Cabin')
+  const body = faces(car.group, 'Body')
+  const inside = (min, max) => {
+    const box = new Box3(new Vector3(...min), new Vector3(...max))
+    return ({ bounds }) => box.containsBox(bounds)
+  }
+  // Неподвижные основания сидений и сам тоннель ниже этой области.
+  const donor = body.filter(inside([-0.415, 1.58, -3.04], [0.201, 1.96, -2.62]))
+  const cushion = cabin.filter(inside([-0.281, 1.706, -2.921], [0.201, 1.834, -2.439]))
+  const driver = body.filter(inside([-0.958, 1.389, -2.989], [-0.434, 1.74, -2.389]))
+  assert.ok(cushion.length && driver.length)
+  assert.deepEqual(intersections(donor, cushion), {})
+  assert.equal(donor.length, 0, 'остался старый рычаг')
+  // От верхушки до основания идём по совпадающим позициям.
+  // На швах цвета и нормалей в GLB у одной позиции разные индексы.
+  const knob = cabin.find(inside([-0.39, 1.88, -3.01], [-0.29, 1.95, -2.87]))
+  assert.ok(knob, 'рукоятка между сиденьями')
+  const adjacent = new Map()
+  const key = (v) => v.toArray().join(',')
+  for (const face of cabin)
+    for (const vertex of face.vertices) {
+      const id = key(vertex)
+      if (!adjacent.has(id)) adjacent.set(id, [])
+      adjacent.get(id).push(face)
+    }
+  const lever = new Set([knob])
+  for (const face of lever)
+    for (const vertex of face.vertices) {
+      for (const next of adjacent.get(key(vertex))) lever.add(next)
+    }
+  const controls = [...lever]
+  assert.deepEqual(intersections(controls, [...cushion, ...driver]), {})
+  const base = controls.filter((t) => t.bounds.min.y < 1.65)
+  assert.ok(
+    base.length && Object.keys(intersections(base, body)).length,
+    'основание на скосе тоннеля',
+  )
+  const upper = controls.filter((t) => t.bounds.min.y > 1.66)
+  assert.deepEqual(intersections(upper, body), {})
+})
+
+test('КамАЗ · две опоры каждой ручки, просвет под хватом и отдельный замок', async () => {
+  const [, car] = await geometry(kamaz)
+  car.group.updateMatrixWorld(true)
+  const door = car.group.getObjectByName('Body')
+  const trim = car.group.getObjectByName('Cabin')
+  for (const node of [door, trim])
+    node.traverse((m) => {
+      if (m.isMesh) m.material.side = DoubleSide
+    })
+  const ray = new Raycaster()
+  for (const side of [-1, 1]) {
+    const section = (z, y = 2.002) => {
+      ray.set(new Vector3(-0.041 + side * 0.79, y, z), new Vector3(side, 0, 0))
+      const [panel] = ray.intersectObject(door)
+      assert.ok(
+        panel && panel.distance > 0.15 && panel.distance < 0.2,
+        'сплошная обшивка без старой ручки',
+      )
+      const hits = ray.intersectObject(trim)
+      assert.ok(hits.length >= 2, 'ручка или замок')
+      return { front: hits[0].distance, gap: panel.distance - hits.at(-1).distance }
+    }
+    for (const z of [-3.02, -2.8]) assert.ok(section(z).gap <= 0.001, 'отрыв опоры')
+    for (const z of [-2.97, -2.91, -2.85]) {
+      const { front, gap } = section(z)
+      assert.ok(front > 0.065 && front < 0.11 && gap > 0.03, 'просвет за скобой')
+    }
+    const latch = section(-2.882, 1.904)
+    assert.ok(latch.front > 0.135 && latch.front < 0.17 && latch.gap <= 0.001, 'корпус замка')
+    assert.ok(section(-2.882, 1.922).front - latch.front > 0.01, 'язычок перед дном ниши')
+  }
 })

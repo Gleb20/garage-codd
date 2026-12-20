@@ -1,3 +1,4 @@
+import { closeDoorTrim, cabinControls } from './controls.mjs'
 import { cabinDetails } from './details.mjs'
 import { workshop, V, box, panel, rod, pipe } from '../moskvich/parts.mjs'
 import { film, finishCabin } from './finish.mjs'
@@ -14,6 +15,7 @@ function donor(w, geom, mat, i) {
   const { position: p } = geom.attributes
   const fixed = []
   let replaced = 0
+  const pulls = [0, 0]
   const ids = geom.index.array
   for (let k = 0; k < ids.length; k += 3) {
     const f = ids.slice(k, k + 3)
@@ -31,20 +33,39 @@ function donor(w, geom, mat, i) {
     if (i === 6 && z > -1.57 && y > 1.26) continue
     // Удаляем целиком прежние впуск, бачок, хомуты, выпуск и вторую стойку мачты.
     if ([9, 15, 16, 17].includes(i) || (i === 11 && z > -2)) continue
-    // В блоке 2155–3218 перемежаются руль, кожух, подрулевой
-    // переключатель и рычаг КПП. Оставляем только правую группу КПП.
+    // Пять островов вперемешку. Колонка, руль, переключатель (777)
+    // и обе части старого рычага КПП (133 + 154) заменены целиком.
     const triangle = k / 3
     if (
-      (i === 0 && triangle >= 2155 && triangle <= 3218 && f.every((j) => p.getX(j) < -0.35)) ||
+      (i === 0 && triangle >= 2155 && triangle <= 3218) ||
       (i === 23 && triangle >= 72 && triangle < 80)
     ) {
       replaced++
       continue
     }
+    // Скобы и ниши отлиты вместе с обшивкой. Вырезаем по периметру
+    // каждого углубления, не затрагивая соседние уплотнители окна.
+    if (
+      i === 0 &&
+      f.every((j) => {
+        const x = Math.abs(p.getX(j) + 0.04)
+        const z = p.getZ(j) - shift
+        return (
+          x > 0.8 && x < 1.035 && z > -3.1 && z < -2.732 && p.getY(j) > 1.906 && p.getY(j) < 2.06
+        )
+      })
+    ) {
+      pulls[Number(p.getX(f[0]) > 0)]++
+      continue
+    }
     fixed.push(...f)
   }
-  if ((i === 0 && replaced !== 777) || (i === 23 && replaced !== 8))
-    throw Error('Изменилась сетка рулевой колонки или щитка ' + i + ' ' + replaced)
+  if ((i === 0 && replaced !== 1064) || (i === 23 && replaced !== 8))
+    throw Error('Изменилась сетка органов управления ' + i + ' ' + replaced)
+  if (i === 0) {
+    if (pulls.some((n) => n !== 89)) throw Error('Изменилась сетка дверных карт КамАЗа')
+    closeDoorTrim(geom, fixed)
+  }
   if (!fixed.length) return
   if (i === 0)
     mat
@@ -212,9 +233,8 @@ function cabin(w) {
       0x1e2228,
     )
   }
+  cabinControls(add)
   for (const s of [-1, 1]) {
-    add(box([-0.04 + s * 0.946, 1.903, -2.85], [0.056, 0.054, 0.308]), grey)
-    add(box([-0.04 + s * 0.951, 1.969, -2.847], [0.026, 0.018, 0.193]), 0xa1a3a6, w.metal)
     for (let i = 0; i < 2; i++)
       for (let j = 0; j < 5; j++)
         add(
