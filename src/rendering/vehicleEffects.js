@@ -218,7 +218,7 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
       )
         panels.set(m, m.emissiveIntensity)
     })
-    function illuminate({ headlights, instruments, dusk }) {
+    function illuminate({ headlights, instruments, dusk, cover = 0 }) {
       if (running) running.setNight(headlights)
       else car.setNight?.(headlights, instruments)
       for (const [m, power] of panels) m.emissiveIntensity = power * (0.52 + 0.48 * instruments)
@@ -227,7 +227,7 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
         m.opacity = headlights
         m.emissiveIntensity = power * headlights
       }
-      driver?.setNight(dusk)
+      driver?.setNight(dusk + (1 - dusk) * 0.37 * cover)
       selection?.sync()
     }
     illuminate(road.light ?? daylight(0))

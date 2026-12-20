@@ -99,7 +99,7 @@ export function reflections(gl, scene, models) {
           float angle=1.-clamp(dot(normal,look),0.,1.);
           float fresnel=angle*angle*angle*angle;
           vec3 sharp=textureLod(streetReflection,reflectedDir,${lod}).rgb;
-          ${fixed ? 'if(skyMix>0.) sharp=mix(sharp,textureLod(nightReflection,reflectedDir,0.).rgb,skyMix); sharp*=mix(vec3(1.),vec3(.88,.73,.60),amber);' : ''}
+          ${fixed ? 'if(skyMix>0.) sharp=mix(sharp,textureLod(nightReflection,reflectedDir,0.).rgb,skyMix); sharp*=mix(vec3(1.),vec3(.88,.73,.60),amber); sharp=mix(sharp,min(sharp,vec3(.85))*vec3(.62,.72,.83),overcast);' : ''}
           float coat=${coat};
           outgoingLight=mix(outgoingLight,sharp*${scale},coat);
           #include <opaque_fragment>

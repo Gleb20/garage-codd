@@ -1,3 +1,4 @@
+import { wetSurface } from './wet.js'
 import * as T from 'three'
 import { cycleLength, cyclePoint, cycleStation } from './cycle.ts'
 import { ground, block, halfBlock } from './ring.ts'
@@ -157,7 +158,7 @@ export function parkShadow(group, m) {
   return intensity(g)
 }
 
-export function cycleSurface(group, m, maps, { lampsPower, shadowFade }, baked, owned) {
+export function cycleSurface(group, m, maps, { lampsPower, shadowFade, wet }, baked, owned) {
   const [diff, normal, arm] = maps
   const shade = baked ?? parkShadow(group, m)
   const paint = markings()
@@ -174,6 +175,7 @@ export function cycleSurface(group, m, maps, { lampsPower, shadowFade }, baked, 
     Object.assign(shader.uniforms, {
       lampsPower,
       shadowFade,
+      wet,
       shade: { value: shade },
       paint: { value: paint },
       pools: { value: pools },
@@ -214,6 +216,7 @@ export function cycleSurface(group, m, maps, { lampsPower, shadowFade }, baked, 
       if(lampsPower>0.)totalEmissiveRadiance+=lampsPower*diffuseColor.rgb*vec3(1.28,1.04,.76)*texture2D(pools,uv).r*(vPark.z<0. ? .62 : 1.);
     `,
       )
+    wetSurface(shader, m.lights.nearest, 'vPark.z>=0. ? 1. : 0.', false)
   }
   const mesh = new T.Mesh(surfaceGeometry(), mat)
   mesh.receiveShadow = true

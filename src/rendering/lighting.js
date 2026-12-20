@@ -47,6 +47,7 @@ function skyBox(sky, stars) {
         dayMap: { value: sky },
         nightMap: { value: stars },
         phase: { value: 0 },
+        clouds: { value: 0 },
         gold: { value: 0 },
         solar: { value: new T.Vector3() },
         rotationY: { value: new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationY(-1.19)) },
@@ -95,7 +96,13 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
   const mix = { value: 0 },
     filtered = { value: null },
     sharp = { value: null }
-  const blend = { skyMix: mix, nightProbe: filtered, nightReflection: sharp, amber: uniforms.gold }
+  const blend = {
+    skyMix: mix,
+    nightProbe: filtered,
+    nightReflection: sharp,
+    amber: uniforms.gold,
+    overcast: uniforms.clouds,
+  }
   function decorate(root) {
     return hooks.apply((capture) =>
       root.traverse(({ material: mat }) => {
@@ -109,13 +116,14 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <envmap_physical_pars_fragment>',
             `
-          uniform float skyMix, amber;
+          uniform float skyMix, amber, overcast;
           uniform samplerCube nightProbe,nightReflection;
           #ifdef USE_ENVMAP
           vec4 sampleSky(vec3 ray,float lod) {
             vec4 value=textureLod(envMap,ray,lod);
             if(skyMix>0.) value=mix(value,textureLod(nightProbe,ray,lod),skyMix);
             value.rgb*=mix(vec3(1.),vec3(.88,.73,.60),amber);
+            value.rgb=mix(value.rgb,min(value.rgb,vec3(.94,.99,1.1))*vec3(.65,.75,.86),overcast);
             return value;
           }
           #endif
@@ -131,9 +139,10 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
   scene.fog = new T.FogExp2(haze, 0.00835)
   const tint = new T.Color()
   function paint(sample) {
-    const { phase, gold, dusk, shadowFade, sun } = sample
+    const { phase, gold, dusk, shadowFade, sun, cover = 0 } = sample
     road.illuminate(sample)
     uniforms.phase.value = phase
+    uniforms.clouds.value = sample.clouds ?? 0
     uniforms.gold.value = gold
     uniforms.solar.value.fromArray(sun).normalize()
     const blue = T.MathUtils.smoothstep(phase, 0.5, 0.88)
@@ -151,7 +160,15 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
     key.position.set(sun[0], Math.max(0.5, sun[1]) * (1 - moon) + 7.44 * moon, sun[2])
     key.color.set('#fff1d9').lerp(tint.set('#ff9a4d'), gold).lerp(tint.set('#cedeff'), moon)
     key.intensity = 2.68 * (1 - T.MathUtils.smoothstep(phase, 0.32, 0.61)) + 0.54 * moon
-    key.shadow.intensity = 1 - 0.65 * shadowFade
+    key.shadow.intensity = (1 - 0.65 * shadowFade) * (1 - 0.55 * cover)
+    if (cover) {
+      scene.fog.color.lerp(tint.set('#a2b3c4').multiplyScalar(1 - 0.9 * blue), cover)
+      scene.fog.density += 0.004 * cover
+      fill.groundColor.lerp(tint.set('#8493a3'), cover)
+      fill.intensity += (0.53 - 0.29 * dusk) * cover
+      key.color.lerp(tint.set('#c7ddff'), cover)
+      key.intensity *= 1 - (0.81 - 0.3 * dusk) * cover
+    }
   }
   let dayCube, nightCube, pmrem
   function capture(night) {

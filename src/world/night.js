@@ -51,12 +51,28 @@ export function streetLights() {
   // Мягкая подсветка кузова от ближайших опор. Суммируем на CPU один
   // раз за кадр, учитывая выбранную обочину и стык двух соседних плит.
   const irradiance = { value: 0 }
-  function update(sections, x) {
+  // Семь расстояний для шести бликов. На границе отбора яркость
+  // исчезает до замены последнего источника.
+  const nearest = { value: Array.from({ length: 6 }, () => new T.Vector4()) }
+  const distances = new Float32Array(7)
+  function update(sections, x, wet) {
+    if (wet) distances.fill(52 * 52)
     let light = 0
     function gather(group, dx, dz) {
       for (const p of fixtures.get(group) ?? []) {
         const d2 = ((p.x + dx - x) ** 2 + (p.z + dz) ** 2) / (p.y * p.y)
         if (d2 < 6.25) light += (1 - d2 / 6.25) ** 3
+        if (!wet) continue
+        const r2 = d2 * p.y * p.y
+        if (r2 >= distances[6]) continue
+        let i = 6
+        while (i > 0 && r2 < distances[i - 1]) {
+          distances[i] = distances[i - 1]
+          if (i < 6) nearest.value[i].copy(nearest.value[i - 1])
+          i--
+        }
+        distances[i] = r2
+        if (i < 6) nearest.value[i].set(p.x + dx - x, p.y, p.z + dz, 1)
       }
     }
     for (const { part, straight, service, enabled, lot, park } of sections) {
@@ -67,6 +83,10 @@ export function streetLights() {
       if (enabled && park) gather(park.group, 0, side.position.z)
       if (enabled) gather(lot, lot.position.x, side.position.z)
     }
+    if (wet)
+      nearest.value.forEach((lamp, i) => {
+        lamp.w = Math.min(1, (distances[6] - distances[i]) / 100) / (1 + distances[i] / 460)
+      })
     irradiance.value = Math.min(1.6, light)
   }
   function parkPools(group, { left, width }) {
@@ -147,6 +167,7 @@ export function streetLights() {
     toggle,
     update,
     irradiance,
+    nearest,
     pools,
     parkPools,
     dispose() {
@@ -163,6 +184,7 @@ export function pavementLights() {
   const uniforms = {
     lampsPower: { value: 0 },
     shadowFade: { value: 0 },
+    wet: { value: 0 },
     headlights: { value: 0 },
     beams: { value: beams },
     spread: { value: new T.Vector2() },

@@ -91,7 +91,7 @@ const fragmentShader = /* glsl */ `
     vec3 c=texture2D(ripples,mat2(.58,.39,-.39,.58)*p-vec2(.061,.026)*seconds).rgb;
     vec2 slope=(a.rg-.5)*.178 + mat2(.12,.072,-.072,.12)*(b.rg-.5)
                 + mat2(.081,-.054,.054,.081)*(c.rg-.5)*coarse;
-    slope*=mix(.48,1.,deep)*mix(.74,1.,open)*(1.+rain*.45);
+    slope*=mix(.48,1.,deep)*mix(.74,1.,open)*(1.+rain*.55*open);
     vec3 N=normalize(vec3(slope.x,1.,slope.y));
     vec3 ray=reflect(-V,N);
     ray.y=max(.008,abs(ray.y));
@@ -122,7 +122,8 @@ const fragmentShader = /* glsl */ `
     vec3 halfVector=normalize(V+solar);
     float spec=pow(max(0.,dot(N,halfVector)),mix(170.,1500.,coarse));
     vec3 glint=mix(vec3(3.9,3.54,2.83),vec3(5.,2.34,.57),gold);
-    color+=glint*shade*spec*smoothstep(-.015,.075,solar.y);
+    color*=mix(vec3(1.),vec3(.68,.77,.89),clouds*(1.-dusk));
+    color+=(1.-clouds)*glint*shade*spec*smoothstep(-.015,.075,solar.y);
     color*=mix(vec3(1.),vec3(1.13,.91,.79),gold);
     float edge=1.-smoothstep(.06,.68,bank+.26*(a.r-.5));
     float foam=smoothstep(.44,.8,.44*a.b+.24*b.b+.32*c.b)*edge;
@@ -152,6 +153,7 @@ export function waterMaterial([ripples, atlas] = []) {
       lampsPower: { value: 0 },
       gold: { value: 0 },
       solar: { value: new Vector3(5.55, 7.44, -3.76).normalize() },
+      clouds: { value: 0 },
       rain: { value: 0 },
     },
     vertexShader,

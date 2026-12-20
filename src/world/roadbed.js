@@ -1,3 +1,4 @@
+import { wetSurface } from './wet.js'
 import * as T from 'three'
 import { beamShader, pavementLights } from './night.js'
 import { bakeVerge, intensity } from './shadow.js'
@@ -319,6 +320,7 @@ export function roadbed(m, diff, normal, arm, owned) {
         }
       `,
         )
+      wetSurface(shader, m.lights.nearest, 'mask.a', true)
     }
     const mesh = new T.Mesh(border(parent.userData.sector), mat)
     mesh.position.set(-22, ground.roadY, 0)

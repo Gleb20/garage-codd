@@ -230,7 +230,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   }
   function updateLightMaps() {
     sections.forEach((v, i) => v.mark(v, sections.at(i - 1)))
-    if (lampsPower.value) m.lights.update(sections, -world.position.x)
+    if (lampsPower.value) m.lights.update(sections, -world.position.x, light.wet.value)
   }
   // Дневной фасад остаётся на месте. По ячейке атласа определяем,
   // когда загорится конкретное окно, в том числе при обратном ходе.
@@ -278,6 +278,10 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       for (const prepare of facades.values()) prepare()
       prepared = true
     }
+    const cover = sample.cover ?? 0
+    light.wet.value = sample.wet ?? 0
+    water.clouds.value = sample.clouds ?? 0
+    water.rain.value = sample.rain ?? 0
     light.shadowFade.value = sample.shadowFade
     light.headlights.value = sample.headlights
     lampsPower.value = sample.lamps
@@ -289,14 +293,17 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     water.gold.value = sample.gold
     water.solar.value.fromArray(sample.sun).normalize()
     m.lights.toggle(sample.lamps)
-    for (const section of sections) section.park?.illuminate(sample.dusk)
+    const shade = sample.dusk + (1 - sample.dusk) * 0.32 * cover
+    for (const mat of facades.keys())
+      mat.color.copy(white).multiplyScalar(1 - cover * 0.23 * (1 - sample.dusk))
+    for (const section of sections) section.park?.illuminate(shade)
     for (const mat of m.trees)
       mat.color
         .set('#435471')
-        .lerp(white, 1 - sample.dusk)
+        .lerp(white, 1 - shade)
         .multiplyScalar(1 - 0.24 * sample.gold)
-    for (const mat of signs) mat.color.set('#b3c2d5').lerp(white, 1 - sample.dusk)
-    m.lines.color.set('#8e9ba8').lerp(white, 1 - sample.dusk)
+    for (const mat of signs) mat.color.set('#b3c2d5').lerp(white, 1 - shade)
+    m.lines.color.set('#8e9ba8').lerp(white, 1 - shade)
     updateLightMaps()
   }
   return {
