@@ -315,6 +315,18 @@ async function run(mobile) {
 try {
   assert.ok(models.length >= 6 && models.includes('velo'))
   for (const mobile of [false, true]) await run(mobile)
+  // Во время перелётов свет меняется. Для каждой пары и режима нужны
+  // обе фазы освещения, независимо от порядка обхода моделей.
+  const phases = new Map()
+  for (const { pairs } of report.exchanges) {
+    for (const { phase, from, id, night } of pairs) {
+      const key = phase + '/' + from + '/' + id
+      if (!phases.has(key)) phases.set(key, new Set())
+      phases.get(key).add(night)
+    }
+  }
+  assert.equal(phases.size, 2 * models.length * (models.length - 1))
+  for (const [key, lights] of phases) assert.deepEqual(lights, new Set([true, false]), key)
   assert.deepEqual(report.errors, [])
 } finally {
   writeFileSync(dir + '/checks.json', JSON.stringify(report, null, 2))
