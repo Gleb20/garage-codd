@@ -1,139 +1,26 @@
 // npm run benchmark -- dist ../after.json
 // Each DPR starts a fresh Chrome profile. The built viewer runs unmodified on loopback.
 import { chromium } from 'playwright'
-import { createServer } from 'node:http'
+import { instrumentation } from './bench/memory.mjs'
+import { serve } from './bench/server.mjs'
 import { readFile, writeFile } from 'node:fs/promises'
-import { extname, resolve, sep } from 'node:path'
+import { resolve } from 'node:path'
 import { once } from 'node:events'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
+
+// npm run benchmark -- --protocol .cache/22F/A/dist dist .cache/comparison
+if (process.argv[2] === '--protocol') {
+  const { protocol } = await import('./bench/protocol.mjs')
+  await protocol(...process.argv.slice(3))
+  process.exit(0)
+}
 
 const root = resolve(process.argv[2] || 'dist')
 const output = process.argv[3]
 const portrait = process.env.GARAGE_PORTRAIT === '1'
 const viewport = portrait ? { width: 390, height: 844 } : { width: 1366, height: 820 }
-const mime = {
-  '.html': 'text/html',
-  '.js': 'text/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
-  '.jpg': 'image/jpeg',
-  '.webp': 'image/webp',
-  '.glb': 'model/gltf-binary',
-  '.wasm': 'application/wasm',
-}
-const server = createServer(async (req, res) => {
-  try {
-    const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname)
-    const file = resolve(root, '.' + (path === '/' ? '/index.html' : path))
-    if (!file.startsWith(root + sep)) throw Error()
-    const bytes = await readFile(file)
-    res.writeHead(200, {
-      'Content-Type': mime[extname(file)] || 'application/octet-stream',
-      'Content-Length': bytes.length,
-    })
-    res.end(bytes)
-  } catch {
-    res.writeHead(404).end()
-  }
-})
-
-// Installed before application scripts, including before THREE uploads textures.
-// Storage is a logical estimate, excluding driver alignment, renderbuffers and CPU copies.
-function instrumentation() {
-  const gl2 = WebGL2RenderingContext.prototype
-  const bpp = new Map([
-    [gl2.R8, 1],
-    [gl2.RG8, 2],
-    [gl2.RGB8, 3],
-    [gl2.SRGB8, 3],
-    [gl2.RGBA, 4],
-    [gl2.RGBA8, 4],
-    [gl2.SRGB8_ALPHA8, 4],
-    [gl2.RGBA16F, 8],
-    [gl2.RGBA32F, 16],
-    [gl2.RG16F, 4],
-    [gl2.DEPTH_COMPONENT16, 2],
-    [gl2.DEPTH_COMPONENT24, 4],
-    [gl2.DEPTH_COMPONENT32F, 4],
-    [gl2.DEPTH24_STENCIL8, 4],
-  ])
-  const allocated = new WeakMap(),
-    untracked = new Set()
-  let bytes = 0,
-    peakBytes = 0
-  function account(gl, target, levels, format, width, height) {
-    if (!bpp.has(format)) {
-      untracked.add(format)
-      return
-    }
-    const cube = target !== gl.TEXTURE_2D
-    const handle = gl.getParameter(cube ? gl.TEXTURE_BINDING_CUBE_MAP : gl.TEXTURE_BINDING_2D)
-    if (!handle) return
-    let size = 0
-    for (let i = 0; i < levels; i++) size += Math.max(1, width >> i) * Math.max(1, height >> i)
-    size *= bpp.get(format) * (cube ? 6 : 1)
-    bytes += size - (allocated.get(handle) || 0)
-    allocated.set(handle, size)
-    peakBytes = Math.max(peakBytes, bytes)
-  }
-  const { texStorage2D, texImage2D, deleteTexture } = gl2
-  gl2.texStorage2D = function (...args) {
-    texStorage2D.apply(this, args)
-    account(this, ...args)
-  }
-  gl2.texImage2D = function (...args) {
-    texImage2D.apply(this, args)
-    const [target, level, format, w, h, image] = args
-    if (!level)
-      account(
-        this,
-        target,
-        1,
-        format,
-        args.length === 6 ? image.width : w,
-        args.length === 6 ? image.height : h,
-      )
-  }
-  gl2.deleteTexture = function (handle) {
-    bytes -= allocated.get(handle) || 0
-    allocated.delete(handle)
-    deleteTexture.call(this, handle)
-  }
-  const state = (window.bench = {
-    memory: () => ({
-      estimatedMiB: bytes / 2 ** 20,
-      peakEstimatedMiB: peakBytes / 2 ** 20,
-      untrackedFormats: [...untracked],
-    }),
-  })
-  let api
-  Object.defineProperty(window, 'inspectPoer', {
-    configurable: true,
-    get: () => api,
-    set(value) {
-      api = value
-      if (!api) return
-      const { gl, scene, camera } = api
-      const render = gl.render
-      gl.info.autoReset = false
-      gl.render = function (world, view, ...rest) {
-        const result = render.call(this, world, view, ...rest)
-        if (world === scene && view === camera && !gl.getRenderTarget()) {
-          state.modelSubmitMs = performance.now()
-          gl.render = render
-          // The next animation frame is a proxy for first display, not a GPU fence.
-          const visible = () => {
-            if (document.querySelector('main.ready')) state.modelFrameMs = performance.now()
-            else requestAnimationFrame(visible)
-          }
-          requestAnimationFrame(visible)
-        }
-        return result
-      }
-    },
-  })
-}
+const server = serve(root)
 
 async function scenario({ velo, water }) {
   const { gl, sim, advance, vehicles, roadScene, mirror } = window.inspectPoer
