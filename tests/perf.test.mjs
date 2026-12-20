@@ -168,3 +168,35 @@ test('разворот погоды и независимое окончание
   assert.equal(night.doneMs, 22)
   assert.equal(dry.doneMs, 62)
 })
+
+test('последний кадр обмена учитывает задержку до следующего rAF, даже перед сном', () => {
+  const { perf, frame, sim, change, next } = session()
+  frame(10)
+  change(16, { pending: 'kamaz' })
+  change(21, { pending: null, request: { id: 'kamaz' } })
+  sim.current = 'kamaz'
+  frame(25)
+  perf.sleep()
+  assert.ok(next())
+  frame(155)
+  assert.equal(next(), undefined)
+  const [swap] = perf.summary().actions
+  assert.equal(swap.doneMs, 11)
+  assert.equal(swap.raf.maxMs, 130)
+  assert.equal(swap.raf.over100, 1)
+  assert.equal(swap.raf.count, 2)
+})
+
+test('скрытие после готовности не добавляет паузу в последний интервал', () => {
+  const { perf, frame, change, environment, next } = session()
+  frame(10)
+  change(16, { night: true })
+  environment.target.night = true
+  environment.light.phase = 1
+  frame(25)
+  perf.visibility(true)
+  assert.equal(next(), undefined)
+  perf.visibility(false)
+  frame(5010)
+  assert.equal(perf.summary().actions[0].raf.maxMs, 15)
+})

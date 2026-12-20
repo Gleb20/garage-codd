@@ -73,6 +73,7 @@ export function createPerf(clock = browser) {
   const raf = intervals()
   const actions: Action[] = []
   const pending = new Map<Kind, Action>()
+  const submitted = new Map<Action, number>()
   const pauses: { start: number; end?: number }[] = []
   let renderer: WebGLRenderer | undefined
   let previous: Controls | undefined
@@ -91,10 +92,20 @@ export function createPerf(clock = browser) {
     }
     tick = time
   }
+  function schedule() {
+    timer ??= clock.request(sample)
+  }
   function sample(time: number) {
     timer = undefined
     measure(time)
-    if (previous?.pending && pending.has('swap')) timer = clock.request(sample)
+    // Цена финального render может проявиться лишь на следующем такте.
+    // Завершение действия остаётся привязано к отправке кадра.
+    for (const [action, end] of submitted) {
+      if (time <= end) continue
+      action.raf.add(time - end)
+      submitted.delete(action)
+    }
+    if (submitted.size || (previous?.pending && pending.has('swap'))) schedule()
   }
 
   function stop(kind: Kind, status: Action['status'] = 'cancelled') {
@@ -129,10 +140,8 @@ export function createPerf(clock = browser) {
       actions.push(item)
       if (actions.length > 100) actions.shift()
       pending.set(kind, item)
-      if (timer === undefined) {
-        tick = last
-        timer = clock.request(sample)
-      }
+      if (pending.size === 1) tick = last
+      schedule()
     }
     if (c.pending && c.pending !== old.pending) start('swap', c.pending)
     else if (old.pending && !c.pending && c.request.id !== old.pending)
@@ -187,6 +196,8 @@ export function createPerf(clock = browser) {
       if (done) {
         item.doneMs = elapsed
         stop(kind, 'done')
+        submitted.set(item, time)
+        schedule()
       }
     }
   }
@@ -203,6 +214,7 @@ export function createPerf(clock = browser) {
     if (hidden) {
       pauses.push({ start: clock.now() })
       for (const kind of pending.keys()) stop(kind, 'hidden')
+      submitted.clear()
       if (timer !== undefined) clock.cancel(timer)
       timer = undefined
     } else pauses.at(-1)!.end = clock.now()
