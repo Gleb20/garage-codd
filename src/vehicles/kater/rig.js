@@ -1,4 +1,6 @@
 import { equipmentRig } from '../equipmentRig.js'
+import { fenders } from './fenders.js'
+import { flag } from './flag.js'
 
 const roles = {
   Skipper: 'seat',
@@ -29,19 +31,38 @@ export function actionFor(obj, hit) {
 }
 export function katerRig(model, chassis) {
   const rig = equipmentRig(model, chassis, { Sweep: 'wipers', Search: 'search' }, {})
-  const lit = new Set(),
+  const moveFenders = fenders(model.scene)
+  const cloth = flag(model.scene)
+  const navigation = new Set(),
+    screens = new Set(),
     lens = new Set()
   model.scene.traverse((o) => {
     if (!o.isMesh) return
-    if (['Port', 'Starboard', 'White', 'Screen'].includes(o.material.name)) lit.add(o.material)
+    if (['Port', 'Starboard', 'White'].includes(o.material.name)) navigation.add(o.material)
+    if (o.material.name === 'Screen') screens.add(o.material)
     if (o.material.name === 'Lens') lens.add(o.material)
   })
+  let underway = false
+  let power = 0.65
+  function lights() {
+    for (const m of navigation) m.emissive.copy(m.color).multiplyScalar(underway ? power : 0)
+  }
   return {
     ...rig,
-    mount: undefined,
+    mount: cloth.mount,
+    setVoyage(pose, stow, reduced) {
+      moveFenders(stow)
+      cloth.update(pose, reduced)
+      const running = pose.phase !== 'park'
+      if (underway !== running) {
+        underway = running
+        lights()
+      }
+    },
     setNight(on, instruments = on) {
-      for (const m of lit)
-        m.emissive.copy(m.color).multiplyScalar(m.name === 'Screen' ? instruments : 3.4 * on)
+      power = 0.65 + 2.75 * on
+      lights()
+      for (const m of screens) m.emissive.copy(m.color).multiplyScalar(instruments)
     },
     step(dt, active) {
       const moving = rig.step(dt, active)

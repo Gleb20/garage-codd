@@ -99,25 +99,33 @@ async function run(mobile) {
   await page.waitForFunction(() => inspectPoer.roadScene.wake.mesh.visible)
   assert.ok(await page.evaluate(() => inspectPoer.rig.root.getObjectByName('Driver').visible))
   await shot('on-river')
+  const power = () =>
+    page.evaluate(() => {
+      const result = {}
+      inspectPoer.rig.group.traverseVisible(({ material: m }) => {
+        if (m && ['Port', 'Starboard', 'White', 'Screen', 'Lens'].includes(m.name))
+          result[m.name] = m.emissive.r + m.emissive.g + m.emissive.b
+      })
+      return result
+    })
+  const day = await power()
   await hit(button('night'))
   await settleLight(page, true)
-  const lights = await page.evaluate(() => {
-    const seen = []
-    inspectPoer.rig.group.traverseVisible((o) => {
-      if (o.material?.emissive.getHex() > 0) seen.push(o.material.name)
-    })
-    return seen
-  })
-  for (const name of ['Port', 'Starboard', 'White', 'Screen'])
-    assert.ok(lights.includes(name), name)
+  const night = await power()
+  const running = ['Port', 'Starboard', 'White']
+  for (const name of running) assert.ok(day[name] > 0 && night[name] > day[name], name)
+  assert.ok(night.Screen > day.Screen && night.Lens === 0)
   await shot('night')
-  await hit(button('night'))
   await select('search')
   if (!mobile) await mode('enter')
   await mode('park')
   await page.waitForFunction(
     () => inspectPoer.rig.clips.Search.t === inspectPoer.rig.clips.Search.d,
   )
+  const docked = await power()
+  for (const name of running) assert.equal(docked[name], 0, name)
+  assert.ok(docked.Screen === night.Screen && docked.Lens > 0)
+  await hit(button('night'))
   await page.waitForFunction(() => !inspectPoer.roadScene.wake.mesh.visible)
   assert.ok(await page.evaluate(() => !inspectPoer.rig.root.getObjectByName('Driver').visible))
   await hit('.toggle-point')
@@ -197,13 +205,58 @@ async function run(mobile) {
   )
   await choose('kater')
   await mode('park')
+  const swapped = await power()
+  for (const name of running) assert.equal(swapped[name], 0, name)
   await hit(button('trip'))
   await mode('drive')
+  const leaving = await power()
+  for (const name of running) assert.ok(leaving[name] > 0, name)
   await shot('again')
   console.log(width, 'показ, повторный отход, обмен с повёрнутым прожектором')
   await page.close()
 }
+// На прямом входе карта приходит из startup, при следующем выборе из loadFleet.
+// Проверяем как освобождение GPU, так и отсутствие сильной ссылки от загрузчика.
+async function direct() {
+  const page = await browser.newPage({ reducedMotion: 'reduce' })
+  page.on('pageerror', (e) => errors.push(String(e)))
+  const session = await page.context().newCDPSession(page)
+  const ready = (id) => page.locator('main.ready[data-car=' + id + '][data-mode=drive]').waitFor()
+  await page.goto(url + '?start=kater&qa')
+  await ready('kater')
+  for (const id of ['poer', 'kater', 'poer']) {
+    if (id === 'poer') {
+      await page.waitForFunction(() => inspectPoer.roadScene.wake.mesh.visible)
+      await page.evaluate(() => {
+        const { rig, roadScene } = inspectPoer
+        if (rig.wakeMap !== roadScene.wake.mesh.material.uniforms.map.value)
+          throw Error('Карта следа')
+        window.wakeReleased = 0
+        window.wakeRef = new WeakRef(rig.wakeMap)
+        rig.wakeMap.addEventListener('dispose', () => window.wakeReleased++)
+      })
+    }
+    await page.locator('[data-id=catalog]').click()
+    await page.locator('button[data-car=' + id + ']').click()
+    await ready(id)
+    if (id === 'poer') {
+      await page.evaluate(() => new Promise(requestAnimationFrame))
+      await session.send('HeapProfiler.collectGarbage')
+      assert.deepEqual(
+        await page.evaluate(() => [
+          window.wakeReleased,
+          !!window.wakeRef.deref(),
+          !!inspectPoer.roadScene.wake,
+        ]),
+        [1, false, false],
+      )
+    }
+  }
+  console.log('Прямой старт и каталог · карта следа освобождена один раз при каждом обмене')
+  await page.close()
+}
 try {
+  await direct()
   await run(false)
   await run(true)
   assert.deepEqual(errors, [])

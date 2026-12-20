@@ -80,6 +80,11 @@ export interface VehicleDefinition {
 }
 
 export interface Rig {
+  setVoyage?: (
+    pose: { phase: string; clock: number; speed: number; distance: number },
+    stow: number,
+    reduced: boolean,
+  ) => void
   setNight?: (power: boolean | number, instruments?: number) => void
   roll: (metres: number) => void
   riderFrame?: Object3D

@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import { sternView } from '../camera/mooring.ts'
-import { bridge } from '../world/river.ts'
+import { berth, bridge } from '../world/river.ts'
 import { roadState } from './journey.ts'
 import { patrol, patrolJourney } from './patrol.ts'
 import { wakeLifetime } from '../world/wake.ts'
@@ -43,9 +43,22 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0) 
     }
     pose = trip.read()
   }
+  function equipment() {
+    if (!car.setVoyage) return
+    // При коротком заходе в момент склейки нос уже может быть у пирса.
+    // Отмена до склейки отматывает тот же ход вместе с камерой.
+    let stow = 1
+    if (pose.phase === 'park') stow = 0
+    if (pose.phase === 'approach')
+      stow = 1 - MathUtils.smoothstep(pose.x, berth.from - 18, berth.from - 8)
+    if (pose.phase === 'leave') stow = MathUtils.smoothstep(pose.x, berth.to + 1, berth.to + 10)
+    if (shot >= 0 && !joined) stow *= 1 - MathUtils.smoothstep(shot, lead, close)
+    car.setVoyage(pose, camera.reducedMotion ? Number(stow >= 0.5) : stow, camera.reducedMotion)
+  }
   function begin() {
     target(road.mode === 'drive')
     road.mode = pose.target ? 'enter' : 'leave'
+    equipment()
   }
   function step(dt: number) {
     const before = pose.distance
@@ -70,6 +83,7 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0) 
       else shot += dt
     }
     const { speed, x, s, heading, y, roll, pitch, curvature, phase, stern, clock, distance } = pose
+    equipment()
     wake?.update(stern.x, stern.z, stern.heading, stern.speed, clock)
     road.yaw = -Math.PI / 2 - heading
     road.x = x

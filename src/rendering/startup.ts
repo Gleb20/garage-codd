@@ -131,7 +131,8 @@ export function startup(
       if (!atlas) stages.fallback()
       const car = first
       first = undefined
-      teardown = start(car, hdr, maps, atlas, waterMaps, stages)
+      // Studio отделяет карту следа через pop(). Список переданных карт нужен целиком.
+      teardown = start(car, hdr, maps, atlas, waterMaps.slice(), stages)
       for (const item of waterMaps) textures.delete(item)
     })
     .catch((error) => {
