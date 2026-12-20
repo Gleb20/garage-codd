@@ -40,7 +40,10 @@ windows=a.mat('Solar glass','344754',.08,.115,True);glaze(windows,.45)
 lens=a.mat('Optical polycarbonate','c0d8e6',.06,.12,True);glaze(lens,.145)
 mirror=a.mat('Mirror silver','bdcbd0',.98,.08)
 letter=a.mat('Windscreen • patrol','ffffff',0,.52)
-a.texture(letter,Image.open(CACHE/'markings.png'),alpha=True)
+# Надпись занимает строки 451–513. Срез выровнен по 32 пикселям для mip-уровней.
+markings=Image.open(CACHE/'markings.png')
+strip_y,strip_h=416,128
+a.texture(letter,markings.crop((0,strip_y,markings.width,strip_y+strip_h)),alpha=True)
 rear=simple_tex('Rear lens',1,.15,.19)
 head=a.mat('Reflector • cold chrome','65727c',.85,.245)
 beam=a.mat('Lamp • 5100K','f4fcff',.1,.22);emit(beam,[.79,.925,1],11)
@@ -122,6 +125,13 @@ for i in range(16):
         faces=f[(nodes==node)&(mats==m)]
         uv0=uv if "baseColorTexture" in material(m)["pbrMetallicRoughness"] else None
         reduced=simplify(v,n,uv0,faces)
+        if m==letter:
+            # Упрощение использует исходный масштаб UV. Меняем только V готовой сетки.
+            rows=uv0[:,1]*markings.height-strip_y
+            if rows.min()<30 or rows.max()>strip_h-30:
+                raise ValueError('Проверьте поля надписи на лобовом стекле')
+            uv0=uv0.copy()
+            uv0[:,1]=rows/strip_h
         if len(reduced)!=len(faces):print('Dissolve',i,g['nodes'][node]['name'],len(faces)-len(reduced))
         a.geo(node,m,v,reduced,n,uv0)
 if partial:
