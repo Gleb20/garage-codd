@@ -1,3 +1,4 @@
+import { settleLight } from './settle-light.mjs'
 import { chromium } from 'playwright'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -53,6 +54,7 @@ const start = async (q = '?start=poer') => {
 const toggle = page.getByRole('button', { name: 'Ночной режим' })
 async function checkNight(on) {
   assert.equal(await toggle.getAttribute('aria-pressed'), String(on))
+  await settleLight(page, on)
   await page.waitForFunction((on) => {
     const { roadScene, vehicles } = inspectPoer
     return (
@@ -87,7 +89,11 @@ async function sleepCheck() {
   })
   await toggle.press('Enter')
   await page.waitForFunction(() => window.draws > 0)
-  await wait(400)
+  await page.locator('.stage canvas[aria-busy=true]').waitFor()
+  await page.locator('.stage canvas[aria-busy=false]').waitFor()
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  )
   const before = await page.evaluate(() => window.draws)
   await wait(500)
   const after = await page.evaluate(() => {
@@ -104,7 +110,10 @@ try {
   await list()
   assert.equal(await page.locator('nav button').count(), 9)
   await dismiss()
-  if (night) await toggle.press('Space')
+  if (night) {
+    await toggle.press('Space')
+    await page.locator('.stage canvas[aria-busy=false]').waitFor()
+  }
   await wait(920)
   await shot('drive')
   await hit('cabin')
@@ -217,12 +226,11 @@ try {
     await page.locator('button[data-id=' + id + '][aria-pressed=true]').waitFor({ timeout: 10000 })
     assert.equal(await page.locator('.hotspots,.equipment-card').count(), 0)
     await dismiss()
-    if (id === 'cargo') {
-      await hit('night')
-      await checkNight(!night)
+    if (id === 'winch') await hit('night')
+    if (id === 'cargo' || id === 'meter') {
+      await checkNight(id === 'cargo' ? !night : night)
       assert.equal(await page.locator('.tour').getAttribute('aria-pressed'), 'true')
-      await hit('night')
-      await checkNight(night)
+      if (id === 'cargo') await hit('night')
     }
   }
   await page.locator('.tour[aria-pressed=false]').waitFor({ timeout: 15000 })

@@ -1,3 +1,4 @@
+import { settleLight } from './settle-light.mjs'
 import { checkWheel } from './start-wheel.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
@@ -236,7 +237,7 @@ async function fixed(id, mobile) {
   )
   await shot(label)
   await page.locator('[data-id=night]').click()
-  await page.waitForFunction(() => inspectPoer.roadScene.night)
+  await settleLight(page, true)
   await shot(label + '-night')
 }
 

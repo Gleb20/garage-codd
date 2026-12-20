@@ -1,3 +1,4 @@
+import { settleLight } from './settle-light.mjs'
 import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -70,7 +71,7 @@ try {
     for (const night of [false, true]) {
       if ((await page.evaluate(() => inspectPoer.roadScene.night)) !== night) {
         await page.locator('button[data-id=night]').click()
-        await page.waitForFunction((state) => inspectPoer.roadScene.night === state, night)
+        await settleLight(page, night)
       }
       await page.mouse.move(4, 4)
       await page.evaluate(capture, { id, night })

@@ -1,3 +1,4 @@
+import { settleLight } from './settle-light.mjs'
 import assert from 'node:assert/strict'
 import { cycleLength } from '../src/world/cycle.ts'
 
@@ -38,10 +39,7 @@ export async function exchanges(page, models, records, shot) {
         const night = button('night')
         const before = await night.getAttribute('aria-pressed')
         await night.press('Space')
-        await page.waitForFunction(
-          (prev) => inspectPoer.roadScene.night !== prev,
-          before === 'true',
-        )
+        await settleLight(page, before !== 'true')
         await page.evaluate(() => window.tickExchange(1.5))
         await shot(phase + '-' + from + '-' + id)
       }

@@ -1,3 +1,4 @@
+import { settleLight } from './settle-light.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
 import { mkdirSync } from 'node:fs'
@@ -127,7 +128,7 @@ async function run(width, height, insets = {}) {
   }
   await focus(byId('options'))
   await hit(byId('night'))
-  await page.waitForFunction(() => inspectPoer.roadScene.night)
+  await settleLight(page, true)
   await shot('night')
   await hit(byId('night'))
   await hit(byId('trip'))

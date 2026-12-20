@@ -1,3 +1,4 @@
+import { settleLight } from './settle-light.mjs'
 import { chromium } from 'playwright'
 import { mkdirSync, readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
@@ -141,6 +142,7 @@ async function check(mobile, reduced = false, night = mobile) {
   await page.goto(url + '?qa&movie')
   await page.locator('main.ready').waitFor()
   if (night) await hit(page.locator('[data-id=night]'))
+  await settleLight(page, night)
   await tick(((165 - 47) * 3.6) / 80)
   const atlas = await page.evaluate(() => {
     const { children } = inspectPoer.roadScene.billboard.root

@@ -1,3 +1,4 @@
+import { settleLight } from './settle-light.mjs'
 import { checkManeuvers } from './maneuver.mjs'
 import { chromium } from 'playwright'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -40,10 +41,10 @@ try {
   if (night) {
     if (process.env.GARAGE_PORTRAIT === '1') await toggle.tap()
     else await toggle.click()
-    await page.waitForFunction(() => inspectPoer.roadScene.night)
+    await settleLight(page, true)
   }
   await page.mouse.move(4, 4)
-  await page.waitForTimeout(200)
+  await page.locator('.stage canvas[aria-busy=false]').waitFor()
   const header = await page.evaluate(() => {
     const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
     return {

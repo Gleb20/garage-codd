@@ -1,3 +1,4 @@
+import { settleLight } from './settle-light.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -76,6 +77,7 @@ async function run(mobile) {
   await page.goto(url + '?qa&movie')
   await mode('drive', 'poer')
   if (mobile) await hit(button('night'))
+  await settleLight(page, mobile)
   const pairs = []
   report.exchanges.push({ viewport, pairs })
   await exchanges(page, models, pairs, shot)
@@ -151,7 +153,7 @@ async function run(mobile) {
     )
   const day = await lamps()
   await hit(button('night'))
-  await page.waitForFunction(() => inspectPoer.roadScene.night)
+  await settleLight(page, true)
   const night = await lamps()
   assert.ok(
     night.every((value, i) => value > day[i]),

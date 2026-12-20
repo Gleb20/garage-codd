@@ -1,3 +1,4 @@
+import { settleLight } from './settle-light.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
@@ -99,7 +100,7 @@ async function run(mobile) {
   assert.ok(await page.evaluate(() => inspectPoer.rig.root.getObjectByName('Driver').visible))
   await shot('on-river')
   await hit(button('night'))
-  await page.waitForFunction(() => inspectPoer.roadScene.night)
+  await settleLight(page, true)
   const lights = await page.evaluate(() => {
     const seen = []
     inspectPoer.rig.group.traverseVisible((o) => {
