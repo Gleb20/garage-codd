@@ -4,7 +4,6 @@ import { pointAtHit } from '../vehicles/equipment.ts'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import * as T from 'three'
 import { reflections } from './reflections'
@@ -13,75 +12,16 @@ import { route } from '../world/route'
 import { lighting } from './lighting.js'
 import { vehicleById } from '../vehicles/registry.ts'
 import { fleetSession } from '../vehicles/session.ts'
-import { asset } from '../shared/assets.ts'
 import { cameraRig } from '../camera/controller'
-import { loadFleet, disposeModel } from '../vehicles/loadFleet.ts'
+import { loadFleet } from '../vehicles/loadFleet.ts'
 import { mountVehicle, shadeFloor } from './vehicleEffects'
 import { routePreview } from './routePreview.ts'
-import { readAtlas } from './atlas'
-
-import ripples from '../../assets/environment/ripples.webp'
+import { startup } from './startup.ts'
+import { firstFrame } from './progress.ts'
 import wake from '../../assets/environment/wake.webp'
-import reflection from '../../assets/environment/reflection.webp'
-
-const hdriUrl = asset('route/sky.hdr')
-const asphalt = ['diff', 'nor_gl', 'arm'].map((m) => asset('route/asphalt_' + m + '.jpg'))
-
-// Start all critical requests together. A suspended/cached GLB would retain the
-// first model after the handover, so the session owns even the initial load.
-function startup(start, fail, tour, definition) {
-  let stopped = false,
-    first,
-    teardown
-  const textures = new Set()
-  function own(texture) {
-    if (stopped) texture.dispose()
-    else textures.add(texture)
-    return texture
-  }
-  function stop() {
-    stopped = true
-    teardown?.()
-    teardown = undefined
-    if (first) disposeModel(first.group)
-    first = undefined
-    for (const texture of textures) texture.dispose()
-    textures.clear()
-  }
-  const loader = new T.TextureLoader()
-  Promise.all([
-    loadFleet(definition).then((car) => {
-      if (stopped) disposeModel(car.group)
-      else first = car
-    }),
-    new HDRLoader().loadAsync(hdriUrl).then(own),
-    Promise.all(asphalt.map((url) => loader.loadAsync(url).then(own))),
-    readAtlas(),
-    Promise.all(
-      (tour === 'wake' || tour === 'pier'
-        ? [ripples, reflection, wake]
-        : [ripples, reflection]
-      ).map((url) => loader.loadAsync(url).then(own)),
-    ),
-  ])
-    .then(([, sky, maps, atlas, waterMaps]) => {
-      if (stopped) return
-      const car = first
-      first = undefined
-      teardown = start(car, sky, maps, atlas, waterMaps)
-      // После успешного запуска эти текстуры освобождает маршрут вместе с материалами.
-      for (const map of waterMaps) textures.delete(map)
-    })
-    .catch((error) => {
-      if (stopped) return
-      stop()
-      fail(error)
-    })
-  return stop
-}
 
 export default function Studio({
-  initialId,
+  splash,
   speedRef,
   projectsRef,
   commandRef,
@@ -100,6 +40,7 @@ export default function Studio({
   notify,
   selected,
 }) {
+  const initialId = splash.id
   const definition = vehicleById[initialId]
   const movie = debug && new URLSearchParams(location.search).has('movie')
   const { scene, camera, gl, size, invalidate, get } = useThree()
@@ -109,12 +50,18 @@ export default function Studio({
     last = useRef(),
     state = useRef(),
     speed = useRef()
-  const [error, fail] = useState()
-  if (error) throw error
-  useLayoutEffect(() => startup(start, fail, tour, definition), [scene, gl, camera, definition])
+  const [attempt, retry] = useState(0)
+  useLayoutEffect(() => {
+    const fail = (error) => {
+      console.warn('Не удалось подготовить сцену', error)
+      splash.fail(false, () => retry((n) => n + 1))
+    }
+    return startup(definition, tour === 'wake' || tour === 'pier', start, splash.report, fail)
+  }, [scene, gl, camera, definition, tour, splash, attempt])
 
-  function start(initial, sky, maps, atlas, waterMaps) {
+  function start(initial, sky, maps, atlas, waterMaps, stages) {
     const roadScene = route(maps, atlas, waterMaps, tour === 'pier' ? patrol.beam : undefined)
+    stages.road()
     scene.add(roadScene.world)
     sky.mapping = T.EquirectangularReflectionMapping
     const cap = T.DataUtils.toHalfFloat(5)
@@ -156,7 +103,10 @@ export default function Studio({
       mirror.update(sim.road.mode === 'park', true, reflective(vehicles))
       invalidate()
     }
+    let unwatch, handoff
     function dispose() {
+      unwatch?.()
+      cancelAnimationFrame(handoff)
       state.current = undefined
       selectRef.current = null
       commandRef.current = null
@@ -173,6 +123,7 @@ export default function Studio({
     try {
       fleet.install(initialId, initial)
       vehicles[initialId].root.visible = !tour
+      stages.mounted()
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
       const preview = tour ? routePreview(camera, roadScene, movie, tour) : undefined
       if (preview) {
@@ -224,7 +175,19 @@ export default function Studio({
           },
           focus: (n) => ctrl.focus(n, true),
         }
-      ready(true)
+      stages.prepared()
+      unwatch = firstFrame(
+        scene,
+        camera,
+        gl,
+        () =>
+          sim.current === initialId &&
+          (preview || (parent.visible && vehicles[initialId].root.visible)),
+        () => {
+          stages.frame()
+          handoff = requestAnimationFrame(() => ready(true))
+        },
+      )
       invalidate()
       return dispose
     } catch (error) {

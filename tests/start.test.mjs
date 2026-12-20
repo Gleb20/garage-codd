@@ -15,6 +15,7 @@ function start(search, sample) {
     document: { documentElement: { dataset } },
     URLSearchParams,
     location: { search },
+    history: {},
     Math: {
       floor: Math.floor,
       random: () => {

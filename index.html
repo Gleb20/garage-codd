@@ -1,16 +1,119 @@
 <!doctype html>
 <html lang="ru"><head>
 <meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-<meta name="theme-color" content="#14191c"/><title>Гараж ЦОДД · Дорожный патруль</title>
+<meta name="theme-color" content="#0a0e11"/><title>Гараж ЦОДД · Дорожный патруль</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23acfa69' d='M1 27L13 5H18L6 27ZM9 27L21 5H26L14 27ZM17 27L29 5H34L22 27Z'/%3E%3C/svg%3E"/>
 <script id="choose-start">
   {
     const ids = ['poer', 'moskvich', 'kamaz', 'bus']
     const params = new URLSearchParams(location.search)
-    const fixed = params.get('start')
+    const retry = history.state?.garageRetry
+    const fixed = retry ?? params.get('start')
+    if (retry) {
+      const { garageRetry, ...rest } = history.state
+      history.replaceState(rest, '')
+    }
     document.documentElement.dataset.start = ids.includes(fixed)
       ? fixed
       : params.has('qa') ? 'poer' : ids[Math.floor(Math.random() * ids.length)]
   }
 </script>
-</head><body style="margin:0;background:#15191c"><div id="root"></div><script type="module" src="/src/app/main.jsx"></script></body></html>
+<script>
+  // Vite помещает модуль и стили в head. Их отказ возможен до разбора body.
+  function entryError({ target }) {
+    if (target.tagName === 'SCRIPT' || target.rel === 'stylesheet') {
+      document.documentElement.dataset.entryError = 'true'
+      window.garageStart?.fail()
+    }
+  }
+  addEventListener('error', entryError, true)
+</script>
+<style>
+  body { margin: 0; background: #0a0e11 }
+  #startup {
+    position: fixed; inset: 0; z-index: 10;
+    display: grid; place-items: center; overflow: auto;
+    background: #0a0e11; color: #f5f7f7; text-align: center;
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    padding: max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right))
+             max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
+  }
+  #startup[hidden], #startup [hidden] { display: none }
+  #startup [role=progressbar] {
+    font-size: clamp(44px, 8vmin, 72px); font-weight: 500; line-height: 1;
+    letter-spacing: -.045em; font-variant-numeric: tabular-nums;
+  }
+  #startup small { font-size: .56em; margin-left: .14em; color: #adf677; vertical-align: .12em }
+  #startup h2 { margin: 0 0 8px; font-size: 24px; line-height: 1.15; letter-spacing: -.025em }
+  #startup p { margin: 0 auto; max-width: 21em; color: #c3cbd1; text-wrap: balance }
+  #startup button {
+    background: #adf677; color: #142218; font: inherit; font-weight: 600; cursor: pointer;
+    margin-top: 24px; padding: 12px 24px; border: 0; border-radius: 32px;
+  }
+  #startup button:hover { background: #c0ff92 }
+  #startup button:focus-visible { outline: 2px solid white; outline-offset: 4px }
+</style>
+</head>
+<body>
+  <div id="startup" data-phase="entry">
+    <div role="progressbar" aria-label="Загрузка гаража" aria-valuenow="0">
+      <span>0</span><small>%</small>
+    </div>
+    <div hidden>
+      <div role="alert"><h2></h2><p></p></div>
+      <button type="button">Повторить</button>
+    </div>
+  </div>
+  <script>
+    {
+      const screen = document.getElementById('startup')
+      const meter = screen.firstElementChild
+      const error = screen.lastElementChild
+      const button = error.querySelector('button')
+      const id = document.documentElement.dataset.start
+      screen.dataset.car = id
+      performance.mark('garage:entry')
+      function reload() {
+        history.replaceState({ ...history.state, garageRetry: id }, '')
+        location.reload()
+      }
+      window.garageStart = {
+        id,
+        report(percent, phase) {
+          if (screen.dataset.phase !== phase) {
+            screen.dataset.phase = phase
+            performance.mark('garage:' + phase)
+          }
+          meter.setAttribute('aria-valuenow', percent)
+          meter.firstElementChild.textContent = percent
+        },
+        fail(webgl = false, retry = reload) {
+          screen.hidden = false
+          screen.dataset.phase = 'error'
+          meter.hidden = true
+          error.hidden = false
+          error.querySelector('h2').textContent = webgl ? 'WebGL 2 недоступен' : 'Не удалось загрузить гараж'
+          error.querySelector('p').textContent = webgl
+            ? 'Для 3D нужен WebGL 2. Включите аппаратное ускорение или откройте сайт в другом браузере.'
+            : 'Проверьте подключение к интернету и попробуйте ещё раз.'
+          button.onclick = () => {
+            button.onclick = null
+            error.hidden = true
+            meter.hidden = false
+            window.garageStart.report(0, 'retry')
+            retry()
+          }
+          button.focus({ preventScroll: true })
+        },
+        open() {
+          screen.dataset.phase = 'interactive'
+          performance.mark('garage:interactive')
+          screen.hidden = true
+        },
+      }
+      if (document.documentElement.dataset.entryError) window.garageStart.fail()
+    }
+  </script>
+  <div id="root"></div>
+  <script type="module" src="/src/app/main.jsx"></script>
+</body></html>

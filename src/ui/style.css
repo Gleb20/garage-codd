@@ -95,35 +95,6 @@ canvas {
 canvas:active {
   cursor: grabbing !important;
 }
-.loading {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  align-content: center;
-  text-align: center;
-}
-.loading button {
-  background: var(--signal);
-  color: var(--ink);
-  padding: 0 16px;
-}
-.loading span {
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--line);
-  border-top-color: var(--signal);
-  border-radius: 50%;
-  animation: rotate 0.75s linear infinite;
-}
-@keyframes rotate {
-  to {
-    transform: rotate(360deg);
-  }
-}
 
 header,
 footer {

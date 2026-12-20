@@ -1,4 +1,4 @@
-import React, { Suspense, useRef } from 'react'
+import React, { Suspense, useLayoutEffect, useRef } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { NeutralToneMapping, PCFShadowMap } from 'three'
 import { Projects } from '../ui/Projects'
@@ -24,19 +24,18 @@ class Boundary extends React.Component {
   static getDerivedStateFromError() {
     return { failed: true }
   }
+  componentDidCatch(error) {
+    this.props.splash.fail(/WebGL context/i.test(error.message))
+  }
   render() {
-    return this.state.failed ? (
-      <div className="loading">
-        Не удалось загрузить модель. Проверьте WebGL 2.
-        <button onClick={() => location.reload()}>Повторить</button>
-      </div>
-    ) : (
-      this.props.children
-    )
+    return this.state.failed ? null : this.props.children
   }
 }
-export default function App({ initialId }) {
-  const controls = useGarage(initialId)
+export default function App({ splash }) {
+  const controls = useGarage(splash.id)
+  useLayoutEffect(() => {
+    if (controls.ok) splash.open()
+  }, [controls.ok, splash])
   const projectsRef = useRef(null)
   const commandRef = useRef(null)
   const speedRef = useRef(null)
@@ -58,7 +57,7 @@ export default function App({ initialId }) {
     selected,
   } = controls
   return (
-    <main data-mode={mode} data-car={current} className={ok ? 'ready' : ''}>
+    <main inert={!ok} data-mode={mode} data-car={current} className={ok ? 'ready' : ''}>
       {!tour && <Header controls={controls} />}
       <div
         className="stage"
@@ -82,7 +81,7 @@ export default function App({ initialId }) {
         }}
         onPointerLeave={() => setHover(null)}
       >
-        <Boundary>
+        <Boundary splash={splash}>
           <Canvas
             frameloop={debug ? 'always' : 'demand'}
             shadows={{ type: PCFShadowMap }}
@@ -99,7 +98,7 @@ export default function App({ initialId }) {
             <Suspense fallback={null}>
               <Studio
                 {...{
-                  initialId,
+                  splash,
                   speedRef,
                   projectsRef,
                   commandRef,
@@ -137,12 +136,6 @@ export default function App({ initialId }) {
               active={active}
               onSelect={handle}
             />
-          )}
-          {!ok && (
-            <div className="loading">
-              <span />
-              Загружаем {controls.model.title}
-            </div>
           )}
         </Boundary>
       </div>

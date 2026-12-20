@@ -100,7 +100,9 @@ export function useGarage(initialId: VehicleId) {
     target?.focus({ preventScroll: true })
     origin.current = null
   }
-  const escape = useEffectEvent(() => (pending || failure ? cancel() : closeInspection()))
+  const escape = useEffectEvent(() => {
+    if (ok) pending || failure ? cancel() : closeInspection()
+  })
   const handle = (id: string, button?: HTMLButtonElement) => {
     setHover(null)
     if (!ok || switching) return
