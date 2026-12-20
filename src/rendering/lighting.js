@@ -73,6 +73,12 @@ export function lighting(gl, scene, models, sky, fill, key) {
   }
   return {
     apply,
+    restore(night) {
+      // Драйвер уже освободил цели при потере контекста. Удалять их
+      // старые дескрипторы из нового контекста нельзя.
+      cubes.clear()
+      apply(night)
+    },
     dispose() {
       scene.background = scene.environment = scene.fog = null
       for (const cube of cubes.values()) cube.dispose()

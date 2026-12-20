@@ -272,7 +272,76 @@ async function input(viewport) {
   console.log(viewport.width, 'поворот, пауза, ввод и прерывание пройдены')
   await page.close()
 }
+async function contextLoss() {
+  const page = await fresh(layouts[0])
+  page.on('console', (m) => {
+    if (/WebGL: INVALID|GL_INVALID_/.test(m.text())) errors.push(m.text())
+  })
+  await page.goto(url + '?qa&start=poer')
+  await page.waitForFunction(() => window.inspectPoer?.intro?.elapsed >= 0.1)
+  await page.evaluate(() => {
+    const { gl, camera, scene } = inspectPoer
+    const render = gl.render
+    gl.render = function (world, view, ...rest) {
+      if (
+        window.restored &&
+        !window.allow &&
+        world === scene &&
+        view === camera &&
+        !gl.getRenderTarget()
+      ) {
+        window.blocked = true
+        return
+      }
+      return render.call(this, world, view, ...rest)
+    }
+    gl.domElement.addEventListener('webglcontextrestored', () => {
+      window.restored = true
+    })
+    const ext = gl.getContext().getExtension('WEBGL_lose_context')
+    ext.loseContext()
+    setTimeout(() => ext.restoreContext(), 2000)
+  })
+  await page.waitForSelector('#startup[data-recovering]')
+  const frozen = () =>
+    page.evaluate(() => {
+      const screen = getComputedStyle(document.getElementById('startup'))
+      return [
+        inspectPoer.intro?.elapsed,
+        inspectPoer.sim.road.s,
+        screen.opacity,
+        screen.maskImage,
+        document.querySelector('main').inert,
+      ]
+    })
+  const before = await frozen()
+  assert.ok(before[0] >= 0.1)
+  assert.deepEqual(before.slice(2), ['1', 'none', true])
+  await page.waitForTimeout(1100)
+  assert.ok(await page.evaluate(() => inspectPoer.gl.getContext().isContextLost()))
+  assert.deepEqual(await frozen(), before)
+  await page.screenshot({ path: out + '/lost.jpg' })
+  await page.waitForFunction(() => window.blocked)
+  assert.deepEqual(await frozen(), before)
+  await page.evaluate(() => {
+    window.allow = true
+    inspectPoer.gl.render(inspectPoer.scene, inspectPoer.camera)
+  })
+  await page.waitForSelector('main.ready')
+  await page.screenshot({ path: out + '/restored.jpg' })
+  assert.deepEqual(
+    await page.evaluate(() =>
+      ['frame', 'interactive'].map((name) => performance.getEntriesByName('garage:' + name).length),
+    ),
+    [1, 1],
+  )
+  assert.equal(page.workers().length, 0)
+  await page.close()
+  console.log('WebGL · пауза 2 с, ожидание нового кадра и продолжение', before)
+}
+
 try {
+  await contextLoss()
   for (const layout of layouts) await input(layout)
   for (const slow of [false, true])
     for (const layout of layouts)

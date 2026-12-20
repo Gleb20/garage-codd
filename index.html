@@ -44,6 +44,8 @@
     margin: 0 auto clamp(12px, 3vmin, 28px);
   }
   #startup:not([data-phase=error]) { touch-action: none }
+  #startup[data-recovering] { opacity: 1 !important; mask-image: none !important }
+  #startup[data-recovering] [role=progressbar] { opacity: 1 !important }
   #startup-wheel:empty { display: none }
   #startup-wheel :is(canvas,svg) { display: block; width: 100%; height: 100%; stroke-width: 1 }
   #startup [role=progressbar] {
@@ -115,6 +117,9 @@
           meter.setAttribute('aria-valuenow', percent)
           meter.firstElementChild.textContent = percent
           window.garageStart.wheel?.progress(percent, phase)
+        },
+        recovering(on) {
+          screen.toggleAttribute('data-recovering', on)
         },
         reveal({x, y, diameter}, t) {
           // Узкая мягкая граница идёт от ступицы к шине. За ней уже

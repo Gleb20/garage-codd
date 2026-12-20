@@ -66,6 +66,7 @@ export function wheelIntro(splash, car, velocity) {
     },
     start() {
       running = true
+      resumed = true
     },
     dispose() {
       document.removeEventListener('visibilitychange', resume)

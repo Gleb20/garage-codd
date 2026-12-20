@@ -103,11 +103,64 @@ export default function Studio({
       mirror.update(sim.road.mode === 'park', true, reflective(vehicles))
       invalidate()
     }
-    let unwatch, handoff
-    function dispose() {
+    let unwatch,
+      handoff,
+      submitted = false,
+      recovering = false
+    const canvas = gl.domElement
+    function stopWatching() {
       unwatch?.()
-      state.current?.intro?.dispose()
       cancelAnimationFrame(handoff)
+      canvas.removeEventListener('webglcontextlost', lost)
+      canvas.removeEventListener('webglcontextrestored', restored)
+    }
+    function lost(event) {
+      event.preventDefault()
+      recovering = true
+      unwatch?.()
+      cancelAnimationFrame(handoff)
+      splash.recovering(true)
+    }
+    function restored() {
+      light.restore(roadScene.night)
+      mirror.update(false, true, reflective(vehicles))
+      watchFrame()
+      invalidate()
+    }
+    // Один барьер для начала, восстановления и последнего кадра в drive.
+    // На каждом из них ждём вывод главной камеры, включая повторную потерю
+    // контекста между отправкой кадра и следующим тактом браузера.
+    function watchFrame() {
+      unwatch?.()
+      unwatch = firstFrame(
+        scene,
+        camera,
+        gl,
+        () =>
+          sim.current === initialId &&
+          (state.current.preview || (parent.visible && vehicles[initialId].root.visible)),
+        () => {
+          if (!submitted) submitted = stages.frame()
+          if (!submitted) return
+          handoff = requestAnimationFrame(() => {
+            if (gl.getContext().isContextLost()) return
+            recovering = false
+            splash.recovering(false)
+            const { intro } = state.current
+            if (intro) {
+              intro.start()
+              invalidate()
+            } else {
+              stopWatching()
+              ready(true)
+            }
+          })
+        },
+      )
+    }
+    function dispose() {
+      stopWatching()
+      state.current?.intro?.dispose()
       state.current = undefined
       selectRef.current = null
       commandRef.current = null
@@ -157,11 +210,14 @@ export default function Studio({
         get intro() {
           return intro
         },
+        get recovering() {
+          return recovering
+        },
         finishIntro() {
           intro.dispose()
           intro = undefined
           ctrl.focus('drive', true)
-          handoff = requestAnimationFrame(() => ready(true))
+          watchFrame()
         },
         sim,
         fleet,
@@ -195,22 +251,9 @@ export default function Studio({
           focus: (n) => ctrl.focus(n, true),
         }
       stages.prepared()
-      unwatch = firstFrame(
-        scene,
-        camera,
-        gl,
-        () =>
-          sim.current === initialId &&
-          (preview || (parent.visible && vehicles[initialId].root.visible)),
-        () => {
-          if (!stages.frame()) return
-          handoff = requestAnimationFrame(() => {
-            if (!intro) return ready(true)
-            intro.start()
-            invalidate()
-          })
-        },
-      )
+      canvas.addEventListener('webglcontextlost', lost)
+      canvas.addEventListener('webglcontextrestored', restored)
+      watchFrame()
       invalidate()
       return dispose
     } catch (error) {
@@ -251,7 +294,7 @@ export default function Studio({
   }, [hover, request.id])
 
   function advance(dt, request, active) {
-    if (!state.current) return
+    if (!state.current || state.current.recovering) return
     const { sim, ctrl, roadScene, mirror, fleet } = state.current
     if (state.current.projects.frame(dt)) return
     const { intro } = state.current
@@ -285,6 +328,7 @@ export default function Studio({
     state.current.projects.project()
   }
   useFrame((_, d) => {
+    if (state.current?.recovering) return
     if (state.current?.preview) return state.current.preview.frame(Math.min(0.09, d))
     if (state.current?.openBoard && projectsRef.current) {
       state.current.openBoard = false
