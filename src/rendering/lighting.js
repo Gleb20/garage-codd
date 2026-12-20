@@ -1,5 +1,6 @@
 import { daylight } from '../simulation/conditions.ts'
 import { twilight } from '../world/twilight.js'
+import { beads, panels, paintRain } from './paintRain.js'
 import { materialHooks } from './materialHooks.ts'
 import * as T from 'three'
 import { random } from '../world/surfaces.js'
@@ -103,15 +104,24 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
     amber: uniforms.gold,
     overcast: uniforms.clouds,
   }
+  let beadMap
+  const rain = { value: 0 }
+  const drops = {
+    get value() {
+      return rain.value > 0 ? (beadMap ??= beads()) : null
+    },
+  }
   function decorate(root) {
     return hooks.apply((capture) =>
       root.traverse(({ material: mat }) => {
         if (!mat?.isMeshStandardMaterial || !capture(mat)) return
         const before = mat.onBeforeCompile,
           id = mat.customProgramCacheKey()
-        mat.customProgramCacheKey = () => id + '-sky'
+        const painted = panels.has(mat.name)
+        mat.customProgramCacheKey = () => id + (painted ? '-sky-rain' : '-sky')
         mat.onBeforeCompile = function (shader, renderer) {
           before.call(this, shader, renderer)
+          if (painted) paintRain(shader, rain, drops)
           Object.assign(shader.uniforms, blend)
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <envmap_physical_pars_fragment>',
@@ -141,6 +151,7 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
   function paint(sample) {
     const { phase, gold, dusk, shadowFade, sun, cover = 0 } = sample
     road.illuminate(sample)
+    rain.value = sample.rain ?? 0
     uniforms.phase.value = phase
     uniforms.clouds.value = sample.clouds ?? 0
     uniforms.gold.value = gold
@@ -223,6 +234,7 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
       dayCube?.dispose()
       nightCube?.dispose()
       pmrem?.dispose()
+      beadMap?.dispose()
       stars.dispose()
     },
   }
