@@ -46,7 +46,7 @@ const mode = (m, id) =>
   page
     .locator('main[data-mode=' + m + ']' + (id ? '[data-car=' + id + ']' : ''))
     .waitFor({ timeout: remote ? 90000 : 20000 })
-const start = async (q = '') => {
+const start = async (q = '?start=poer') => {
   await page.goto(url + q, { timeout: remote ? 90000 : 30000 })
   await page.waitForSelector('main.ready', { timeout: remote ? 180000 : 24000 })
 }

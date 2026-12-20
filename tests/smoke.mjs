@@ -49,7 +49,7 @@ try {
     await release.promise
     await route.continue()
   })
-  await page.goto(server.resolvedUrls.local[0])
+  await page.goto(server.resolvedUrls.local[0] + '?start=poer')
   const selected = (id) => 'main.ready[data-car="' + id + '"][data-mode="drive"]'
   await page.waitForSelector(selected('poer'))
   const car = (id) => page.locator('button[data-car=' + id + ']')

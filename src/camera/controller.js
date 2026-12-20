@@ -7,7 +7,7 @@ import { block, relativeZ } from '../world/ring.ts'
 import { Vector3, CatmullRomCurve3, Euler, Spherical, MathUtils } from 'three'
 
 const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))
-export function cameraRig(ctrl, camera, size, cameras) {
+export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let driveRadius = 9,
     tracking = false,
@@ -285,6 +285,19 @@ export function cameraRig(ctrl, camera, size, cameras) {
     tracking = false
   }
   ctrl.addEventListener('start', stop)
+  function vehicle(len, h, views, riding = false, rotation = 0, water = false) {
+    if (!water) wheelhouseEye = false
+    afloat = water
+    ctrl.maxDistance = water ? 16 : 44
+    if (canvas.style) canvas.style.opacity = ''
+    length = len
+    cycle = riding
+    heading = rotation
+    if (views) cameras = views
+    scale = Math.max(len / 5.31, h / 2.26, 0.84)
+    raise = (h - 2.12) * 0.51
+  }
+  if (dimensions) vehicle(dimensions.length, dimensions.height)
   focus('drive', true)
   return {
     focus,
@@ -318,18 +331,7 @@ export function cameraRig(ctrl, camera, size, cameras) {
     flyover(view) {
       aerial = view
     },
-    vehicle(len, h, views, riding = false, rotation = 0, water = false) {
-      if (!water) wheelhouseEye = false
-      afloat = water
-      ctrl.maxDistance = water ? 16 : 44
-      if (canvas.style) canvas.style.opacity = ''
-      length = len
-      cycle = riding
-      heading = rotation
-      if (views) cameras = views
-      scale = Math.max(len / 5.31, h / 2.26, 0.84)
-      raise = (h - 2.12) * 0.51
-    },
+    vehicle,
     card(bounds, name) {
       // После съезда уточняем резерв по фактической высоте карточки.
       opening = bounds

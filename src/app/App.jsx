@@ -35,8 +35,8 @@ class Boundary extends React.Component {
     )
   }
 }
-export default function App() {
-  const controls = useGarage()
+export default function App({ initialId }) {
+  const controls = useGarage(initialId)
   const projectsRef = useRef(null)
   const commandRef = useRef(null)
   const speedRef = useRef(null)
@@ -99,6 +99,7 @@ export default function App() {
             <Suspense fallback={null}>
               <Studio
                 {...{
+                  initialId,
                   speedRef,
                   projectsRef,
                   commandRef,
@@ -140,7 +141,7 @@ export default function App() {
           {!ok && (
             <div className="loading">
               <span />
-              Загружаем пикап
+              Загружаем {controls.model.title}
             </div>
           )}
         </Boundary>

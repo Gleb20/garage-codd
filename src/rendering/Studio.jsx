@@ -11,7 +11,7 @@ import { reflections } from './reflections'
 import { traffic } from '../simulation/traffic.ts'
 import { route } from '../world/route'
 import { lighting } from './lighting.js'
-import { primary } from '../vehicles/registry.ts'
+import { vehicleById } from '../vehicles/registry.ts'
 import { fleetSession } from '../vehicles/session.ts'
 import { asset } from '../shared/assets.ts'
 import { cameraRig } from '../camera/controller'
@@ -29,7 +29,7 @@ const asphalt = ['diff', 'nor_gl', 'arm'].map((m) => asset('route/asphalt_' + m 
 
 // Start all critical requests together. A suspended/cached GLB would retain the
 // first model after the handover, so the session owns even the initial load.
-function startup(start, fail, tour) {
+function startup(start, fail, tour, definition) {
   let stopped = false,
     first,
     teardown
@@ -50,7 +50,7 @@ function startup(start, fail, tour) {
   }
   const loader = new T.TextureLoader()
   Promise.all([
-    loadFleet(primary).then((car) => {
+    loadFleet(definition).then((car) => {
       if (stopped) disposeModel(car.group)
       else first = car
     }),
@@ -81,6 +81,7 @@ function startup(start, fail, tour) {
 }
 
 export default function Studio({
+  initialId,
   speedRef,
   projectsRef,
   commandRef,
@@ -99,6 +100,7 @@ export default function Studio({
   notify,
   selected,
 }) {
+  const definition = vehicleById[initialId]
   const movie = debug && new URLSearchParams(location.search).has('movie')
   const { scene, camera, gl, size, invalidate, get } = useThree()
   const group = useRef(),
@@ -109,7 +111,7 @@ export default function Studio({
     speed = useRef()
   const [error, fail] = useState()
   if (error) throw error
-  useLayoutEffect(() => startup(start, fail, tour), [scene, gl, camera])
+  useLayoutEffect(() => startup(start, fail, tour, definition), [scene, gl, camera, definition])
 
   function start(initial, sky, maps, atlas, waterMaps) {
     const roadScene = route(maps, atlas, waterMaps, tour === 'pier' ? patrol.beam : undefined)
@@ -122,7 +124,7 @@ export default function Studio({
     const orbit = new OrbitControls(camera, gl.domElement)
     const refresh = () => invalidate()
     orbit.addEventListener('change', refresh)
-    const ctrl = cameraRig(orbit, camera, get().size, primary.views)
+    const ctrl = cameraRig(orbit, camera, get().size, definition.views, definition.dimensions)
     const parent = group.current
     const shadow = shadeFloor()
     const mirror = reflections(gl, scene, parent)
@@ -144,7 +146,7 @@ export default function Studio({
       selected,
     })
     const { vehicles } = fleet
-    const sim = traffic(vehicles, primary.id, ctrl, notify)
+    const sim = traffic(vehicles, initialId, ctrl, notify)
     const light = lighting(gl, scene, parent, sky, fill.current, key.current)
     function setNight(on) {
       roadScene.setNight(on)
@@ -169,8 +171,8 @@ export default function Studio({
       roadScene.dispose()
     }
     try {
-      fleet.install(primary.id, initial)
-      vehicles[primary.id].root.visible = !tour
+      fleet.install(initialId, initial)
+      vehicles[initialId].root.visible = !tour
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
       const preview = tour ? routePreview(camera, roadScene, movie, tour) : undefined
       if (preview) {
@@ -178,7 +180,7 @@ export default function Studio({
         setNight(night)
       } else {
         light.apply(false)
-        mirror.update(false, true)
+        mirror.update(false, true, reflective(vehicles))
       }
       const projects = projectView(
         camera,

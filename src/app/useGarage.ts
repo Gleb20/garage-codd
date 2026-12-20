@@ -2,17 +2,17 @@ import { selectEquipment } from '../vehicles/equipment.ts'
 import type { Request, Mode } from '../simulation/traffic.ts'
 import type { EquipmentState } from '../vehicles/types.ts'
 import { useState, useEffect, useEffectEvent, useRef } from 'react'
-import { primary, vehicleById, type VehicleId } from '../vehicles/registry.ts'
+import { vehicleById, type VehicleId } from '../vehicles/registry.ts'
 
 type Intent = Request & { point?: string }
 
-export function useGarage() {
+export function useGarage(initialId: VehicleId) {
   const [panel, setPanel] = useState<'catalog' | 'options' | 'equipment' | null>(null)
   const [active, toggle] = useState<EquipmentState>({})
   const [hover, setHover] = useState<string | null>(null)
-  const [request, dispatch] = useState<Intent>({ name: 'drive', park: false, id: primary.id })
+  const [request, dispatch] = useState<Intent>({ name: 'drive', park: false, id: initialId })
   const origin = useRef<HTMLButtonElement | null>(null)
-  const [current, show] = useState<VehicleId>(primary.id)
+  const [current, show] = useState<VehicleId>(initialId)
   const [mode, setMode] = useState<Mode>('drive')
   const [pending, setPending] = useState<VehicleId | null>(null)
   const [failure, setFailure] = useState<VehicleId | null>(null)
