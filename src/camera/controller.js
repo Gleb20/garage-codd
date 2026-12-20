@@ -97,7 +97,10 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   }
   function focus(name, instant = false, seconds) {
     const fromGesture = manual || held || !!joining
-    const previousBlend = sightBlend
+    // После жеста начинаем с видимой орбиты, уже ограниченной ограждениями.
+    // Повторная коррекция поверх ручного зума даёт скачок на первом кадре.
+    const handoff = fromGesture && !afloat && !cycle && (name === 'merge' || name === 'drive')
+    const previousBlend = handoff ? 0 : sightBlend
     const horizontal = camera.view?.offsetX / camera.view?.fullWidth || 0
     restoreField()
     const previousLens = lens
@@ -112,7 +115,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       name === 'overtake' ||
       name === 'cabin' ||
       cameras[name]?.door !== undefined
-    if (unobstructed || seated) {
+    if (unobstructed || seated || handoff) {
       sight.release()
       sightBlend = 0
     } else sight.restore()

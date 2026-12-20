@@ -103,6 +103,27 @@ test('Стоянка, переход, скрытая вкладка и сокр�
   near(camera.position.distanceTo(home), 0)
 })
 
+for (const name of ['merge', 'drive'])
+  test(name + ' · после ручного отдаления сохраняется первый кадр проезда', (t) => {
+    for (const [id, seconds] of [
+      ['kamaz', 41],
+      ['bus', 16],
+      ['poer', 39],
+    ]) {
+      const { camera, rig, road, input, frame } = setup(t, vehicleById[id], 390, 844)
+      frame(seconds)
+      input(0, 1.4)
+      frame(1)
+      const position = camera.position.clone()
+      const fov = camera.fov
+      if (name === 'merge') road.mode = 'enter'
+      rig.focus(name, false, name === 'merge' ? 3.41 : undefined)
+      frame(1 / 60)
+      near(camera.fov, fov, 0.1)
+      near(position.distanceTo(camera.position), 0, 0.01)
+    }
+  })
+
 test('Положение щита не меняет проезд', (t) => {
   const a = setup(t),
     b = setup(t)
