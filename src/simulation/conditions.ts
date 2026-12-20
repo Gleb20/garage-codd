@@ -21,9 +21,47 @@ export function daylight(phase: number) {
   }
 }
 
+function climate(rain: boolean) {
+  const value = Number(rain)
+  return { clouds: value, rain: value, wet: value }
+}
+
+function approach(from: number, to: number, step: number) {
+  const distance = to - from
+  return Math.abs(distance) <= step + 1e-12 ? to : from + Math.sign(distance) * step
+}
+
+function forecast(now: ReturnType<typeof climate>, on: boolean, dt: number) {
+  // Учитываем только часть шага после появления туч. При развороте
+  // остаток воды сохраняется, даже если облака уже успели уйти.
+  const elapsed = (threshold: number) => Math.max(0, dt - Math.max(0, threshold - now.clouds * 6))
+  return {
+    clouds: approach(now.clouds, Number(on), dt / 6),
+    rain: approach(now.rain, Number(on), on ? elapsed(2) / 4 : dt / 0.6),
+    wet: approach(now.wet, Number(on), on ? elapsed(2.5) / 3.5 : dt / 12),
+  }
+}
+
+function compose(light: ReturnType<typeof daylight>, weather: ReturnType<typeof climate>) {
+  const cover = MathUtils.smoothstep(weather.clouds, 0, 1)
+  return {
+    ...light,
+    ...weather,
+    gold: light.gold * (1 - cover),
+    shadowFade: light.shadowFade + (1 - light.shadowFade) * 0.85 * cover,
+    cover,
+  }
+}
+
 export function conditions(initial: Partial<Target> = {}) {
   const target = { night: false, rain: false, ...initial }
   let light = daylight(Number(target.night))
+  let weather = climate(target.rain)
+  let sample = compose(light, weather)
+  function changing() {
+    const goal = Number(target.rain)
+    return weather.clouds !== goal || weather.rain !== goal || weather.wet !== goal
+  }
   return {
     get target(): Readonly<Target> {
       return target
@@ -34,19 +72,26 @@ export function conditions(initial: Partial<Target> = {}) {
     get light() {
       return light
     },
-    get moving() {
-      return light.phase !== Number(target.night)
+    get weather() {
+      return weather
     },
+    get sample() {
+      return sample
+    },
+    get moving() {
+      return light.phase !== Number(target.night) || changing()
+    },
+    // Возвращаем признак изменения времени суток, как в 22D.
+    // Для общей смены условий сравниваем ссылки на sample.
     frame(dt: number, reduced = false) {
-      const remaining = Number(target.night) - light.phase
-      if (!remaining || (!reduced && dt <= 0)) return false
-      const step = dt / duration
-      light = daylight(
-        reduced || Math.abs(remaining) <= step + 1e-12
-          ? Number(target.night)
-          : light.phase + Math.sign(remaining) * step,
-      )
-      return true
+      if (!reduced && dt <= 0) return false
+      const sun = light.phase !== Number(target.night)
+      const sky = changing()
+      if (sun)
+        light = daylight(approach(light.phase, Number(target.night), reduced ? 1 : dt / duration))
+      if (sky) weather = reduced ? climate(target.rain) : forecast(weather, target.rain, dt)
+      if (sun || sky) sample = compose(light, weather)
+      return sun
     },
   }
 }
