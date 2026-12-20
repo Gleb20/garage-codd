@@ -1,4 +1,14 @@
-import { TorusGeometry } from 'three'
+import {
+  BoxGeometry,
+  CircleGeometry,
+  CylinderGeometry,
+  ExtrudeGeometry,
+  Path,
+  PlaneGeometry,
+  RingGeometry,
+  Shape,
+  TorusGeometry,
+} from 'three'
 
 export function cabin({ box, rod, node, add, animate, cable }) {
   const n = 'Saloon',
@@ -47,25 +57,52 @@ export function cabin({ box, rod, node, add, animate, cable }) {
   animate('Steering', [[w, axis, (t) => 0.68 * Math.sin(t * 2 * Math.PI)]], 48)
   // Консоль, приборы, дисплеи, радиостанция и рычаг реверса.
   box(p, 'Lining', [0.639, 1.739, -2.621], [1.026, 0.206, 0.733], 0.027)
-  box(p, 'Seal', [0.639, 1.936, -2.849], [1, 0.22, 0.231], 0.03, [-0.29, 0, 0])
-  for (const [x, r] of [
-    [0.626, 0.078],
-    [0.769, 0.045],
-    [0.884, 0.045],
-    [0.995, 0.045],
+  // Все семь шкал сидят на одной наклонной плоскости щитка.
+  const panel = [0.609, 1.936, -2.793],
+    slope = -0.29,
+    depth = 0.231
+  box(p, 'Seal', panel, [0.94, 0.22, depth], 0.012, [slope, 0, 0])
+  for (const [x, y, r, angle] of [
+    [0.645, 0.03, 0.059, 0.8],
+    [0.745, 0.002, 0.033, -0.3],
+    [0.845, 0.03, 0.059, 0.59],
+    [0.619, -0.063, 0.033, -0.5],
+    [0.703, -0.063, 0.033, 0.42],
+    [0.787, -0.063, 0.033, -0.95],
+    [0.871, -0.063, 0.033, 0.18],
   ]) {
-    for (const [m, z, k] of [
-      ['Steel', -2.708, 1],
-      ['Seal', -2.698, 0.89],
-      ['Screen', -2.692, 0.8],
-    ])
-      rod(p, m, [x, 1.94, z - 0.027], [x, 1.94, z], r * k, r * k, 24)
-    for (let i = 0; i < 11; i++) {
-      const a = i * 0.46 - 0.75,
-        point = (d) => [x - r * d * Math.cos(a), 1.94 + r * d * Math.sin(a), -2.69]
-      rod(p, 'Polymer', point(0.61), point(0.76), 0.002)
+    const segments = r > 0.04 ? 24 : 16
+    const dial = (material, geometry) =>
+      add(
+        p,
+        material,
+        geometry
+          .translate(x - panel[0], y, depth / 2)
+          .rotateX(slope)
+          .translate(...panel),
+      )
+    // Открытая гильза утоплена в щиток на 2 мм. Обод и стекло делят границу.
+    dial(
+      'Seal',
+      new CylinderGeometry(0.96 * r, r, 0.02, segments, 1, true)
+        .rotateX(Math.PI / 2)
+        .translate(0, 0, 0.008),
+    )
+    dial('Steel', new RingGeometry(0.89 * r, 0.96 * r, segments).translate(0, 0, 0.018))
+    dial('Screen', new CircleGeometry(0.89 * r, segments).translate(0, 0, 0.018))
+    const steps = segments / 2 - 2
+    for (let i = 0; i <= steps; i++) {
+      dial(
+        'Polymer',
+        new PlaneGeometry(0.045 * r, 0.15 * r)
+          .translate(0, 0.68 * r, 0.01835)
+          .rotateZ(4.6 * (i / steps - 0.5)),
+      )
     }
-    rod(p, 'Red', [x, 1.94, -2.685], [x - r * 0.45, 1.94 + r * 0.48, -2.685], 0.003)
+    dial(
+      'Red',
+      new PlaneGeometry(0.065 * r, 0.72 * r).translate(0, 0.26 * r, 0.0187).rotateZ(angle),
+    )
   }
   for (const x of [0.34, -0.676]) {
     if (x < 0) box(p, 'Lining', [-0.825, 1.57, -2.748], [0.658, 0.546, 0.434])
@@ -87,9 +124,7 @@ export function cabin({ box, rod, node, add, animate, cable }) {
       0.003,
     )
   }
-  for (const x of [0.159, 0.942]) {
-    box(p, 'Seal', [x, 1.94, -2.768], [0.043, 0.156, 0.13], 0.013)
-  }
+  box(p, 'Seal', [0.159, 1.94, -2.768], [0.043, 0.156, 0.13], 0.013)
   box(p, 'Seal', [0.94, 1.871, -2.458], [0.241, 0.065, 0.187], 0.015)
   for (let j = 0; j < 4; j++)
     for (let i = 0; i < 6; i++)
@@ -134,4 +169,47 @@ export function cabin({ box, rod, node, add, animate, cable }) {
     for (let i = -3; i <= 3; i++)
       box(n, 'Steel', [x, 2.47 + 0.016 * i, -2.896], [0.111, 0.004, 0.006])
   }
+
+  // Полка над лобовым стеклом. Две сквозные ниши с общей задней стенкой.
+  const shelf = new Shape()
+  shelf.moveTo(-1.05, 2.392)
+  shelf.lineTo(-1.05, 2.51)
+  shelf.lineTo(1.05, 2.51)
+  shelf.lineTo(1.05, 2.392)
+  shelf.closePath()
+  for (const [left, right] of [
+    [-0.947, -0.522],
+    [-0.465, 0.17],
+  ]) {
+    const hole = new Path()
+    const half = Math.PI / 2
+    hole.absarc(right - 0.017, 2.432, 0.017, -half, 0)
+    hole.absarc(right - 0.017, 2.471, 0.017, 0, half)
+    hole.absarc(left + 0.017, 2.471, 0.017, half, Math.PI)
+    hole.absarc(left + 0.017, 2.432, 0.017, Math.PI, 3 * half)
+    hole.closePath()
+    shelf.holes.push(hole)
+  }
+  add(
+    n,
+    'Wood',
+    new ExtrudeGeometry(shelf, { depth: 0.064, bevelEnabled: false, curveSegments: 1 }).translate(
+      0,
+      0,
+      -3.062,
+    ),
+  )
+  box(n, 'Seal', [-0.39, 2.451, -3.065], [1.16, 0.093, 0.01])
+  box(n, 'Wood', [-0.786, 2.451, -3.03], [0.012, 0.075, 0.055])
+  for (let i = 0; i < 5; i++)
+    box(n, 'Seal', [0.36 + i * 0.041, 2.45, -2.994], [0.033, 0.029, 0.012])
+
+  // Подвесной монитор в левом углу развёрнут к посту управления.
+  box(p, 'Seal', [-0.964, 2.485, -2.796], [0.044, 0.058, 0.033])
+  const monitor = (material, geometry) =>
+    add(p, material, geometry.rotateY(0.62).rotateX(0.13).translate(-0.964, 2.4, -2.788))
+  monitor('Seal', new BoxGeometry(0.245, 0.149, 0.03))
+  monitor('Screen', new BoxGeometry(0.213, 0.111, 0.002).translate(0, 0.006, 0.015))
+  for (let i = -2; i <= 2; i++)
+    monitor('Steel', new BoxGeometry(0.014, 0.006, 0.004).translate(i * 0.023, -0.062, 0.016))
 }

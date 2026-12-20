@@ -41,7 +41,7 @@ test('Водный патруль · комплект карт, UV, осадка
           max = Math.max(max, Math.abs(x + ((u - x) * (patrol.waterline - y)) / (v - y)))
       }
     }
-  assert.equal(tris, 49180)
+  assert.equal(tris, 46680)
   assert.ok(tris <= 80000 && Math.abs(max * 2 - patrol.beam) < 0.004)
   assert.equal(root.listTextures().length, 20)
 })

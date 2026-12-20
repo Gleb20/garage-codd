@@ -38,7 +38,7 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
     ['Fabric', 0x45535e, 0.92],
     ['Lining', 0xaab3b9, 0.81],
     ['Wood', 0xae754a, 0.58],
-    ['Screen', 0x124766, 0.18],
+    ['Screen', 0x124766, 0.42],
     ['Teal', 0x5c97a1, 0.87],
     ['Red', 0xcd2223],
     ['Blue', 0x1548a7],

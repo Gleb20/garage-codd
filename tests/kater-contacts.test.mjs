@@ -151,3 +151,50 @@ test('Кормовая дверь · обе створки петель утоп
     }
   }
 })
+
+test('Пост управления · две большие и пять малых шкал без перекрытий, три дисплея и ниши полки', async () => {
+  const { car, part } = await ship()
+  const face = part('ConsoleParts_4')
+  const bezel = part('ConsoleParts_3')
+  const wood = part('SaloonParts_3')
+  const axis = new Vector3(1, 0, 0)
+  const normal = new Vector3(0, 0, 1).applyAxisAngle(axis, -0.29)
+  const front = new Vector3(0, 1.936, -2.793)
+  const first = (position, direction) =>
+    new Raycaster(position, direction).intersectObject(car.group)[0]
+  // Лучи с передней стороны проверяют края циферблатов и ободки по всей окружности.
+  for (const [x, y, radius] of [
+    [0.645, 0.03, 0.059],
+    [0.745, 0.002, 0.033],
+    [0.845, 0.03, 0.059],
+    ...[0.619, 0.703, 0.787, 0.871].map((x) => [x, -0.063, 0.033]),
+  ]) {
+    for (let i = 0; i < 32; i++) {
+      const a = (i * Math.PI) / 16
+      for (const [k, mesh] of [
+        [0.8, face],
+        [0.91, bezel],
+      ]) {
+        const p = new Vector3(x + k * radius * Math.cos(a), y + k * radius * Math.sin(a), 0.19)
+          .applyAxisAngle(axis, -0.29)
+          .add(front)
+        const hit = first(p, normal.clone().negate())
+        assert.equal(hit?.object.name, mesh.name, [x, y, i, k].join(' / '))
+      }
+    }
+  }
+  const forward = new Vector3(0, 0, -1)
+  for (const [x, y, z] of [
+    [0.32, 1.94, -2.5],
+    [-0.696, 1.94, -2.5],
+    [-0.96, 2.4, -2.5],
+  ])
+    assert.equal(first(new Vector3(x, y, z), forward)?.object.name, face.name)
+  const depth = (x) => first(new Vector3(x, 2.45, -2.84), forward)
+  assert.equal(depth(0.315)?.object.name, wood.name)
+  for (const x of [-0.71, -0.32]) {
+    const back = depth(x)
+    assert.equal(back?.object.name, part('SaloonParts_5').name)
+    assert.ok(back.distance - depth(0.315).distance > 0.04)
+  }
+})
