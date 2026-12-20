@@ -105,10 +105,10 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
     overcast: uniforms.clouds,
   }
   let beadMap
-  const rain = { value: 0 }
+  const { paintLight } = road
   const drops = {
     get value() {
-      return rain.value > 0 ? (beadMap ??= beads()) : null
+      return paintLight.wet.value > 0 ? (beadMap ??= beads()) : null
     },
   }
   function decorate(root) {
@@ -121,7 +121,7 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
         mat.customProgramCacheKey = () => id + (painted ? '-sky-rain' : '-sky')
         mat.onBeforeCompile = function (shader, renderer) {
           before.call(this, shader, renderer)
-          if (painted) paintRain(shader, rain, drops)
+          if (painted) paintRain(shader, paintLight, drops)
           Object.assign(shader.uniforms, blend)
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <envmap_physical_pars_fragment>',
@@ -151,7 +151,6 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
   function paint(sample) {
     const { phase, gold, dusk, shadowFade, sun, cover = 0 } = sample
     road.illuminate(sample)
-    rain.value = sample.rain ?? 0
     uniforms.phase.value = phase
     uniforms.clouds.value = sample.clouds ?? 0
     uniforms.gold.value = gold

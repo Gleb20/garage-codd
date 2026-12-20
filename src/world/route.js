@@ -205,7 +205,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   }
   function updateLightMaps() {
     sections.forEach((v, i) => v.mark(v, sections.at(i - 1)))
-    if (lampsPower.value) m.lights.update(sections, -world.position.x, light.wet.value)
+    if (lampsPower.value) m.lights.update(sections, -world.position.x)
   }
   // Дневной фасад остаётся на месте. По ячейке атласа определяем,
   // когда загорится конкретное окно, в том числе при обратном ходе.
@@ -310,6 +310,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     get night() {
       return current.phase === 1
     },
+    paintLight: { wet: light.wet, lampsPower, nearest: m.lights.nearest },
     lightCars: bed.lights.update,
     masks: sections.flatMap((v) => [v.shade, ...v.light, ...(v.park ? [v.park.shade] : [])]),
     update,
