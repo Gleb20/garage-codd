@@ -49,7 +49,9 @@ export function progress(sizes: Record<string, number>, report: Report) {
       if (phase === 'mounted') show(97, 'prepared')
     },
     frame() {
-      if (phase === 'prepared') show(100, 'frame')
+      if (phase !== 'prepared') return false
+      show(100, 'frame')
+      return true
     },
   }
 }
@@ -60,7 +62,12 @@ export async function readBytes(response: Response, transfer: (fraction: number)
   const length = Number(response.headers.get('Content-Length'))
   const encoding = response.headers.get('Content-Encoding')
   let loaded = 0
-  if (response.body && length > 0 && (!encoding || encoding === 'identity')) {
+  if (
+    response.body &&
+    typeof TransformStream !== 'undefined' &&
+    length > 0 &&
+    (!encoding || encoding === 'identity')
+  ) {
     const stream = response.body.pipeThrough(
       new TransformStream<Uint8Array, Uint8Array>({
         transform(chunk, controller) {

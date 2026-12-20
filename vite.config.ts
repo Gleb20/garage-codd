@@ -6,7 +6,10 @@ const sizes = Object.fromEntries(
   globSync([
     'public/{Poer.glb,fleet/*.glb,route/*}',
     'assets/environment/{road-shadows.bin,ripples.webp,reflection.webp,wake.webp}',
-  ]).map((path) => [path.replace(/^(public|assets\/environment)\//, ''), statSync(path).size]),
+  ]).map((path) => [
+    path.replaceAll('\\', '/').replace(/^(public|assets\/environment)\//, ''),
+    statSync(path).size,
+  ]),
 )
 
 export default defineConfig({

@@ -1,7 +1,7 @@
 import { clearBoard, projectView } from '../camera/prism.js'
 import { patrol } from '../simulation/patrol.ts'
 import { pointAtHit } from '../vehicles/equipment.ts'
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useLayoutEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -50,14 +50,13 @@ export default function Studio({
     last = useRef(),
     state = useRef(),
     speed = useRef()
-  const [attempt, retry] = useState(0)
   useLayoutEffect(() => {
-    const fail = (error) => {
+    const fail = (error, retry) => {
       console.warn('Не удалось подготовить сцену', error)
-      splash.fail(false, () => retry((n) => n + 1))
+      splash.fail(false, retry)
     }
     return startup(definition, tour === 'wake' || tour === 'pier', start, splash.report, fail)
-  }, [scene, gl, camera, definition, tour, splash, attempt])
+  }, [scene, gl, camera, definition, tour, splash])
 
   function start(initial, sky, maps, atlas, waterMaps, stages) {
     const roadScene = route(maps, atlas, waterMaps, tour === 'pier' ? patrol.beam : undefined)
@@ -184,8 +183,7 @@ export default function Studio({
           sim.current === initialId &&
           (preview || (parent.visible && vehicles[initialId].root.visible)),
         () => {
-          stages.frame()
-          handoff = requestAnimationFrame(() => ready(true))
+          if (stages.frame()) handoff = requestAnimationFrame(() => ready(true))
         },
       )
       invalidate()

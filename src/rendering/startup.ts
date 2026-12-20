@@ -44,7 +44,7 @@ export function startup(
   withWake: boolean,
   start: Start,
   report: Report,
-  fail: (error: unknown) => void,
+  fail: (error: unknown, retry?: () => void) => void,
 ) {
   const water = {
     'ripples.webp': ripples,
@@ -68,8 +68,31 @@ export function startup(
     for (const map of textures) map.dispose()
     textures.clear()
   }
+  // Ошибка одной карты не должна перезагружать GLB. Все уже отказавшие
+  // запросы ждут одного действия, успешные продолжают декодирование.
+  let retry: Promise<void> | undefined
+  async function required<T>(load: () => Promise<T>) {
+    for (;;) {
+      signal.throwIfAborted()
+      try {
+        return await load()
+      } catch (error) {
+        if (signal.aborted) throw error
+        retry ??= new Promise<void>((resume) => {
+          fail(error, () => {
+            retry = undefined
+            resume()
+          })
+        })
+        await retry
+      }
+    }
+  }
+  const requested = new Set<string>()
   async function download(key: string, url = asset(key)) {
-    const response = await fetch(url, { signal })
+    const cache = requested.has(key) ? 'reload' : 'default'
+    requested.add(key)
+    const response = await fetch(url, { signal, cache })
     return readBytes(response, (fraction) => {
       if (!signal.aborted) stages.transfer(key, fraction)
     })
@@ -99,11 +122,11 @@ export function startup(
     return data
   }
   Promise.all([
-    model(),
-    map(sky),
-    Promise.all(asphalt.map((name) => map(name))),
+    required(model),
+    required(() => map(sky)),
+    Promise.all(asphalt.map((name) => required(() => map(name)))),
     shadows(),
-    Promise.all(Object.entries(water).map(([name, url]) => map(name, url))),
+    Promise.all(Object.entries(water).map(([name, url]) => required(() => map(name, url)))),
   ])
     .then(([, hdr, maps, atlas, waterMaps]) => {
       if (signal.aborted || !first) return

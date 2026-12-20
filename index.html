@@ -80,7 +80,7 @@
       window.garageStart = {
         id,
         report(percent, phase) {
-          if (screen.dataset.phase !== phase) {
+          if (error.hidden && screen.dataset.phase !== phase) {
             screen.dataset.phase = phase
             performance.mark('garage:' + phase)
           }
@@ -100,7 +100,7 @@
             button.onclick = null
             error.hidden = true
             meter.hidden = false
-            window.garageStart.report(0, 'retry')
+            screen.dataset.phase = 'resources'
             retry()
           }
           button.focus({ preventScroll: true })

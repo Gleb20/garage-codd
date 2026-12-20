@@ -101,7 +101,9 @@ export function useGarage(initialId: VehicleId) {
     origin.current = null
   }
   const escape = useEffectEvent(() => {
-    if (ok) pending || failure ? cancel() : closeInspection()
+    if (!ok) return
+    if (pending || failure) cancel()
+    else closeInspection()
   })
   const handle = (id: string, button?: HTMLButtonElement) => {
     setHover(null)
