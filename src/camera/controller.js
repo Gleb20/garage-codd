@@ -1,3 +1,5 @@
+import { roadState } from '../simulation/journey.ts'
+import { pairSight, roadSight } from './roadSight.ts'
 import { bridge } from '../world/river.ts'
 import { boatView, inCabin, narrowRiverView, riverEye } from './boat.ts'
 import { cycleArrival } from './cycle.ts'
@@ -10,8 +12,12 @@ import { Vector3, CatmullRomCurve3, Euler, Spherical, MathUtils } from 'three'
 
 const wrap = (t) => Math.atan2(Math.sin(t), Math.cos(t))
 export function cameraRig(ctrl, camera, size, cameras, dimensions) {
+  const sight = roadSight(camera)
+  const startupRoad = roadState(0, false)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
-  let driveRadius = 9,
+  let sightBlend = 1,
+    vehicleHeight = 2.26,
+    driveRadius = 9,
     tracking = false,
     flight,
     opening,
@@ -70,6 +76,18 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     ctrl.update()
   }
   function focus(name, instant = false, seconds) {
+    const previousBlend = sightBlend
+    const unobstructed =
+      name === 'lift' ||
+      name === 'exchange' ||
+      name === 'overtake' ||
+      name === 'nose' ||
+      name === 'cabin' ||
+      cameras[name]?.door !== undefined
+    if (unobstructed || seated) {
+      sight.release()
+      sightBlend = 0
+    } else sight.restore()
     const leaving = seated
     leavingCabin = leaving
     const gaze = camera.quaternion.clone()
@@ -102,7 +120,11 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
           ? liftView(size, length, cycle)
           : cycle && (name === 'drive' || name === 'home' || name === 'boarding')
             ? ridingView(size, cameras, name)
-            : frameView(name, cameras, size, scale, raise, opening)
+            : pairSight(
+                frameView(name, cameras, size, scale, raise, opening),
+                name,
+                size.width >= size.height,
+              )
     }
     const tangent = arrival || (cycle && (name === 'drive' || name === 'lift'))
     const initialHeading = tangent ? heading : 0
@@ -156,7 +178,11 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         to = resolve()
         if (bus) path = aisle()
         if (previous === 'exchange' || previous === 'overtake') {
-          const pair = frameView(previous, cameras, size, pairScale, raise)
+          const pair = pairSight(
+            frameView(previous, cameras, size, pairScale, raise),
+            previous,
+            size.width >= size.height,
+          )
           from.set(pair.radius, Math.PI / 2 - pair.elevation, pair.azimuth)
           start.z = pair.target.z
           prevFov = pair.fov
@@ -171,6 +197,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       const { radius, fov, offset, target: end } = to
       const u = Math.min(time / duration, 1),
         t = u * u * u * (10 + u * (6 * u - 15))
+      sightBlend = unobstructed ? 0 : MathUtils.lerp(previousBlend, 1, t)
       const arc = Math.sin(t * Math.PI) * (moving ? 1 : Math.min(1, Math.abs(az) * 0.65))
       const phi =
         MathUtils.lerp(from.phi, Math.PI / 2 - to.elevation, t) - arc * (moving ? 0.245 : 0.123)
@@ -268,7 +295,11 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         ctrl.minDistance = inside ? 0.36 : 0.52
       }
     }
-    if (instant || motion.matches) flight(duration)
+    if (instant || motion.matches) {
+      flight(duration)
+      if (instant && name === 'drive' && !cycle && !afloat)
+        sight.apply(ctrl.target, startupRoad, length, vehicleHeight, 1)
+    }
   }
   function paintFlight() {
     const { eye, aim, fov, shift } = aerial(size)
@@ -297,6 +328,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     afloat = water
     ctrl.maxDistance = water ? 16 : 44
     if (canvas.style) canvas.style.opacity = ''
+    vehicleHeight = h
     length = len
     cycle = riding
     heading = rotation
@@ -311,6 +343,8 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     intro(spin, pose, progress) {
       ctrl.enabled = false
       const drive = frameView('drive', cameras, size, scale, raise)
+      sight.release()
+      sight.intro(drive, startupRoad, length, vehicleHeight)
       wheelCamera(camera, spin, pose, size, drive, progress)
     },
     cover(opacity) {
@@ -357,6 +391,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       else focus(current, true)
     },
     frame(dt, road) {
+      sight.restore()
       if (aerial) {
         paintFlight()
         return true
@@ -458,6 +493,8 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         riverEye(camera.position, road.x, bridge.s - road.s, true)
         camera.lookAt(ctrl.target)
       }
+      if (road && !cycle && !afloat && !seated && sightBlend && !(leavingCabin && flight))
+        sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend)
       return !!flight
     },
     dispose() {

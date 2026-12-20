@@ -118,7 +118,6 @@ export function projectView(camera, orbit, sim, ctrl, scene, getSize, invalidate
     camera.fov = lerp(fov, finalFov, u)
     const shift = lerp(offset, (bottom - top) / (2 * height), u)
     camera.setViewOffset(width, height, 0, height * shift, width, height)
-    scene.cutaway.value = 1 - u
     scene.billboard.update(camera, prism)
     if (back && !time) {
       orbit.enabled = flight.enabled

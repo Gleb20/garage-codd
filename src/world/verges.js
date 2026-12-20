@@ -68,8 +68,6 @@ function skins(m) {
     })
     mat.name = glazed ? 'Acoustic glazing' : 'Perforated steel'
     mat.forceSinglePass = true
-    // Follow the same close-camera cutaway as the roadside furniture.
-    mat.onBeforeCompile = m.solid.onBeforeCompile
     mat.addEventListener('dispose', () => map.dispose())
     return mat
   }

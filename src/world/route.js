@@ -110,43 +110,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     bend: printed(marker('bend')),
     reverse: printed(marker('reverse')),
   }
-  const cutaway = { value: 1 }
   m.rail = m.solid.clone()
-  for (const mat of [
-    m.solid,
-    m.steel,
-    ...m.trees,
-    ...m.signs,
-    m.park,
-    ...m.walls,
-    ...m.km,
-    m.nose,
-    m.bend,
-    m.reverse,
-  ]) {
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.cutaway = cutaway
-      shader.fragmentShader =
-        'uniform float cutaway;\n' +
-        shader.fragmentShader.replace(
-          '#include <clipping_planes_fragment>',
-          `
-        #include <clipping_planes_fragment>
-        float depthToSubject=length(cameraPosition-vec3(0.,1.,0.));
-        if (depthToSubject>4. && cameraPosition.y<11. && 1./gl_FragCoord.w<(depthToSubject-3.68)*cutaway) discard;
-      `,
-        )
-    }
-  }
-  m.rail.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <clipping_planes_fragment>',
-      `
-      #include <clipping_planes_fragment>
-      if(cameraPosition.y<1.38 && 1./gl_FragCoord.w<length(cameraPosition)-3.4) discard;
-    `,
-    )
-  }
   const bed = roadbed(m, diff, normal, arm, owned)
   const light = bed.lights.uniforms
   const { lampsPower } = light
@@ -321,7 +285,6 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     world,
     sections,
     billboard,
-    cutaway,
     get wake() {
       return wake
     },
