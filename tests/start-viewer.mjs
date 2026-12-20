@@ -1,0 +1,444 @@
+import { chromium } from 'playwright'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { extname } from 'node:path'
+import assert from 'node:assert/strict'
+import { Vector3 } from 'three'
+import { vehicleById } from '../src/vehicles/registry.ts'
+import { frameView } from '../src/camera/views.ts'
+
+const dir = process.env.GARAGE_QA_DIR || '.cache/qa/start'
+mkdirSync(dir, { recursive: true })
+const log = []
+const desktop = { width: 1366, height: 820 }
+const phone = { width: 390, height: 844 }
+const ids = ['poer', 'moskvich', 'kamaz', 'bus']
+// Настоящие ответы HTTP, включая разрывы между частями и кеш без перехвата Playwright.
+const files = new Set(readdirSync('dist', { recursive: true }))
+const mime = {
+  '.js': 'text/javascript',
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
+}
+let intercept, requests, responses
+const server = createServer((req, res) => {
+  const name =
+    new URL(req.url, 'http://localhost').pathname.replace(/^\/garage-codd\//, '') || 'index.html'
+  if (!files.has(name) || !extname(name)) return res.writeHead(404).end()
+  requests.push(name)
+  const data = readFileSync('dist/' + name)
+  res.setHeader('Content-Type', mime[extname(name)] || 'application/octet-stream')
+  res.setHeader('Cache-Control', name === 'index.html' ? 'no-store' : 'public, max-age=3600')
+  if (!intercept?.(name, res, data)) res.end(data)
+})
+server.listen(0, '127.0.0.1')
+await once(server, 'listening')
+const url = 'http://127.0.0.1:' + server.address().port + '/garage-codd/'
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--enable-gpu', '--use-angle=metal'],
+})
+const errors = []
+let page
+const shot = (name) => page.screenshot({ path: dir + '/' + name + '.jpg', quality: 94 })
+const phase = async () =>
+  page.evaluate(() => [
+    document.querySelector('#startup').dataset.phase,
+    Number(document.querySelector('[role=progressbar]').ariaValueNow),
+    !!document.querySelector('main.ready'),
+  ])
+const glbs = () => requests.filter((key) => key.endsWith('.glb'))
+async function fresh(mobile = false, reduced = false) {
+  await page?.close()
+  intercept = undefined
+  requests = []
+  responses = []
+  page = await browser.newPage({
+    viewport: mobile ? phone : desktop,
+    deviceScaleFactor: mobile ? 2 : 1,
+    isMobile: mobile,
+    hasTouch: mobile,
+    reducedMotion: reduced ? 'reduce' : 'no-preference',
+  })
+  page.setDefaultTimeout(24000)
+  page.on('response', (r) => {
+    if (r.url().startsWith(url)) responses.push([r.url().slice(url.length), r.status()])
+  })
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => {
+    if (/WebGL: INVALID|GL_INVALID_/.test(m.text())) errors.push(m.text())
+  })
+  await page.addInitScript(() => {
+    window.updates = []
+    let splash
+    Object.defineProperty(window, 'garageStart', {
+      get: () => splash,
+      set(api) {
+        splash = api
+        const send = api.report
+        api.report = (value, step) => {
+          const main = document.querySelector('main')
+          updates.push([value, step, main?.dataset.car, !!main?.inert])
+          send(value, step)
+        }
+      },
+    })
+  })
+}
+async function ready(label, expected, options = {}) {
+  await page.waitForSelector('main.ready')
+  const result = await page.evaluate(() => {
+    const s = document.querySelector('#startup')
+    return {
+      id: s.dataset.car,
+      hidden: s.hidden,
+      hud: document.querySelector('h1')?.textContent,
+      current: document.querySelector('main').dataset.car,
+      controls: !document.querySelector('main').inert,
+      qa: !!window.inspectPoer,
+      models: performance
+        .getEntriesByType('resource')
+        .filter((e) => e.name.endsWith('.glb'))
+        .map((e) => [e.name.split('/garage-codd/')[1], e.transferSize]),
+      marks: performance
+        .getEntriesByType('mark')
+        .filter((e) => e.name.startsWith('garage:'))
+        .map((e) => [e.name.slice(7), Math.round(e.startTime)]),
+      updates: window.updates,
+      firstPaint: performance.getEntriesByName('first-contentful-paint')[0]?.startTime,
+      bytes: performance
+        .getEntriesByType('resource')
+        .filter((e) => e.name.startsWith(location.origin))
+        .reduce((sum, e) => sum + e.encodedBodySize, 0),
+    }
+  })
+  const { id, marks, updates } = result
+  console.log(label, id, marks.at(-1), glbs())
+  assert.ok(ids.includes(id))
+  if (expected) assert.equal(id, expected)
+  assert.equal(result.current, id)
+  assert.equal(result.hud, vehicleById[id].title)
+  assert.equal(result.qa, !!options.qa)
+  assert.ok(result.hidden && result.controls)
+  const key = vehicleById[id].model
+  assert.deepEqual(glbs(), Array(options.warm ? 0 : options.retry ? 2 : 1).fill(key))
+  // Chrome не всегда включает непрочитанное тело 503 в Resource Timing.
+  // Все попытки считаем независимо на сервере и по статусам ответов в браузере.
+  assert.deepEqual(
+    responses.filter(([name]) => name.endsWith('.glb')),
+    options.retry
+      ? [
+          [key, 503],
+          [key, 200],
+        ]
+      : [[key, 200]],
+  )
+  assert.deepEqual([...new Set(result.models.map(([name]) => name))], [key])
+  if (options.warm) {
+    assert.equal(result.models[0][1], 0)
+    assert.deepEqual(requests, ['index.html'])
+  } else assert.ok(result.models.at(-1)[1] > 0)
+  assert.deepEqual(await phase(), ['interactive', 100, true])
+  assert.deepEqual(
+    marks.map(([name]) => name),
+    [
+      'entry',
+      'resources',
+      options.bake ? 'baking' : 'scene',
+      'road',
+      'mounted',
+      'prepared',
+      'frame',
+      'interactive',
+    ],
+  )
+  assert.ok(
+    updates.every(
+      ([percent, step, car, inert], i) =>
+        car === id &&
+        inert &&
+        Number.isInteger(percent) &&
+        (i === 0 || percent >= updates[i - 1][0]) &&
+        (step === 'frame' ? percent === 100 : percent < 100),
+    ),
+  )
+  assert.deepEqual(
+    updates.slice(-4).map(([v, s]) => [v, s]),
+    [
+      [90, 'road'],
+      [94, 'mounted'],
+      [97, 'prepared'],
+      [100, 'frame'],
+    ],
+  )
+  log.push({ label, requests: [...requests], responses: [...responses], ...result })
+  return id
+}
+
+async function fixed(id, mobile) {
+  await fresh(mobile)
+  await page.goto(url + '?qa&movie&start=' + id)
+  const label = id + '-' + (mobile ? 390 : 1366)
+  await ready(label, id, { qa: true })
+  const info = await page.evaluate(() => {
+    const { rig, sim, camera, vehicles, mirror } = inspectPoer
+    const floor = rig.root.children.find(
+      (n) => n.material?.map?.isCanvasTexture && n.geometry?.type === 'PlaneGeometry',
+    )
+    return {
+      current: sim.current,
+      all: Object.keys(vehicles),
+      visible: rig.root.visible,
+      mirror: mirror.bindings,
+      eye: camera.position.toArray(),
+      floor: [floor.geometry.parameters.width, floor.geometry.parameters.height],
+    }
+  })
+  const { dimensions: d, views, reflections } = vehicleById[id]
+  const pose = frameView(
+    'drive',
+    views,
+    mobile ? phone : desktop,
+    Math.max(d.length / 5.31, d.height / 2.26, 0.84),
+    (d.height - 2.12) * 0.51,
+  )
+  const eye = new Vector3()
+    .setFromSphericalCoords(pose.radius, Math.PI / 2 - pose.elevation, pose.azimuth)
+    .add(pose.target)
+  assert.ok(eye.distanceTo(new Vector3(...info.eye)) < 1e-5, JSON.stringify({ eye, info }))
+  assert.deepEqual(
+    [info.all, info.visible, info.current, info.mirror, info.floor],
+    [[id], true, id, Number(!!reflections), [(4 * d.width) / 2.05, (8 * d.length) / 5.31]],
+  )
+  await shot(label)
+  await page.locator('[data-id=night]').click()
+  await page.waitForFunction(() => inspectPoer.roadScene.night)
+  await shot(label + '-night')
+}
+
+async function retry(pattern, label, options = {}) {
+  await fresh(true, true)
+  let attempts = 0
+  intercept = (name, res) => {
+    if (!pattern.test(name) || ++attempts > 1) return
+    res.setHeader('Cache-Control', 'no-store')
+    res.writeHead(503).end('unavailable')
+    return true
+  }
+  await page.goto(url)
+  const button = page.getByRole('button', { name: 'Повторить' })
+  await button.waitFor()
+  const id = await page.locator('#startup').getAttribute('data-car')
+  assert.equal(await page.locator('main.ready').count(), 0)
+  assert.ok(await button.evaluate((b) => document.activeElement === b))
+  await shot(label)
+  if (options.tap) await button.tap()
+  else await page.keyboard.press('Enter')
+  await ready(label, id, { retry: options.model })
+  assert.equal(attempts, 2)
+  assert.deepEqual(
+    responses.filter(([name]) => pattern.test(name)).map(([, status]) => status),
+    [503, 200],
+  )
+}
+
+async function slow(known) {
+  await fresh(!known)
+  const key = 'fleet/bus.glb'
+  let send, finish
+  intercept = (name, res, data) => {
+    if (name !== key) return
+    if (known) res.setHeader('Content-Length', data.length)
+    res.write(data.subarray(0, data.length / 4))
+    send = () => res.write(data.subarray(data.length / 4, data.length / 2))
+    finish = () => res.end(data.subarray(data.length / 2))
+    return true
+  }
+  await page.goto(url + '?start=bus', { waitUntil: 'domcontentloaded' })
+  await page.waitForFunction(
+    () => Number(document.querySelector('[role=progressbar]').ariaValueNow) >= 65,
+  )
+  await page.waitForTimeout(500)
+  const before = await phase()
+  assert.equal(before[0], 'resources')
+  assert.equal(before[2], false)
+  assert.ok(requests.some((n) => n.includes('road-shadows')))
+  assert.ok(requests.includes('route/sky.hdr'))
+  await shot(known ? 'progress' : 'unknown')
+  send()
+  await page.waitForTimeout(450)
+  const after = await phase()
+  assert.equal(after[2], false)
+  if (known) assert.ok(after[1] > before[1])
+  else assert.deepEqual(before, after)
+  await page.waitForTimeout(300)
+  assert.deepEqual(after, await phase())
+  finish()
+  console.log('Части GLB', known, before, after)
+  await ready(known ? 'known' : 'unknown', 'bus')
+}
+
+async function checkpoints() {
+  await fresh()
+  let release
+  intercept = (name, res, data) => {
+    if (!name.endsWith('.js')) return
+    release = () => res.end(data)
+    return true
+  }
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode
+    const gate = new Promise((resolve) => (window.releaseDecode = resolve))
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this)
+      window.decoding = true
+      await gate
+    }
+    let api
+    Object.defineProperty(window, 'inspectPoer', {
+      configurable: true,
+      get: () => api,
+      set(value) {
+        api = value
+        const { gl, scene, camera } = api
+        const render = gl.render
+        gl.render = function (world, view, ...rest) {
+          if (!window.allowFrame && scene === world && view === camera && !gl.getRenderTarget()) {
+            window.blocked = true
+            return
+          }
+          if (view !== camera) window.reflected = true
+          return render.call(this, world, view, ...rest)
+        }
+      },
+    })
+    const raf = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (fn) => {
+      if (!window.releaseHandoff && document.querySelector('#startup')?.dataset.phase === 'frame') {
+        window.releaseHandoff = () => raf(fn)
+        return 0
+      }
+      return raf(fn)
+    }
+  })
+  await page.goto(url + '?qa', { waitUntil: 'commit' })
+  await page.locator('[role=progressbar]').waitFor()
+  await page.waitForTimeout(350)
+  assert.deepEqual(await phase(), ['entry', 0, false])
+  assert.equal(await page.locator('main').count(), 0)
+  await shot('entry')
+  release()
+  await page.waitForFunction(() => window.decoding)
+  await page.waitForTimeout(600)
+  const waiting = await phase()
+  assert.ok(waiting[1] >= 70 && waiting[1] < 84)
+  await page.waitForTimeout(300)
+  assert.deepEqual(waiting, await phase())
+  await page.evaluate(() => window.releaseDecode())
+  await page.waitForFunction(() => window.blocked && window.reflected)
+  assert.deepEqual(await phase(), ['prepared', 97, false])
+  await page.keyboard.press('Tab')
+  await page.mouse.click(100, 90)
+  assert.equal(await page.locator('dialog[open]').count(), 0)
+  await page.evaluate(() => (window.allowFrame = true))
+  await page.waitForFunction(() => window.releaseHandoff)
+  assert.deepEqual(await phase(), ['frame', 100, false])
+  assert.ok(await page.locator('main').evaluate((el) => el.inert))
+  await shot('frame')
+  await page.evaluate(() => window.releaseHandoff())
+  await ready('gates', 'poer', { qa: true })
+}
+
+try {
+  for (let i = 0; i < 6; i++) {
+    await fresh(i % 2 === 1)
+    await page.goto(url)
+    const id = await ready('random-' + i)
+    await page.locator('[data-id=catalog]').click()
+    await page
+      .locator('.fleet img')
+      .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())))
+    assert.deepEqual(glbs(), [vehicleById[id].model])
+    if (i === 0) {
+      requests = []
+      responses = []
+      await page.goto(url + '?start=' + id)
+      await ready('warm', id, { warm: true })
+    }
+  }
+  for (const id of ids) {
+    await fresh()
+    await page.goto(url + '?start=' + id)
+    await ready('fixed-' + id, id)
+    for (const mobile of [false, true]) await fixed(id, mobile)
+  }
+  await fresh(true, true)
+  await page.goto(url + '?qa&prism')
+  await ready('prism', 'poer', { qa: true })
+  await page.locator('dialog.projects[open]').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog.projects').waitFor({ state: 'detached' })
+  await checkpoints()
+  await slow(true)
+  await slow(false)
+  await fresh(false, true)
+  let resume
+  intercept = (name, res, data) => {
+    if (!name.endsWith('sky.hdr')) return
+    resume = () => res.end(data)
+    return true
+  }
+  await page.goto(url + '?start=moskvich')
+  await page.waitForFunction(
+    () => Number(document.querySelector('[role=progressbar]').ariaValueNow) >= 60,
+  )
+  await page.waitForTimeout(500)
+  const pending = await phase()
+  assert.equal(pending[0], 'resources')
+  assert.equal(pending[2], false)
+  await page.waitForTimeout(400)
+  assert.deepEqual(await phase(), pending)
+  resume()
+  await ready('late-sky', 'moskvich')
+  for (const bake of ['rebake', '503', 'corrupt']) {
+    await fresh()
+    intercept = (name, res) => {
+      if (!name.endsWith('.bin')) return
+      res.writeHead(bake === '503' ? 503 : 200).end('bad')
+      return true
+    }
+    await page.goto(url + '?start=kamaz' + (bake === 'rebake' ? '&rebake' : ''))
+    await ready('shadows-' + bake, 'kamaz', { bake: true })
+    assert.equal(
+      requests.some((name) => name.endsWith('.bin')),
+      bake !== 'rebake',
+    )
+  }
+  await fresh(true)
+  await page.addInitScript(() => {
+    const context = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (name, ...args) {
+      return name === 'webgl2' ? null : context.call(this, name, ...args)
+    }
+  })
+  await page.goto(url)
+  await page.getByText('WebGL 2 недоступен').waitFor()
+  assert.equal(await page.locator('main.ready').count(), 0)
+  assert.deepEqual(glbs(), [])
+  await shot('webgl')
+  await retry(/\.js$/, 'script')
+  await retry(/\.css$/, 'style')
+  await retry(/\.glb$/, 'model', { model: true })
+  await retry(/sky\.hdr$/, 'sky', { tap: true })
+  await retry(/asphalt_diff\.jpg$/, 'asphalt')
+  await retry(/ripples-.*\.webp$/, 'water')
+  assert.deepEqual(errors, [])
+} finally {
+  writeFileSync(dir + '/results.json', JSON.stringify({ log, errors }, null, 2))
+  await browser.close()
+  server.close()
+  server.closeAllConnections()
+}
