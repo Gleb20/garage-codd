@@ -1,3 +1,4 @@
+import { checkWheel } from './start-wheel.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -37,12 +38,13 @@ const server = createServer((req, res) => {
 server.listen(0, '127.0.0.1')
 await once(server, 'listening')
 const url = 'http://127.0.0.1:' + server.address().port + '/garage-codd/'
-const browser = await chromium.launch({
+const chrome = {
   channel: 'chrome',
   args: ['--enable-gpu', '--use-angle=metal'],
-})
+}
+const browser = await chromium.launch(chrome)
 const errors = []
-let page
+let page, cacheProfile
 const shot = (name) => page.screenshot({ path: dir + '/' + name + '.jpg', quality: 94 })
 const phase = async () =>
   page.evaluate(() => [
@@ -51,18 +53,31 @@ const phase = async () =>
     !!document.querySelector('main.ready'),
   ])
 const glbs = () => requests.filter((key) => key.endsWith('.glb'))
-async function fresh(mobile = false, reduced = false) {
-  await page?.close()
+async function fresh(mobile = false, reduced = false, diskCache = false) {
+  if (cacheProfile) {
+    await cacheProfile.close()
+    cacheProfile = undefined
+  } else await page?.close()
   intercept = undefined
   requests = []
   responses = []
-  page = await browser.newPage({
+  const layout = {
     viewport: mobile ? phone : desktop,
     deviceScaleFactor: mobile ? 2 : 1,
     isMobile: mobile,
     hasTouch: mobile,
     reducedMotion: reduced ? 'reduce' : 'no-preference',
-  })
+  }
+  // Инкогнито Chrome может повторно запросить 7,9 МБ Poer даже при max-age.
+  // Для пары холодного и тёплого старта выделяем чистый временный профиль с дисковым кешем.
+  if (diskCache) {
+    cacheProfile = await chromium.launchPersistentContext('', {
+      ...chrome,
+      ...layout,
+      args: [...chrome.args, '--disk-cache-size=268435456'],
+    })
+    page = cacheProfile.pages()[0]
+  } else page = await browser.newPage(layout)
   page.setDefaultTimeout(24000)
   page.on('response', (r) => {
     if (r.url().startsWith(url)) responses.push([r.url().slice(url.length), r.status()])
@@ -123,6 +138,8 @@ async function ready(label, expected, options = {}) {
   assert.equal(result.hud, vehicleById[id].title)
   assert.equal(result.qa, !!options.qa)
   assert.ok(result.hidden && result.controls)
+  assert.equal(page.workers().length, 0)
+  assert.equal(await page.locator('#startup canvas, #startup svg').count(), 0)
   const key = vehicleById[id].model
   assert.deepEqual(
     glbs(),
@@ -237,6 +254,7 @@ async function retry(pattern, label, options = {}) {
   const id = await page.locator('#startup').getAttribute('data-car')
   assert.equal(await page.locator('main.ready').count(), 0)
   assert.ok(await button.evaluate((b) => document.activeElement === b))
+  assert.equal(await page.locator('#startup canvas, #startup svg').count(), 0)
   await shot(label)
   if (options.tap) await button.tap()
   else await page.keyboard.press('Enter')
@@ -412,9 +430,22 @@ async function checkpoints() {
 }
 
 try {
+  for (const id of ids) {
+    for (const ext of ['js', 'glb']) {
+      await fresh(ext === 'glb')
+      let release
+      intercept = (name, res, data) => {
+        if (!name.endsWith('.' + ext)) return
+        release = () => res.end(data)
+        return true
+      }
+      await checkWheel(page, url, id, ext, shot, () => release())
+      await ready('wheel-' + id + '-' + ext, id)
+    }
+  }
   for (const index of [1, 2, 3]) await brokenBitmap(index)
   for (let i = 0; i < 6; i++) {
-    await fresh(i % 2 === 1)
+    await fresh(i % 2 === 1, false, i === 0)
     await page.goto(url)
     const id = await ready('random-' + i)
     await page.locator('[data-id=catalog]').click()
@@ -498,6 +529,7 @@ try {
   assert.deepEqual(errors, [])
 } finally {
   writeFileSync(dir + '/results.json', JSON.stringify({ log, errors }, null, 2))
+  await cacheProfile?.close()
   await browser.close()
   server.close()
   server.closeAllConnections()
