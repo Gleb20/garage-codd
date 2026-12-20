@@ -1,0 +1,101 @@
+// Одинаковая шкала времени для основного потока и OffscreenCanvas.
+// performance.timeOrigin у страницы и рабочего потока различается.
+function wheelPose({ start, finish, speed, paused, reduced }, now) {
+  if (reduced) return { assembly: 1, phase: 0, omega: 0 }
+  const elapsed = Math.max(0, (paused ?? now) - start)
+  const rolling = Math.max(0, elapsed - finish) / 1000
+  // Интеграл плавного разгона до линейных 1,6 м/с за 320 мс.
+  const t = Math.min(rolling / 0.32, 1)
+  return {
+    assembly: Math.min(1, elapsed / finish),
+    omega: speed * t * t * (3 - 2 * t),
+    phase: speed * (0.32 * t ** 3 * (1 - t / 2) + Math.max(0, rolling - 0.32)),
+  }
+}
+
+function animateWheel(painter) {
+  let frame, clock
+  function draw() {
+    painter.draw(wheelPose(clock, performance.timeOrigin + performance.now()))
+    if (!clock.reduced) frame = requestAnimationFrame(draw)
+  }
+  return {
+    update(next) {
+      cancelAnimationFrame(frame)
+      clock = next
+      if (clock.paused !== null) return
+      painter.resize?.(clock.size)
+      draw()
+    },
+    dispose() {
+      cancelAnimationFrame(frame)
+      painter.dispose()
+    },
+  }
+}
+
+function wheelShader(canvas, { kind, rim, count, tread, extent, fragment }, lost) {
+  const gl = canvas.getContext('webgl2', { alpha: false, depth: false, antialias: false })
+  if (!gl) return
+  const program = gl.createProgram()
+  function attach(type, code) {
+    const part = gl.createShader(type)
+    gl.shaderSource(part, code)
+    gl.compileShader(part)
+    gl.attachShader(program, part)
+    gl.deleteShader(part)
+  }
+  attach(
+    gl.VERTEX_SHADER,
+    `#version 300 es
+      out vec2 uv;
+      void main(){
+        uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+        gl_Position=vec4(uv,0.,1.);
+      }`,
+  )
+  attach(gl.FRAGMENT_SHADER, fragment)
+  gl.linkProgram(program)
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return
+  }
+  gl.useProgram(program)
+  const location = (name) => gl.getUniformLocation(program, name)
+  const state = location('state')
+  gl.uniform4f(location('profile'), kind, rim, count, tread)
+  canvas.addEventListener('webglcontextlost', lost)
+  return {
+    resize(size) {
+      if (canvas.width === size && canvas.height === size) return
+      canvas.width = canvas.height = size
+      gl.viewport(0, 0, size, size)
+    },
+    draw({ assembly, phase }) {
+      gl.uniform3f(state, assembly, phase, extent)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+    },
+    dispose() {
+      canvas.removeEventListener('webglcontextlost', lost)
+      if (!gl.isContextLost()) {
+        gl.useProgram(null)
+        gl.deleteProgram(program)
+        gl.getExtension('WEBGL_lose_context')?.loseContext()
+      }
+    },
+  }
+}
+
+function wheelWorker() {
+  let loop
+  const lost = () => self.postMessage('lost')
+  self.onmessage = ({ data }) => {
+    if (data.canvas) {
+      const gpu = wheelShader(data.canvas, data.options, lost)
+      if (!gpu) return lost()
+      loop = animateWheel(gpu)
+    }
+    if (data.clock) loop?.update(data.clock)
+  }
+}

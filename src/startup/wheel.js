@@ -12,11 +12,16 @@ function mountWheel(host, id) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const canvas = document.createElement('canvas')
   const speed = 1.6 / radius
-  let phase = 0,
-    omega = 0,
-    assembly = 0,
-    fast = false
-  let frame, last, painter
+  const now = () => performance.timeOrigin + performance.now()
+  const clock = {
+    start: now(),
+    finish: 960,
+    speed,
+    fast: false,
+    paused: null,
+    reduced: motion.matches,
+  }
+  let painter
 
   // Координаты в CSS-пикселях области просмотра. Фаза и скорость по часовой
   // стрелке в радианах и рад/с. Читаем раскладку только по запросу и при resize.
@@ -31,67 +36,12 @@ function mountWheel(host, id) {
       rimDiameter: diameter * rim,
       x: left + width / 2,
       y: top + width / 2,
-      assembly,
-      phase,
-      omega,
-      fast,
+      ...wheelPose(clock, now()),
+      fast: clock.fast,
     }
   }
 
-  function shader(gl, fragment) {
-    const program = gl.createProgram()
-    function attach(type, code) {
-      const part = gl.createShader(type)
-      gl.shaderSource(part, code)
-      gl.compileShader(part)
-      gl.attachShader(program, part)
-      gl.deleteShader(part)
-    }
-    attach(
-      gl.VERTEX_SHADER,
-      `#version 300 es
-      out vec2 uv;
-      void main(){
-        uv=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
-        gl_Position=vec4(uv,0.,1.);
-      }`,
-    )
-    attach(gl.FRAGMENT_SHADER, fragment)
-    gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      gl.deleteProgram(program)
-      return
-    }
-    gl.useProgram(program)
-    const location = (name) => gl.getUniformLocation(program, name)
-    const state = location('state')
-    gl.uniform4f(location('profile'), kind, rim, count, tread)
-    host.append(canvas)
-    canvas.addEventListener('webglcontextlost', fallback)
-    return {
-      resize() {
-        const size = Math.min(960, Math.ceil(host.clientWidth * Math.max(1.5, devicePixelRatio)))
-        canvas.width = canvas.height = size
-        gl.viewport(0, 0, size, size)
-      },
-      draw() {
-        gl.uniform3f(state, assembly, phase, extent)
-        gl.drawArrays(gl.TRIANGLES, 0, 3)
-      },
-      dispose() {
-        canvas.removeEventListener('webglcontextlost', fallback)
-        canvas.remove()
-        if (!gl.isContextLost()) {
-          gl.useProgram(null)
-          gl.deleteProgram(program)
-          gl.getExtension('WEBGL_lose_context')?.loseContext()
-        }
-      },
-    }
-  }
-
-  function fallback() {
-    painter?.dispose()
+  function svgWheel() {
     const repeat = (n, part, shift = 0) =>
       Array.from(
         { length: n },
@@ -139,8 +89,8 @@ function mountWheel(host, id) {
     host.replaceChildren(svg)
     const group = svg.lastElementChild
     const [tyre, face, hub] = group.children
-    painter = {
-      draw() {
+    return {
+      draw({ assembly, phase }) {
         group.setAttribute('transform', 'rotate(' + (phase * 180) / Math.PI + ')')
         const show = (part, t) => part.setAttribute('opacity', Math.min(1, Math.max(0, t)))
         show(tyre, (assembly - 0.62) * 3)
@@ -149,70 +99,97 @@ function mountWheel(host, id) {
       },
       dispose: () => svg.remove(),
     }
-    painter.draw()
   }
 
-  // Доля сборки управляет только рисунком. Счётчик 22A от неё не зависит.
-  // После сборки интегрируем плавный разгон за 320 мс до скорости качения.
-  let rolling = 0
-  function tick(now) {
-    const dt = last == null ? 0 : Math.max(0, now - last) / 1000
-    last = now
-    const duration = fast ? 0.23 : 0.96
-    const remaining = (1 - assembly) * duration
-    assembly = Math.min(1, assembly + dt / duration)
-    rolling += Math.max(0, dt - remaining)
-    const t = Math.min(rolling / 0.32, 1)
-    omega = speed * t * t * (3 - 2 * t)
-    phase = speed * (0.32 * t ** 3 * (1 - t / 2) + Math.max(0, rolling - 0.32))
-    painter.draw()
-    frame = requestAnimationFrame(tick)
+  function fallback() {
+    painter?.dispose()
+    painter = animateWheel(svgWheel())
+    painter.update(clock)
+  }
+
+  // Построение основной сцены занимает несколько кадров подряд. На поддерживаемых
+  // устройствах шейдер рисует в тот же canvas независимо от занятости окна.
+  function render() {
+    const options = { kind, rim, count, tread, extent, fragment: 'wheel.frag' }
+    if (canvas.transferControlToOffscreen && window.Worker) {
+      const code =
+        [wheelPose, animateWheel, wheelShader, wheelWorker].join('\n') + '\nwheelWorker()'
+      const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
+      let worker
+      try {
+        worker = new Worker(url)
+        worker.onmessage = fallback
+        worker.onerror = (event) => {
+          event.preventDefault()
+          fallback()
+        }
+        const surface = canvas.transferControlToOffscreen()
+        worker.postMessage({ canvas: surface, options }, [surface])
+        return {
+          update: () => worker.postMessage({ clock }),
+          dispose() {
+            worker.onmessage = worker.onerror = null
+            worker.terminate()
+            canvas.remove()
+          },
+        }
+      } catch {
+        worker?.terminate()
+        // Запрет blob: или отказ передачи. Если canvas ещё доступен, используем его здесь.
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    }
+    const gpu = wheelShader(canvas, options, fallback)
+    if (gpu) return animateWheel(gpu)
   }
 
   function sync() {
-    cancelAnimationFrame(frame)
-    last = undefined
-    if (document.hidden) return
-    painter.resize?.()
-    if (motion.matches) {
-      assembly = 1
-      phase = omega = rolling = 0
-      painter.draw()
-    } else tick(performance.now())
+    const time = now()
+    if (document.hidden) clock.paused ??= time
+    else if (clock.paused !== null) {
+      clock.start += time - clock.paused
+      clock.paused = null
+    }
+    if (clock.reduced !== motion.matches) {
+      clock.reduced = motion.matches
+      clock.start = (clock.paused ?? time) - clock.finish
+    }
+    clock.size = Math.min(960, Math.ceil(host.clientWidth * Math.max(1.5, devicePixelRatio)))
+    painter?.update(clock)
   }
-
-  let gl
+  host.append(canvas)
+  sync()
   try {
-    gl = canvas.getContext('webgl2', { alpha: false, depth: false, antialias: false })
-    if (gl) painter = shader(gl, 'wheel.frag')
+    painter = render()
   } catch {
-    // Отказ контекста заставки не должен блокировать загрузчик приложения.
+    // Отказ контекста заставки не блокирует загрузчик приложения.
   }
-  if (!painter) {
-    gl?.getExtension('WEBGL_lose_context')?.loseContext()
-    fallback()
-  }
+  if (!painter) fallback()
+  else painter.update(clock)
   document.addEventListener('visibilitychange', sync)
   motion.addEventListener('change', sync)
   window.addEventListener('resize', sync)
-  sync()
 
   return {
     sample,
     progress(percent) {
+      // Сокращаем только оставшуюся часть сборки, не меняя уже показанную фазу.
+      if (percent < 60 || clock.reduced || (clock.fast && percent < 100)) return
+      const time = clock.paused ?? now()
+      const { assembly } = wheelPose(clock, time)
       if (assembly === 1) return
-      if (percent >= 60) fast = true
-      if (percent === 100) {
-        assembly = 1
-        painter.draw()
-      }
+      clock.fast = true
+      clock.finish = 520
+      clock.start = time - clock.finish * (percent === 100 ? 1 : assembly)
+      painter.update(clock)
     },
     dispose() {
-      cancelAnimationFrame(frame)
       document.removeEventListener('visibilitychange', sync)
       motion.removeEventListener('change', sync)
       window.removeEventListener('resize', sync)
       painter.dispose()
+      canvas.remove()
     },
   }
 }
