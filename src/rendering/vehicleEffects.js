@@ -195,6 +195,14 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
     const halos = new Map()
     group.getObjectByName('HeadlightsOn')?.traverse(({ material: m }) => {
       if (m?.isSpriteMaterial) halos.set(m, m.opacity)
+      // Клип STEP сразу раскрывает геометрию целиком. Вместе с накалом
+      // проявляем и саму накладку, иначе её белая основа видна с первого кадра.
+      if (m?.isMeshStandardMaterial) {
+        m.transparent = true
+        m.depthWrite = false
+        m.forceSinglePass = true
+        lenses.set(m, m.emissiveIntensity)
+      }
     })
     group.traverse(({ material: m }) => {
       if (!m?.isMeshStandardMaterial) return
@@ -209,15 +217,16 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
         ].includes(m.name)
       )
         panels.set(m, m.emissiveIntensity)
-      if (['Lamp • 5100K', 'Tail • running lights'].includes(m.name))
-        lenses.set(m, m.emissiveIntensity)
     })
     function illuminate({ headlights, instruments, dusk }) {
       if (running) running.setNight(headlights)
       else car.setNight?.(headlights, instruments)
       for (const [m, power] of panels) m.emissiveIntensity = power * (0.52 + 0.48 * instruments)
       for (const [m, opacity] of halos) m.opacity = opacity * headlights
-      for (const [m, power] of lenses) m.emissiveIntensity = power * headlights
+      for (const [m, power] of lenses) {
+        m.opacity = headlights
+        m.emissiveIntensity = power * headlights
+      }
       driver?.setNight(dusk)
       selection?.sync()
     }

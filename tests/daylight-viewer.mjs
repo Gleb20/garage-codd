@@ -77,6 +77,34 @@ async function check(mobile) {
   }
   await go('?qa&movie')
   assert.equal(await page.evaluate(() => inspectPoer.roadScene.masks.length), 19)
+  if (!mobile) {
+    await toggle(true)
+    const brightened = await page.evaluate(() => {
+      const { camera, environment, scene, gl } = inspectPoer
+      const view = camera.clone()
+      view.position.set(1.7, 1.25, -4.59)
+      view.lookAt(0.2, 0.94, -2.36)
+      view.clearViewOffset()
+      view.fov = 27
+      view.updateProjectionMatrix()
+      const gpu = gl.getContext()
+      function headlight(dt) {
+        environment.advance(dt)
+        gl.render(scene, view)
+        const pixels = new Uint8Array(390 * 440 * 4)
+        gpu.readPixels(160, 129, 390, 440, gpu.RGBA, gpu.UNSIGNED_BYTE, pixels)
+        return pixels
+      }
+      const before = headlight(4.4)
+      const first = headlight(0.017)
+      const lit = headlight(0.7)
+      const count = (frame) => frame.filter((v, i) => i % 4 === 1 && v > before[i] + 25).length
+      return [count(first), count(lit)]
+    })
+    assert.ok(brightened[0] < 100 && brightened[1] > 3000, 'Включение фар Poer ' + brightened)
+    await toggle(false)
+    await settleLight(page, false)
+  }
   await drive('poer', ((165 - 47) * 3.6) / 80)
   await toggle(true)
   await time(4)
