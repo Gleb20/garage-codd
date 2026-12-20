@@ -1,4 +1,5 @@
-import { RepeatWrapping, ShaderMaterial, UniformsLib, UniformsUtils } from 'three'
+import { twilight } from './twilight.js'
+import { Vector3, RepeatWrapping, ShaderMaterial, UniformsLib, UniformsUtils } from 'three'
 import { bridge, berth } from './river.ts'
 
 const vertexShader = /* glsl */ `
@@ -21,7 +22,8 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   #include <fog_pars_fragment>
   uniform sampler2D ripples, atlas;
-  uniform float seconds, dusk, rain;
+  uniform float seconds, lampsPower, rain, gold, dusk;
+  ${twilight}
   varying vec2 p, edges;
   varying vec3 eye;
   const vec2 span=vec2(${bridge.minX.toFixed(1)},${bridge.maxX.toFixed(1)});
@@ -34,7 +36,7 @@ const fragmentShader = /* glsl */ `
     vec2 skyUV=.5+.485*ray.xz/(1.+ray.y);
     vec3 sky=textureLod(atlas,skyUV*vec2(.5,1.),lod).rgb;
     vec3 horizon=mix(vec3(.11,.13,.21),vec3(.008,.022,.065),smoothstep(.0,.32,ray.y));
-    sky=mix(sky*sky*2.35,horizon,dusk);
+    sky=skyLight(ray,sky*sky*2.35,horizon);
 
     // Высота проекции на берег с учётом расширения русла и горизонта.
     float side=sign(ray.z);
@@ -59,7 +61,7 @@ const fragmentShader = /* glsl */ `
     vec3 stone=mix(vec3(.87,.86,.84),vec3(.16,.36,.48),structure.g);
     vec3 dark=mix(vec3(.09,.13,.25),vec3(.01,.04,.10),structure.g);
     vec3 concrete=mix(stone,dark,dusk)*sq(structure.r);
-    vec3 lamp=vec3(1.,.51,.19)*mix(.7,12.,dusk);
+    vec3 lamp=vec3(1.,.51,.19)*mix(.7,12.,lampsPower);
     concrete+=lamp*sq(structure.b);
     float inside=1.-smoothstep(-.24,.15,outer(x));
     light=mix(light,concrete,inside*(1.-smoothstep(wall,wall+.6,abs(p.y+reach*ray.z))));
@@ -106,7 +108,7 @@ const fragmentShader = /* glsl */ `
       reflected=mix(reflected,mix(vec3(.089,.070,.051),vec3(.012,.017,.024),dusk),face*wall);
       float reach=(2.19-local.y)/max(.002,ray.z);
       vec2 bulb=vec2(abs(local.x+reach*ray.x)-6.65,reach*ray.y-3.96);
-      reflected+=vec3(7.,3.7,1.3)*dusk*exp(-dot(bulb,bulb)*6.)*step(0.,reach)*step(.002,ray.z);
+      reflected+=vec3(7.,3.7,1.3)*lampsPower*exp(-dot(bulb,bulb)*6.)*step(0.,reach)*step(.002,ray.z);
       float shadow=(1.-smoothstep(8.,8.55,abs(local.x+.28)))*smoothstep(-.26,.3,local.y);
       shade*=1.-.84*shadow;
       reflected*=1.-.66*shadow;
@@ -117,9 +119,11 @@ const fragmentShader = /* glsl */ `
     bed*=mix(.82,1.,open)*shade*(.94+.28*(a.b-.4));
     bed=mix(bed,vec3(.003,.013,.024)*(.23+.77*open),dusk);
     vec3 color=mix(bed,reflected,fresnel);
-    vec3 halfVector=normalize(V+normalize(vec3(5.55,7.44,-3.76)));
+    vec3 halfVector=normalize(V+solar);
     float spec=pow(max(0.,dot(N,halfVector)),mix(170.,1500.,coarse));
-    color+=mix(vec3(3.9,3.54,2.83),vec3(.055,.078,.117),dusk)*shade*spec;
+    vec3 glint=mix(vec3(3.9,3.54,2.83),vec3(5.,2.34,.57),gold);
+    color+=glint*shade*spec*smoothstep(-.015,.075,solar.y);
+    color*=mix(vec3(1.),vec3(1.13,.91,.79),gold);
     float edge=1.-smoothstep(.06,.68,bank+.26*(a.r-.5));
     float foam=smoothstep(.44,.8,.44*a.b+.24*b.b+.32*c.b)*edge;
     color=mix(color,mix(vec3(.73,.84,.83)*shade,vec3(.04,.07,.11),dusk),.65*foam);
@@ -144,6 +148,10 @@ export function waterMaterial([ripples, atlas] = []) {
       atlas: { value: atlas },
       seconds: { value: 0 },
       dusk: { value: 0 },
+      phase: { value: 0 },
+      lampsPower: { value: 0 },
+      gold: { value: 0 },
+      solar: { value: new Vector3(5.55, 7.44, -3.76).normalize() },
       rain: { value: 0 },
     },
     vertexShader,

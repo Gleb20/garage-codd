@@ -77,7 +77,7 @@ export interface VehicleDefinition {
 }
 
 export interface Rig {
-  setNight?: (on: boolean) => void
+  setNight?: (power: boolean | number, instruments?: number) => void
   roll: (metres: number) => void
   riderFrame?: Object3D
   support?: (visibility: number) => void

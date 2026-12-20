@@ -5,7 +5,7 @@ import { random } from './surfaces.js'
 
 // Следы опалубки, выщелачивание и мелкие поры. Масштаб в метрах,
 // один материал для обеих стенок, ригелей и низа плиты.
-function concrete(night) {
+function concrete(lampsPower) {
   const size = 256
   const pixels = new Uint8Array(size * size * 4)
   const r = random(1080)
@@ -29,7 +29,7 @@ function concrete(night) {
   const mat = new T.MeshStandardMaterial({ map, roughness: 0.88 })
   mat.addEventListener('dispose', () => map.dispose())
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.night = night
+    shader.uniforms.lampsPower = lampsPower
     shader.vertexShader =
       'varying vec3 pier;\n' +
       shader.vertexShader.replace(
@@ -41,7 +41,7 @@ function concrete(night) {
     `,
       )
     shader.fragmentShader =
-      'varying vec3 pier;uniform bool night;\n' +
+      'varying vec3 pier;uniform float lampsPower;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -50,10 +50,10 @@ function concrete(night) {
       float open=smoothstep(-5.,.5,outer);
       float y=pier.y-(${bridge.waterY.toFixed(1)});
       diffuseColor.rgb*=mix(.32,1.,open)*mix(.38,1.,smoothstep(.25,.68,y))*(.8+.20*smoothstep(.02,.25,y));
-      if(night) {
+      if(lampsPower>0.) {
         vec2 toLamp=vec2(mod(pier.x+16.,6.)-3.,pier.y+2.25);
         float penumbra=exp(-dot(toLamp,toLamp)*.36)*smoothstep(5.,7.,abs(pier.z));
-        totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.21,.29,.45)+vec3(3.1,1.58,.65)*penumbra);
+        totalEmissiveRadiance+=lampsPower*diffuseColor.rgb*(vec3(.21,.29,.45)+vec3(3.1,1.58,.65)*penumbra);
       }
     `,
       )
@@ -61,7 +61,7 @@ function concrete(night) {
   return mat
 }
 
-export function crossing(parent, m, night) {
+export function crossing(parent, m, lampsPower) {
   const { minX, maxX, span, y, channelWidth, waterY } = bridge
   const center = (minX + maxX) / 2,
     width = maxX - minX
@@ -70,7 +70,7 @@ export function crossing(parent, m, night) {
   const structure = new T.Group()
   structure.name = 'Пролёт МКАД'
   parent.add(structure)
-  const stone = batches(structure, { ...m, solid: concrete(night) })
+  const stone = batches(structure, { ...m, solid: concrete(lampsPower) })
   const b = batches(structure, {
     ...m,
     solid: new T.MeshStandardMaterial({ roughness: 0.62, metalness: 0.22 }),

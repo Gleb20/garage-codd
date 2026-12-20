@@ -96,14 +96,14 @@ function grain() {
 
 // Маска плиты покрывает и верхние кромки берега. Вне плиты
 // оставляем только рассеянную тень у основания рощ.
-export function banks(parent, diff, m, night, maps) {
+export function banks(parent, diff, m, { shadowFade, lampsPower }, maps) {
   bankside(parent, m, profile)
   const shade = { value: null }
   const grass = new T.MeshStandardMaterial({ map: diff, vertexColors: true, roughness: 1 })
   const soil = grain()
   grass.addEventListener('dispose', () => soil.dispose())
   grass.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { shade, night, soil: { value: soil } })
+    Object.assign(shader.uniforms, { shade, shadowFade, soil: { value: soil } })
     shader.vertexShader =
       'varying vec3 bank;\n' +
       shader.vertexShader.replace(
@@ -114,7 +114,7 @@ export function banks(parent, diff, m, night, maps) {
     `,
       )
     shader.fragmentShader =
-      'varying vec3 bank;uniform sampler2D shade,soil;uniform bool night;\n' +
+      'varying vec3 bank;uniform sampler2D shade,soil;uniform float shadowFade;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -129,7 +129,7 @@ export function banks(parent, diff, m, night, maps) {
       vec2 st=vec2(uv.x,1.-uv.y)*vec2(27.,14.);
       vec3 lawn=vec3(.113,.148,.053)*(.50+2.6*texture2D(map,st).g+texture2D(map,st*.14).g*1.65);
       diffuseColor.rgb=mix(diffuseColor.rgb,lawn,fade*smoothstep(27.,30.,abs(bank.z)));
-      diffuseColor.rgb*=mix(1.,ao,fade*(night?.12:1.));
+      diffuseColor.rgb*=mix(1.,ao,fade*(1.-.88*shadowFade));
     `,
       )
   }
@@ -156,6 +156,6 @@ export function banks(parent, diff, m, night, maps) {
     }
   }
   terrain.finish()
-  pier(parent, night)
+  pier(parent, lampsPower, shadowFade)
   return { shade, uniforms: water.finish().material.uniforms }
 }

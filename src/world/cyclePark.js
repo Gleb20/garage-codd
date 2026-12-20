@@ -318,7 +318,7 @@ function grasses(g, w, h) {
     g.fillRect(r() * w, y, 1 + r() * 3, 1 + r() * 5)
   }
 }
-export function cyclePark(service, m, maps, night, baked, owned) {
+export function cyclePark(service, m, maps, light, baked, owned) {
   const group = new T.Group()
   group.name = 'Велопарк ЦОДД'
   const atlas = texture(1024, 512, signs)
@@ -337,14 +337,15 @@ export function cyclePark(service, m, maps, night, baked, owned) {
   planting(b, m, meadow)
   b.end()
   finish()
-  const shade = cycleSurface(group, m, maps, night, baked, owned)
+  const shade = cycleSurface(group, m, maps, light, baked, owned)
+  const white = new T.Color()
   service.add(group)
   return {
     group,
     shade,
-    setNight(on) {
-      meadow.color.set(on ? '#546586' : '#ffffff')
-      atlas.color.set(on ? '#d5e7ee' : '#ffffff')
+    illuminate(dusk) {
+      meadow.color.set('#546586').lerp(white, 1 - dusk)
+      atlas.color.set('#d5e7ee').lerp(white, 1 - dusk)
     },
   }
 }

@@ -63,7 +63,7 @@ export function veloRig(model, chassis) {
     },
     setNight(on) {
       lamps.forEach((lamp, i) =>
-        lamp.material.emissive.setHex(on ? (i ? 0xff0501 : 0xfff6df) : 0).multiplyScalar(2.4),
+        lamp.material.emissive.setHex(i ? 0xff0501 : 0xfff6df).multiplyScalar(2.4 * on),
       )
     },
     steer(angle, speed = 6, dt = 0) {

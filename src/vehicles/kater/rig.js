@@ -39,9 +39,9 @@ export function katerRig(model, chassis) {
   return {
     ...rig,
     mount: undefined,
-    setNight(on) {
+    setNight(on, instruments = on) {
       for (const m of lit)
-        m.emissive.copy(m.color).multiplyScalar(on ? (m.name === 'Screen' ? 1 : 3.4) : 0)
+        m.emissive.copy(m.color).multiplyScalar(m.name === 'Screen' ? instruments : 3.4 * on)
     },
     step(dt, active) {
       const moving = rig.step(dt, active)

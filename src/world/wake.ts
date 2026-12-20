@@ -24,6 +24,7 @@ export function createWake(
   ripples: Texture,
   dusk: { value: number },
   beam = patrolEnvelope.beam,
+  gold = { value: 0 },
 ) {
   map.wrapT = RepeatWrapping
   map.flipY = false
@@ -43,6 +44,7 @@ export function createWake(
       seconds: { value: 0 },
       origin: { value: 0 },
       dusk,
+      gold,
     },
     vertexShader: `
       #include <fog_pars_vertex>
@@ -61,7 +63,7 @@ export function createWake(
     fragmentShader: `
       #include <fog_pars_fragment>
       uniform sampler2D map, ripples;
-      uniform float dusk, seconds, origin;
+      uniform float dusk, gold, seconds, origin;
       varying vec2 st, p;
       varying float gain;
       void main(){
@@ -72,6 +74,7 @@ export function createWake(
         float shade=smoothstep(-1.,1.,max(${bridge.minX.toFixed(1)}-5.22-p.x,p.x-${bridge.maxX.toFixed(1)}+5.22));
         vec3 tint=mix(vec3(.12,.22,.24),vec3(.83,.95,.94),shade);
         tint=mix(tint,vec3(.048,.108,.16)*(.59+.41*shade),dusk);
+        tint*=mix(vec3(1.),vec3(1.2,.83,.56),gold);
         float head=smoothstep(.0,.11,origin-st.y+.04*(noise.b-.6));
         float alpha=clamp(gain*head*(foam+.36*glint),0.,.94);
         gl_FragColor=vec4(tint*(.64+.65*noise.b+.46*glint),alpha);

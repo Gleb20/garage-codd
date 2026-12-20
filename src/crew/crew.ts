@@ -244,8 +244,8 @@ export function createCrew(seat: Seat, gripTilt = 0, frame?: Object3D) {
       root.visible = value > 0
       color.uniforms.fade.value = value
     },
-    setNight(on: boolean) {
-      color.uniforms.light.value = on ? 0.57 : 1
+    setNight(dusk: number) {
+      color.uniforms.light.value = 1 - 0.43 * dusk
     },
     dispose() {
       root.removeFromParent()

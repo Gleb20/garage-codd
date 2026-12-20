@@ -157,7 +157,7 @@ export function parkShadow(group, m) {
   return intensity(g)
 }
 
-export function cycleSurface(group, m, maps, night, baked, owned) {
+export function cycleSurface(group, m, maps, { lampsPower, shadowFade }, baked, owned) {
   const [diff, normal, arm] = maps
   const shade = baked ?? parkShadow(group, m)
   const paint = markings()
@@ -172,7 +172,8 @@ export function cycleSurface(group, m, maps, night, baked, owned) {
   })
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      night,
+      lampsPower,
+      shadowFade,
       shade: { value: shade },
       paint: { value: paint },
       pools: { value: pools },
@@ -188,7 +189,7 @@ export function cycleSurface(group, m, maps, night, baked, owned) {
     `,
       )
     shader.fragmentShader =
-      'varying vec4 vPark; uniform sampler2D shade,paint,pools; uniform bool night;\n' +
+      'varying vec4 vPark; uniform sampler2D shade,paint,pools; uniform float lampsPower,shadowFade;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -209,8 +210,8 @@ export function cycleSurface(group, m, maps, night, baked, owned) {
         diffuseColor.rgb=vec3(.36,.35,.32)*wear*(1.-.45*seam);
       }else diffuseColor.rgb=grass;
       float shadow=texture2D(shade,uv).r;
-      diffuseColor.rgb*=night?mix(1.,shadow,.12):shadow;
-      if(night)totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.28,1.04,.76)*texture2D(pools,uv).r*(vPark.z<0. ? .62 : 1.);
+      diffuseColor.rgb*=mix(shadow,1.,.88*shadowFade);
+      if(lampsPower>0.)totalEmissiveRadiance+=lampsPower*diffuseColor.rgb*vec3(1.28,1.04,.76)*texture2D(pools,uv).r*(vPark.z<0. ? .62 : 1.);
     `,
       )
   }

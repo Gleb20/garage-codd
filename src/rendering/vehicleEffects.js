@@ -1,3 +1,4 @@
+import { daylight } from '../simulation/conditions.ts'
 import { bindHotspots } from './hotspots.ts'
 import { createCrew } from '../crew/crew.ts'
 import { turnSignals, runningLights } from './turnSignals.ts'
@@ -142,7 +143,7 @@ function localDepth(group) {
 
 // GLB resources belong to the fleet session. Decorations and the shared floor
 // texture have shorter and longer lifetimes respectively.
-export function mountVehicle(car, parent, road, mirror, shadow) {
+export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
   const { group, length, height, width, definition } = car
   const bicycle = definition.route === 'cycle'
   const contact = car.riderFrame && shadow.isCanvasTexture ? shadeFloor(true, bicycle) : shadow
@@ -176,14 +177,43 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
       movingFrame.add(driver.root)
       driver.ride?.(velocity)
     }
-    function setNight(on) {
-      ;(running?.setNight ?? car.setNight)?.(on)
-      driver?.setNight(on)
+    // Только штатные приборы. Кнопки маячков, табло и прожектора
+    // остаются у механики, автоматический свет их не запускает.
+    const panels = new Map()
+    const lenses = new Map()
+    const halos = new Map()
+    group.getObjectByName('HeadlightsOn')?.traverse(({ material: m }) => {
+      if (m?.isSpriteMaterial) halos.set(m, m.opacity)
+    })
+    group.traverse(({ material: m }) => {
+      if (!m?.isMeshStandardMaterial) return
+      if (
+        [
+          'Instruments',
+          'Displays',
+          'Дисплеи',
+          'Cabin light',
+          'Work lights',
+          'Canopy / work strips',
+        ].includes(m.name)
+      )
+        panels.set(m, m.emissiveIntensity)
+      if (['Lamp • 5100K', 'Tail • running lights'].includes(m.name))
+        lenses.set(m, m.emissiveIntensity)
+    })
+    function illuminate({ headlights, instruments, dusk }) {
+      if (running) running.setNight(headlights)
+      else car.setNight?.(headlights, instruments)
+      for (const [m, power] of panels) m.emissiveIntensity = power * (0.52 + 0.48 * instruments)
+      for (const [m, opacity] of halos) m.opacity = opacity * headlights
+      for (const [m, power] of lenses) m.emissiveIntensity = power * headlights
+      driver?.setNight(dusk)
     }
-    setNight(road.night)
+    illuminate(road.light ?? daylight(0))
     undo.push(localDepth(group))
     if (definition.reflections) undo.push(mirror.apply(group, definition.reflections))
     undo.push(road.apply(group))
+    if (lighting) undo.push(lighting.decorate(group))
     floor.root.visible = false
     parent.add(floor.root)
     return {
@@ -191,7 +221,7 @@ export function mountVehicle(car, parent, road, mirror, shadow) {
       root: floor.root,
       project: bindHotspots(group, definition.points),
       indicate: lamps?.indicate,
-      setNight,
+      illuminate,
       showCrew:
         driver &&
         ((value) => {

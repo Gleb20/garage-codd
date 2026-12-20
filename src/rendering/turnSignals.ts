@@ -9,7 +9,10 @@ export function turnSignals(root: Group, anchors: LampLayout) {
 
 export function runningLights(root: Group, anchors: LampLayout) {
   const lamps = lenses(root, anchors, false)
-  return { setNight: (on: boolean) => lamps.indicate(on ? 'both' : null), dispose: lamps.dispose }
+  return {
+    setNight: (on: boolean | number) => lamps.indicate(on ? 'both' : null, Number(on)),
+    dispose: lamps.dispose,
+  }
 }
 
 function lenses(root: Group, anchors: LampLayout, blink: boolean) {
@@ -24,9 +27,9 @@ function lenses(root: Group, anchors: LampLayout, blink: boolean) {
         offset = position.xy * 2.;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
-    uniforms: { rear: { value: 0 } },
+    uniforms: { power: { value: 1 }, rear: { value: 0 } },
     fragmentShader: `
-      uniform float rear;
+      uniform float rear,power;
       varying vec2 offset;
       void main() {
         vec2 p = abs(offset);
@@ -40,7 +43,7 @@ function lenses(root: Group, anchors: LampLayout, blink: boolean) {
           vec3 red = mix(vec3(.96,.002,.001),vec3(1.,.026,.009),lens);
           vec3 light = mix(white, red, rear);`
         }
-        gl_FragColor = vec4(light, max(lens, halo));
+        gl_FragColor = vec4(light, power*max(lens, halo));
         #include <colorspace_fragment>
       }`,
   })
@@ -64,7 +67,8 @@ function lenses(root: Group, anchors: LampLayout, blink: boolean) {
     }
   }
   return {
-    indicate(active: Indicator | 'both' | null) {
+    indicate(active: Indicator | 'both' | null, power = 1) {
+      material.uniforms.power.value = tail.uniforms.power.value = power
       for (const { lamp, side } of lamps) lamp.visible = active === 'both' || side === active
     },
     dispose() {

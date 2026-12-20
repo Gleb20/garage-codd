@@ -42,10 +42,10 @@ export function blade() {
   return geo
 }
 
-function printMaterial(map, night, faces, current) {
+function printMaterial(map, projectors, faces, current) {
   const mat = new T.MeshBasicMaterial({ map })
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { night, faces, current })
+    Object.assign(shader.uniforms, { projectors, faces, current })
     const link = 'varying vec2 sheet; varying vec3 side; varying float edge;\n'
     shader.vertexShader =
       link +
@@ -77,7 +77,7 @@ function printMaterial(map, night, faces, current) {
       )
     shader.fragmentShader =
       link +
-      'uniform bool night;\n' +
+      'uniform float projectors;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -89,7 +89,7 @@ function printMaterial(map, night, faces, current) {
       float ao=.65+.35*smoothstep(0.,.023,border);
       float front=max(0.,side.z);
       float rim=pow(max(0.,dot(side,vec3(-.72,0.,.694))),18.);
-      float light=night ? .57+.65*led : 1.;
+      float light=mix(1.,.57+.65*led,projectors);
       diffuseColor.rgb=ao*light*mix(diffuseColor.rgb*(.31+.69*front)+.095*rim,vec3(.18+.5*rim),edge);
     `,
       )
@@ -98,7 +98,7 @@ function printMaterial(map, night, faces, current) {
 }
 
 // Несущая рама и мелкая фурнитура собраны в два статических пакета.
-function housing(parent, night) {
+function housing(parent, projectors) {
   const steel = '#8696a1',
     bright = '#c5d0d5',
     dark = '#33404c',
@@ -190,31 +190,31 @@ function housing(parent, night) {
   for (const d of [-1, 1]) box(d * 1.5, 1.783, 0.826, 0.44, 0.02, 0.22, bright, -0.48)
   const lamps = pack('Тривижн · прожекторы')
   lamps.material.onBeforeCompile = (shader) => {
-    shader.uniforms.night = night
+    shader.uniforms.projectors = projectors
     shader.fragmentShader =
-      'uniform bool night;\n' +
+      'uniform float projectors;\n' +
       shader.fragmentShader.replace(
         '#include <emissivemap_fragment>',
-        'if(night) totalEmissiveRadiance=vec3(3.,2.8,2.4);',
+        'totalEmissiveRadiance=projectors*vec3(3.,2.8,2.4);',
       )
   }
   return { detail }
 }
 
-export function prismatron(parent, night, owned) {
+export function prismatron(parent, projectors, owned) {
   const root = new T.Group()
   root.name = 'Тривижн'
   root.position.set(site.x, site.y, -site.offset)
   parent.add(root)
-  const { detail } = housing(root, night)
+  const { detail } = housing(root, projectors)
   const map = posterAtlas()
   owned.push(map)
   const faces = { value: new T.Vector3(0, 1, 7) },
     current = { value: 0 }
-  const ink = printMaterial(map, night, faces, current)
+  const ink = printMaterial(map, projectors, faces, current)
   const bars = new T.InstancedMesh(blade(), ink, count)
   bars.name = 'Тривижн · ламели'
-  const farInk = printMaterial(map, night, faces, current)
+  const farInk = printMaterial(map, projectors, faces, current)
   farInk.transparent = true
   farInk.depthWrite = false
   const flat = new T.Mesh(new T.PlaneGeometry(width, height), farInk)

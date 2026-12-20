@@ -8,7 +8,9 @@ export function streetLights() {
   const fixtures = new Map()
   const tints = []
   const halos = []
+  const power = { value: 0 }
   const material = new T.ShaderMaterial({
+    uniforms: { power },
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
@@ -21,11 +23,12 @@ export function streetLights() {
         visibility = (1. - smoothstep(82.,220.,-p.z)) * smoothstep(2.,6.,-p.z);
       }`,
     fragmentShader: `
+      uniform float power;
       varying float visibility;
       void main() {
         float r = length(gl_PointCoord - .5) * 2.;
         float glow = .48 * exp(-5.3*r) + .92 * exp(-128.*r*r);
-        gl_FragColor = vec4(1.,.79,.50, glow * visibility * (1.-smoothstep(.72,1.,r)));
+        gl_FragColor = vec4(1.,.79,.50, power * glow * visibility * (1.-smoothstep(.72,1.,r)));
       }`,
   })
   function add(parent, mesh, index, matrix, day, color, lamp) {
@@ -89,14 +92,18 @@ export function streetLights() {
     }
     return intensity(g)
   }
-  function toggle(on) {
+  const tint = new T.Color()
+  function toggle(strength) {
+    const on = Number(strength)
+    if (power.value === on) return
+    power.value = on
     const changed = new Set()
     for (const { mesh, index, day, night } of tints) {
-      mesh.setColorAt(index, on ? night : day)
+      mesh.setColorAt(index, tint.lerpColors(day, night, on))
       changed.add(mesh)
     }
     for (const mesh of changed) mesh.instanceColor.needsUpdate = true
-    for (const glow of halos) glow.visible = on
+    for (const glow of halos) glow.visible = on > 0
   }
 
   // Два канала одной карты на плиту: обычная обочина и съезд. Положение
@@ -154,7 +161,9 @@ export function streetLights() {
 export function pavementLights() {
   const beams = [new T.Vector4(0, 0, 0, 0), new T.Vector4(0, 0, 0, 0)]
   const uniforms = {
-    night: { value: false },
+    lampsPower: { value: 0 },
+    shadowFade: { value: 0 },
+    headlights: { value: 0 },
     beams: { value: beams },
     spread: { value: new T.Vector2() },
     lateral: { value: new T.Vector2() },
@@ -178,7 +187,7 @@ export function pavementLights() {
 }
 
 export const beamShader = `
-uniform bool night;
+uniform float lampsPower, shadowFade, headlights;
 uniform vec4 beams[2];
 uniform vec2 spread, lateral;
 uniform sampler2D pools;

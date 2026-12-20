@@ -1,3 +1,4 @@
+import { conditions } from '../simulation/conditions.ts'
 import { clearBoard, projectView } from '../camera/prism.js'
 import { patrol } from '../simulation/patrol.ts'
 import { pointAtHit } from '../vehicles/equipment.ts'
@@ -75,10 +76,12 @@ export default function Studio({
     const parent = group.current
     const shadow = shadeFloor()
     const mirror = reflections(gl, scene, parent)
+    const environment = conditions({ night })
+    const light = lighting(gl, scene, parent, sky, fill.current, key.current, roadScene)
     const fleet = fleetSession({
       load: (model) => loadFleet(model, () => new T.TextureLoader().loadAsync(wake)),
       mount: (car) => {
-        const rig = mountVehicle(car, parent, roadScene, mirror, shadow)
+        const rig = mountVehicle(car, parent, roadScene, mirror, shadow, light)
         if (!car.wakeMap) return rig
         const trail = roadScene.attachWake(car.wakeMap, patrol.beam)
         return {
@@ -94,15 +97,33 @@ export default function Studio({
     })
     const { vehicles } = fleet
     const sim = traffic(vehicles, initialId, ctrl, notify)
-    const light = lighting(gl, scene, parent, sky, fill.current, key.current)
     function setNight(on) {
-      roadScene.setNight(on)
-      for (const car of Object.values(vehicles)) car.setNight?.(on)
-      roadScene.lightCars(vehicles)
-      light.apply(on)
-      mirror.update(sim.road.mode === 'park', true, reflective(vehicles))
+      environment.request({ night: on })
+      busy()
       invalidate()
     }
+    function busy() {
+      gl.domElement.setAttribute('aria-busy', String(environment.moving))
+    }
+    function updateLight(dt) {
+      if (!environment.frame(dt, ctrl.reducedMotion)) return false
+      light.apply(environment.light)
+      for (const car of Object.values(vehicles)) car.illuminate(environment.light)
+      if (!environment.moving) busy()
+      return true
+    }
+    function advanceLight(dt) {
+      if (document.hidden || state.current.recovering || state.current.projects.paused) return
+      if (!updateLight(dt)) return
+      roadScene.lightCars(vehicles)
+      mirror.update(false, dt > 0.15 || !environment.moving, reflective(vehicles))
+      invalidate()
+    }
+    // В demand скрытый кадр может оказаться последним запрошенным.
+    function resume() {
+      if (!document.hidden) invalidate()
+    }
+    document.addEventListener('visibilitychange', resume)
     let unwatch,
       handoff,
       submitted = false,
@@ -122,7 +143,7 @@ export default function Studio({
       splash.recovering(true)
     }
     function restored() {
-      light.restore(roadScene.night)
+      light.restore(environment.light)
       mirror.update(false, true, reflective(vehicles))
       watchFrame()
       invalidate()
@@ -159,6 +180,7 @@ export default function Studio({
       )
     }
     function dispose() {
+      document.removeEventListener('visibilitychange', resume)
       stopWatching()
       state.current?.intro?.dispose()
       state.current = undefined
@@ -180,13 +202,10 @@ export default function Studio({
       stages.mounted()
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
       const preview = tour ? routePreview(camera, roadScene, movie, tour) : undefined
-      if (preview) {
-        orbit.enabled = false
-        setNight(night)
-      } else {
-        light.apply(false)
-        mirror.update(false, true, reflective(vehicles))
-      }
+      if (preview) orbit.enabled = false
+      light.apply(environment.light)
+      busy()
+      mirror.update(false, true, reflective(vehicles))
       const projects = projectView(
         camera,
         orbit,
@@ -225,6 +244,8 @@ export default function Studio({
         mirror,
         roadScene,
         setNight,
+        environment,
+        updateLight,
         preview,
         seconds: 0,
       }
@@ -242,6 +263,18 @@ export default function Studio({
           roadScene,
           mirror,
           advance,
+          environment: {
+            get light() {
+              return environment.light
+            },
+            get target() {
+              return environment.target
+            },
+            get moving() {
+              return environment.moving
+            },
+            ...(movie && { advance: advanceLight }),
+          },
           get intro() {
             return state.current.intro
           },
@@ -294,7 +327,7 @@ export default function Studio({
   }, [hover, request.id])
 
   function advance(dt, request, active) {
-    if (!state.current || state.current.recovering) return
+    if (!state.current || state.current.recovering || document.hidden) return
     const { sim, ctrl, roadScene, mirror, fleet } = state.current
     if (state.current.projects.frame(dt)) return
     const { intro } = state.current
@@ -311,8 +344,14 @@ export default function Studio({
     const { s, x } = sim.origin ?? sim.road
     if (!ctrl.reducedMotion) state.current.seconds += dt
     roadScene.update(s, x, velocity, sim.station, state.current.seconds)
-    if (roadScene.night) roadScene.lightCars(fleet.vehicles)
-    mirror.update(sim.road.mode === 'park', movie, reflective(fleet.vehicles))
+    const { environment, updateLight } = state.current
+    const changed = updateLight(dt)
+    if (roadScene.light.headlights) roadScene.lightCars(fleet.vehicles)
+    mirror.update(
+      sim.road.mode === 'park' && !environment.moving,
+      (movie && (!environment.moving || dt > 0.15)) || (changed && !environment.moving),
+      reflective(fleet.vehicles),
+    )
     const kmh = Math.round(velocity * 3.6)
     if (speed.current !== kmh) {
       speed.current = kmh
@@ -322,13 +361,13 @@ export default function Studio({
     if (intro) {
       if (intro.paint(ctrl) || (intro.duration && ctrl.reducedMotion)) state.current.finishIntro()
       invalidate()
-    } else if (ctrl.frame(dt, sim.road) || moving) invalidate()
+    } else if (ctrl.frame(dt, sim.road) || moving || environment.moving) invalidate()
     clearBoard(camera.position, sim.origin ?? sim.road)
     roadScene.billboard.update(camera, sim.prism)
     state.current.projects.project()
   }
   useFrame((_, d) => {
-    if (state.current?.recovering) return
+    if (state.current?.recovering || document.hidden) return
     if (state.current?.preview) return state.current.preview.frame(Math.min(0.09, d))
     if (state.current?.openBoard && projectsRef.current) {
       state.current.openBoard = false

@@ -294,26 +294,26 @@ export function roadbed(m, diff, normal, arm, owned) {
         float shadow=texture2D(shade,(vRoad+vec2(130.,108.))/216.).r;
         vec2 edgeUV=vec2((vRoad.x+15.)/108.,.5+vRoad.y/216.-.5*sign(vRoad.y));
         float nearby=vRoad.y<0.?texture2D(right,edgeUV).r:texture2D(left,edgeUV).r;
-        float visibility = min(nearby,shadow);
-        diffuseColor.rgb=mix(grass,paved,mask.a)*(night ? mix(1.,visibility,.12) : visibility);
+        float visibility = mix(min(nearby,shadow),1.,.88*shadowFade);
+        diffuseColor.rgb=mix(grass,paved,mask.a)*visibility;
         if (span>0.) {
           float seam=abs(vRoad.y)-.5*span;
           float width=max(.012,fwidth(vRoad.y));
           float edge=1.-smoothstep(0.,2.,seam);
           vec3 shoulder=vec3(.31,.30,.265)*(.44+grain*3.1);
-          diffuseColor.rgb=mix(diffuseColor.rgb,shoulder*(night ? mix(1.,visibility,.12) : visibility),edge*(1.-mask.a));
+          diffuseColor.rgb=mix(diffuseColor.rgb,shoulder*visibility,edge*(1.-mask.a));
           float joint=1.-smoothstep(.028,.028+width,abs(seam));
           diffuseColor.rgb*=1.-.72*joint*min(1.,.07/width);
         }
-        if(night) {
+        if(lampsPower>0. || headlights>0.) {
           vec2 uv = (vRoad+vec2(44.,108.))/vec2(128.,216.);
           vec2 street = texture2D(pools,uv).rg;
           float strength = mix(street.r, street.g, vRoad.y<0. ? services.x : services.y);
-          vec3 spill = vec3(.87,.64,.41) * strength * (.28+.72*mask.a);
+          vec3 spill = vec3(.87,.64,.41) * lampsPower * strength * (.28+.72*mask.a);
           vec2 p = (cameraPosition-vec3(vec4(vViewPosition,0.)*viewMatrix)).xz;
           if(beams[0].w>0. && abs(p.x)<80. && abs(p.y)<96.) {
-            spill += lamps(p-vec2(lateral.x,0.),beams[0],spread.x);
-            if(beams[1].w>0.) spill += lamps(p-vec2(lateral.y,0.),beams[1],spread.y);
+            spill += headlights * lamps(p-vec2(lateral.x,0.),beams[0],spread.x);
+            if(beams[1].w>0.) spill += headlights * lamps(p-vec2(lateral.y,0.),beams[1],spread.y);
           }
           totalEmissiveRadiance += diffuseColor.rgb * spill;
         }
@@ -328,7 +328,7 @@ export function roadbed(m, diff, normal, arm, owned) {
     return {
       shade,
       mark(next, prior) {
-        if (lights.uniforms.night.value && !pools.value) {
+        if (lights.uniforms.headlights.value && !pools.value) {
           pools.value = m.lights.pools(next, prior)
           owned.push(pools.value)
         }

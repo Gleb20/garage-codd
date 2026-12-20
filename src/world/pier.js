@@ -4,7 +4,7 @@ import { random } from './surfaces.js'
 
 // Геометрия в метрах от воды. Одна статическая сетка на весь причал.
 // Признак отделки в четвёртом канале отделён от цвета металла и древесины.
-function finish(night) {
+function finish(lampsPower, shadowFade) {
   const size = 256,
     r = random(1919)
   const grain = new T.DataTexture(
@@ -21,7 +21,7 @@ function finish(night) {
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.74 })
   mat.addEventListener('dispose', () => grain.dispose())
   mat.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { night, grain: { value: grain } })
+    Object.assign(shader.uniforms, { lampsPower, shadowFade, grain: { value: grain } })
     shader.vertexShader =
       'attribute float finish; varying float kind; varying vec3 dock;\n' +
       shader.vertexShader.replace(
@@ -33,7 +33,7 @@ function finish(night) {
     `,
       )
     shader.fragmentShader =
-      'varying float kind; varying vec3 dock; uniform bool night; uniform sampler2D grain;\n' +
+      'varying float kind; varying vec3 dock; uniform float lampsPower, shadowFade; uniform sampler2D grain;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -56,7 +56,7 @@ function finish(night) {
       float joint=length(vec2(mod(p.x+1.6,3.2)-1.6,p.z-10.91));
       float ao=smoothstep(.15,.55,min(min(joint,lamp),abs(p.z-12.91)+.1));
       diffuseColor.rgb*=mix(.48,1.,smoothstep(.0,.54,p.y+.065*wear))*(.63+.37*ao);
-      if(kind>.5 && kind<2.5 && !night) {
+      if(kind>.5 && kind<2.5 && shadowFade<1.) {
         vec2 sun=vec2(-.746,.505);
         vec2 postUV=vec2(mod(p.x+1.6,3.2)-1.6,p.z-10.91);
         postUV.x+=postUV.x<-.11?.134:-.134;
@@ -66,11 +66,11 @@ function finish(night) {
         shadow=max(shadow,1.-smoothstep(.052,.098,length(lightUV-sun*clamp(dot(lightUV,sun)/dot(sun,sun),0.,3.2))));
         float rail=abs(abs(p.x+.746)- (kind<1.5?1.01:8.01));
         shadow=max(shadow,smoothstep(11.9,12.,p.z)*(1.-smoothstep(.02,.07,rail)));
-        diffuseColor.rgb*=1.-.52*shadow;
+        diffuseColor.rgb*=1.-.52*shadow*(1.-shadowFade);
       }
-      if(night) {
-        totalEmissiveRadiance+=diffuseColor.rgb*(vec3(.11,.16,.22)+vec3(1.48,.81,.32)*pool);
-        if(kind>2.5)totalEmissiveRadiance+=vec3(8.,4.7,1.9);
+      if(lampsPower>0.) {
+        totalEmissiveRadiance+=lampsPower*diffuseColor.rgb*(vec3(.11,.16,.22)+vec3(1.48,.81,.32)*pool);
+        if(kind>2.5)totalEmissiveRadiance+=lampsPower*vec3(8.,4.7,1.9);
       }
     `,
       )
@@ -78,7 +78,7 @@ function finish(night) {
   return mat
 }
 
-export function pier(parent, night) {
+export function pier(parent, lampsPower, shadowFade) {
   const vertices = [],
     normals = [],
     colors = [],
@@ -265,7 +265,7 @@ export function pier(parent, night) {
     ['finish', kinds, 1],
   ])
     geo.setAttribute(name, new T.Float32BufferAttribute(data, size))
-  const mesh = new T.Mesh(geo, finish(night))
+  const mesh = new T.Mesh(geo, finish(lampsPower, shadowFade))
   mesh.position.y = bridge.waterY
   mesh.name = 'Пирс'
   parent.add(mesh)

@@ -1,3 +1,4 @@
+import { daylight } from '../simulation/conditions.ts'
 import { prismatron } from './prismatron.js'
 import { unpack, parkBounds } from './masks.ts'
 import * as T from 'three'
@@ -147,8 +148,11 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     )
   }
   const bed = roadbed(m, diff, normal, arm, owned)
-  const { night } = bed.lights.uniforms
-  const sun = underpass(night, m.lights.irradiance)
+  const light = bed.lights.uniforms
+  const { lampsPower } = light
+  const projectors = { value: 0 }
+  const dusk = { value: 0 }
+  const sun = underpass({ ...light, dusk }, m.lights.irradiance)
   let water, wake, billboard
   const sections = sectors.map((sector) => {
     const k = sector.index
@@ -158,19 +162,19 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       lot = new T.Group()
     part.userData.sector = sector
     mainline(part, m, sector)
-    if (sector.prismatron) billboard = prismatron(part, night, owned)
+    if (sector.prismatron) billboard = prismatron(part, projectors, owned)
     verges(part, m, sector)
-    const bank = sector.bridge && banks(part, diff, m, night, waterMaps)
+    const bank = sector.bridge && banks(part, diff, m, light, waterMaps)
     const paths = interchange(part, m, sector),
       mark = bed.add(part, paths, baked?.[k].bridge)
     if (sector.bridge) {
       bank.shade.value = mark.shade
       water = bank.uniforms
       if (waterMaps[2]) {
-        wake = createWake(waterMaps[2], waterMaps[0], water.dusk, wakeBeam)
+        wake = createWake(waterMaps[2], waterMaps[0], water.dusk, wakeBeam, water.gold)
         part.add(wake.mesh)
       }
-      crossing(part, m, night)
+      crossing(part, m, lampsPower)
     }
     roadside(straight, m, k, false)
     roadside(service, m, k, true)
@@ -178,12 +182,22 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     lot.position.x = lane
     service.add(lot)
     world.add(part, service, straight)
-    const light = baked?.[k].sides ?? [sideLight(straight, m), sideLight(service, m)]
-    owned.push(...light)
+    const sides = baked?.[k].sides ?? [sideLight(straight, m), sideLight(service, m)]
+    owned.push(...sides)
     const park = sector.station
-      ? cyclePark(service, m, [diff, normal, arm], night, baked?.[k].park, owned)
+      ? cyclePark(service, m, [diff, normal, arm], light, baked?.[k].park, owned)
       : null
-    return { sector, part, service, straight, lot, ...mark, light, park, enabled: !!sector.station }
+    return {
+      sector,
+      part,
+      service,
+      straight,
+      lot,
+      ...mark,
+      light: sides,
+      park,
+      enabled: !!sector.station,
+    }
   })
   m.lights.finish()
   const land = movingLand()
@@ -216,33 +230,73 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   }
   function updateLightMaps() {
     sections.forEach((v, i) => v.mark(v, sections.at(i - 1)))
-    if (night.value) m.lights.update(sections, -world.position.x)
+    if (lampsPower.value) m.lights.update(sections, -world.position.x)
   }
-  const walls = new Map()
-  world.traverse((obj) => {
-    const day = obj.material?.map
-    if (day && m.walls.some((mat) => mat.map === day)) walls.set(obj.material, day)
-  })
-  const windows = new Map()
-  function setNight(on) {
-    night.value = on
-    water.dusk.value = Number(on)
-    m.lights.toggle(on)
-    for (const section of sections) section.park?.setNight(on)
-    for (const mat of m.trees) mat.color.set(on ? '#435471' : '#ffffff')
-    for (const mat of [...m.signs, ...m.km, m.nose, m.bend, m.reverse, m.park])
-      mat.color.set(on ? '#b3c2d5' : '#ffffff')
-    m.lines.color.set(on ? '#8e9ba8' : '#ffffff')
-    for (const [mat, day] of walls) {
-      if (on && !windows.has(day)) {
-        const index = m.walls.findIndex((m) => m.map === day)
-        const map = facade(index, true)
-        map.repeat.copy(day.repeat)
-        windows.set(day, map)
-        owned.push(map)
-      }
-      mat.map = on ? windows.get(day) : day
+  // Дневной фасад остаётся на месте. По ячейке атласа определяем,
+  // когда загорится конкретное окно, в том числе при обратном ходе.
+  const windows = { value: 0 }
+  const facades = new Map()
+  world.traverse(({ material }) => {
+    const day = material?.map
+    if (!day || facades.has(material)) return
+    const index = m.walls.findIndex((mat) => mat.map === day)
+    if (index < 0) return
+    const lit = { value: null }
+    facades.set(material, () => {
+      lit.value = facade(index, true)
+      owned.push(lit.value)
+    })
+    const before = material.onBeforeCompile
+    material.onBeforeCompile = (shader, gl) => {
+      before(shader, gl)
+      Object.assign(shader.uniforms, { lit, windows, dusk })
+      shader.fragmentShader =
+        'uniform sampler2D lit; uniform float windows,dusk;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          `
+        vec3 wall=texture2D(map,vMapUv).rgb;
+        if(dusk>0.) {
+          vec3 evening=texture2D(lit,vMapUv).rgb;
+          float order=fract(dot(floor(vMapUv*8.),vec2(.377,.719)));
+          float lamp=smoothstep(.04,.31,max(evening.r,evening.g));
+          float blend=mix(dusk,smoothstep(.78*order,.78*order+.22,windows),lamp);
+          wall=mix(wall,evening,blend);
+        }
+        diffuseColor.rgb*=wall;
+      `,
+        )
     }
+  })
+  let current = daylight(0),
+    prepared = false
+  const white = new T.Color()
+  const signs = [...m.signs, ...m.km, m.nose, m.bend, m.reverse, m.park]
+  function illuminate(sample) {
+    current = sample
+    if (!prepared && sample.dusk > 0) {
+      for (const prepare of facades.values()) prepare()
+      prepared = true
+    }
+    light.shadowFade.value = sample.shadowFade
+    light.headlights.value = sample.headlights
+    lampsPower.value = sample.lamps
+    projectors.value = sample.board
+    windows.value = sample.windows
+    dusk.value = water.dusk.value = sample.dusk
+    water.lampsPower.value = sample.lamps
+    water.phase.value = sample.phase
+    water.gold.value = sample.gold
+    water.solar.value.fromArray(sample.sun).normalize()
+    m.lights.toggle(sample.lamps)
+    for (const section of sections) section.park?.illuminate(sample.dusk)
+    for (const mat of m.trees)
+      mat.color
+        .set('#435471')
+        .lerp(white, 1 - sample.dusk)
+        .multiplyScalar(1 - 0.24 * sample.gold)
+    for (const mat of signs) mat.color.set('#b3c2d5').lerp(white, 1 - sample.dusk)
+    m.lines.color.set('#8e9ba8').lerp(white, 1 - sample.dusk)
     updateLightMaps()
   }
   return {
@@ -253,7 +307,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       return wake
     },
     attachWake(map, beam) {
-      const trail = createWake(map, waterMaps[0], water.dusk, beam)
+      const trail = createWake(map, waterMaps[0], water.dusk, beam, water.gold)
       sections.find((v) => v.sector.bridge).part.add(trail.mesh)
       wake = trail
       return {
@@ -267,9 +321,12 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
         },
       }
     },
-    setNight,
+    illuminate,
+    get light() {
+      return current
+    },
     get night() {
-      return night.value
+      return current.phase === 1
     },
     lightCars: bed.lights.update,
     masks: sections.flatMap((v) => [v.shade, ...v.light, ...(v.park ? [v.park.shade] : [])]),
