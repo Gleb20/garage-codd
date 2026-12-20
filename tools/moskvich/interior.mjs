@@ -45,8 +45,25 @@ export async function interior(w) {
     .setEmissiveFactor([0.65, 0.65, 0.65])
     .setBaseColorTexture(atlas)
   const screens = node('Displays').setMesh(doc.createMesh('LCD'))
-  function screen(x, y, z, width, height, angle, u, v, du, dv) {
-    add(panel([x, y, z], [width + 0.022, height + 0.019, 0.018], 0.012, 0.003, angle), ink, glass)
+  function screen(x, y, z, width, height, angle, u, v, du, dv, mount) {
+    const depth = 0.018,
+      bevel = 0.003
+    const housing = panel([0, 0, 0], [width + 0.022, height + 0.019, depth], 0.012, bevel)
+    // Продлеваем задник до наклонной опоры в локальных осях экрана.
+    // Передняя фаска и плоскость изображения остаются на месте.
+    if (mount) {
+      const p = housing.attributes.position
+      for (let i = 0; i < p.count; i++) {
+        if (p.getZ(i) >= 0) continue
+        const z = p.getZ(i) - mount.depth - mount.slope * p.getY(i)
+        // Одинаковый уклон боковин по всей высоте, без излома по диагонали.
+        const inset = (depth / 2 - bevel - z) * mount.taper
+        p.setX(i, p.getX(i) - Math.sign(p.getX(i)) * inset)
+        p.setZ(i, z)
+      }
+      housing.computeVertexNormals()
+    }
+    add(housing.rotateX(angle).translate(x, y, z), ink, glass)
     const face = new T.PlaneGeometry(width, height)
       .translate(0, 0, 0.0095)
       .rotateX(angle)
@@ -55,9 +72,17 @@ export async function interior(w) {
     for (let i = 0; i < 4; i++) uv.setXY(i, u + uv.getX(i) * du, v + (1 - uv.getY(i)) * dv)
     w.emit(screens.getMesh(), face, display)
   }
-  screen(0.004, 1.063, -0.581, 0.263, 0.117, -0.101, 0, 0.5, 1, 0.5)
+  screen(0.004, 1.063, -0.581, 0.263, 0.117, -0.101, 0, 0.5, 1, 0.5, {
+    depth: 0.017,
+    slope: 0.06,
+    taper: 0.56,
+  })
   screen(-0.339, 1.088, -0.627, 0.328, 0.085, -0.18, 0, 0, 0.67, 0.5)
-  screen(0, 0.847, -0.459, 0.205, 0.117, -0.68, 0.67, 0, 0.33, 0.5)
+  screen(0, 0.847, -0.459, 0.205, 0.117, -0.68, 0.67, 0, 0.33, 0.5, {
+    depth: 0.037,
+    slope: 0.236,
+    taper: 0.12,
+  })
   // Обод лежит в локальной плоскости XY до наклона на угол колонки.
   const grip = (g, c = ink, m = trim) => paint(rim, m, c, g.rotateX(-Math.atan(0.505)))
   grip(new T.TorusGeometry(0.167, 0.016, 10, 64), 0x21252a)
@@ -103,7 +128,7 @@ export async function interior(w) {
     add(box([0.189, 0.98 - 0.014 * j, -0.503], [0.659, 0.004, 0.013]), 0x596066, metal)
   for (const x of [-0.121, 0.121, 0.385])
     add(box([x, 0.96, -0.494], [0.029, 0.025, 0.013]), satin, metal)
-  add(panel([0, 0.963, -0.483], [0.045, 0.047, 0.015], 0.007), 0x9f151a)
+  add(panel([0, 0.963, -0.487], [0.045, 0.047, 0.023], 0.007), 0x9f151a)
   for (const s of sides) add(rod([0, 0.977, -0.474], [s * 0.012, 0.954, -0.474], 0.0017), 0xffded8)
   add(box([0, 0.954, -0.474], [0.025, 0.003, 0.002]), 0xffded8)
   add(
@@ -122,16 +147,16 @@ export async function interior(w) {
     metal,
   )
   add(panel([0, 0.777, -0.236], [0.218, 0.348, 0.039], 0.036, 0.005, -Math.PI / 2), ink, glass)
-  for (const [r, y, c] of [
-    [0.046, 0.793, satin],
-    [0.044, 0.804, 0x1e2228],
-    [0.039, 0.822, satin],
-    [0.036, 0.825, 0x101419],
+  for (const [r, y, top, c] of [
+    [0.046, 0.793, 0.805, satin],
+    [0.044, 0.804, 0.823, 0x1e2228],
+    [0.039, 0.822, 0.834, satin],
+    [0.036, 0.825, 0.837, 0x101419],
   ])
-    add(rod([0, y, -0.261], [0, y + 0.012, -0.261], r, 32), c, metal)
+    add(rod([0, y, -0.261], [0, top, -0.261], r, 32), c, metal)
   for (const s of sides) {
     for (let i = 0; i < 4; i++)
-      add(box([s * 0.078, 0.8, -0.339 + i * 0.042], [0.037, 0.005, 0.033]), 0x44484e)
+      add(box([s * 0.078, 0.799, -0.339 + i * 0.042], [0.037, 0.007, 0.033]), 0x44484e)
     // Обивка, кант, подлокотник и дверная ручка.
     const x = 0.36 * s
     add(panel([x, 0.9, 0.16], [0.451, 0.51, 0.133], 0.059, 0.013, 0.21), leather)

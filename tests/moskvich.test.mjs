@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Vector3, Quaternion, PropertyBinding } from 'three'
+import { Box3, DoubleSide, Raycaster, Vector3, Quaternion, PropertyBinding } from 'three'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { moskvich } from '../src/vehicles/moskvich/index.ts'
@@ -34,6 +34,37 @@ test('Москвич · габариты, радиус качения, коле�
       car.group.getObjectByName('Steering_FL').position.z,
     moskvich.chassis.wheelbase,
   )
+})
+
+test('Москвич · корпуса экранов, кнопка, селектор и клавиши опираются на панель', async () => {
+  const [, { group }] = await geometry(moskvich)
+  const parts = ['Cabin', 'Body'].map((name) => group.getObjectByName(name))
+  group.updateMatrixWorld(true)
+  group.traverse((o) => {
+    if (o.isMesh) o.material.side = DoubleSide
+  })
+  // Луч проходит сквозь лицевую часть к опоре. Вход в опору должен
+  // предшествовать выходу из корпуса, иначе между ними есть просвет.
+  function attached(x, y, z, angle) {
+    const axis = new Vector3(0, Math.sin(angle), -Math.cos(angle))
+    const start = new Vector3(x, y, z).addScaledVector(axis, -0.02)
+    const ray = new Raycaster(start, axis, 0, 0.1)
+    const [front, base, back] = ray.intersectObjects(parts)
+    assert.ok(
+      front?.face.normal.dot(axis) < 0 &&
+        base?.face.normal.dot(axis) < 0 &&
+        back?.face.normal.dot(axis) > 0 &&
+        base.distance > front.distance + 0.001 &&
+        back.distance - base.distance < 0.004,
+      `Крепление в точке ${x}, ${y}, ${z}`,
+    )
+  }
+  attached(0.004, 1.063, -0.581, -0.101)
+  attached(0, 0.847, -0.459, -0.68)
+  attached(0, 0.966, -0.483, 0)
+  attached(0.0375, 0.832, -0.261, -Math.PI / 2)
+  for (const x of [-0.078, 0.078])
+    for (let i = 0; i < 4; i++) attached(x, 0.8, -0.339 + 0.042 * i, -Math.PI / 2)
 })
 
 test('Москвич · AO кромки, рельеф протектора, приборы и общая ORM', async () => {
