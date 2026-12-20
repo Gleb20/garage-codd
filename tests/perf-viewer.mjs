@@ -88,8 +88,6 @@ try {
   await page.locator('main[data-car=kamaz][data-mode=park]').waitFor()
   await page.evaluate(() => {
     performance.mark('foreign')
-    for (const stage of ['parse', 'mount', 'compile', 'upload', 'release', 'release'])
-      performance.mark('garage:test:' + stage)
   })
   await by('options').tap()
   await by('perf').tap()
@@ -115,16 +113,15 @@ try {
     'entry',
     'frame',
     'interactive',
-    'test:parse',
-    'test:mount',
-    'test:compile',
-    'test:upload',
+    ...['fetch', 'parse', 'mount', 'compile', 'upload', 'release'].flatMap(
+      (stage) => [stage + '-start', stage + '-end'],
+    ),
   ])
     assert.ok(
       report.marks.some((m) => m.name === 'garage:' + name),
       name,
     )
-  assert.equal(report.marks.filter((m) => m.name === 'garage:test:release').length, 2)
+  assert.ok(!report.marks.some((m) => m.name === 'foreign'))
   await page.evaluate(() => {
     window.deny = true
   })

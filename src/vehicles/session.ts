@@ -7,14 +7,17 @@ type Mounted = Loaded & Vehicle & { dispose(): void }
 interface Options {
   mount: (car: Loaded) => Mounted
   selected: (id: VehicleId, success: boolean) => void
+  prepare?: (car: Mounted, current: () => boolean) => Promise<void>
+  mark?: (phase: string) => void
   load?: typeof loadFleet
 }
 
 // Only the latest intent can stage a vehicle. An in-flight download may be reused
 // if the same model is selected again before its response arrives.
-export function fleetSession({ mount, selected, load = loadFleet }: Options) {
+export function fleetSession({ mount, selected, prepare, mark, load = loadFleet }: Options) {
   const vehicles: Partial<Record<VehicleId, Mounted>> = {}
   const pending = new Map<VehicleId, Promise<void>>()
+  let preparing: { id: VehicleId; car: Mounted } | undefined
   let wanted: VehicleId | undefined
   let staged: VehicleId | undefined
   let disposed = false
@@ -23,14 +26,24 @@ export function fleetSession({ mount, selected, load = loadFleet }: Options) {
     const car = vehicles[id]
     if (!car) return
     delete vehicles[id]
+    destroy(car)
+  }
+
+  function destroy(car: Mounted) {
+    mark?.('release-start')
     car.dispose()
     car.wakeMap?.dispose()
     disposeModel(car.group)
+    mark?.('release-end')
   }
 
   function install(id: VehicleId, car: Loaded) {
+    vehicles[id] = attach(car)
+  }
+
+  function attach(car: Loaded) {
     try {
-      vehicles[id] = mount(car)
+      return mount(car)
     } catch (error) {
       car.wakeMap?.dispose()
       disposeModel(car.group)
@@ -46,7 +59,25 @@ export function fleetSession({ mount, selected, load = loadFleet }: Options) {
         disposeModel(car.group)
         return
       }
-      install(id, car)
+      mark?.('mount-start')
+      const mounted = attach(car)
+      mark?.('mount-end')
+      if (prepare) {
+        const job = { id, car: mounted }
+        preparing = job
+        const current = () => preparing === job
+        try {
+          await prepare(mounted, current)
+        } catch (error) {
+          if (!current()) return
+          preparing = undefined
+          destroy(mounted)
+          throw error
+        }
+        if (!current()) return
+        preparing = undefined
+      }
+      vehicles[id] = mounted
       staged = id
     } catch (error) {
       if (!disposed && wanted === id) {
@@ -55,18 +86,30 @@ export function fleetSession({ mount, selected, load = loadFleet }: Options) {
         selected(id, false)
       }
       return
-    } finally {
-      pending.delete(id)
     }
     selected(id, true)
   }
 
+  function cancelPreparation() {
+    if (!preparing) return
+    const { id, car } = preparing
+    preparing = undefined
+    pending.delete(id)
+    destroy(car)
+  }
+
   function select(id?: VehicleId) {
     if (disposed || staged) return
+    if (preparing?.id !== id) cancelPreparation()
     wanted = id
-    if (!id || vehicles[id]) return
-    if (!pending.has(id)) pending.set(id, fetchModel(id))
-    return pending.get(id)
+    if (!id) return
+    if (pending.has(id)) return pending.get(id)
+    if (vehicles[id]) return
+    const job = fetchModel(id).finally(() => {
+      if (pending.get(id) === job) pending.delete(id)
+    })
+    pending.set(id, job)
+    return job
   }
 
   function arrived(id: VehicleId) {
@@ -77,6 +120,7 @@ export function fleetSession({ mount, selected, load = loadFleet }: Options) {
 
   function dispose() {
     disposed = true
+    cancelPreparation()
     pending.clear()
     for (const id of (Object.keys(vehicles) as VehicleId[]).reverse()) release(id)
   }

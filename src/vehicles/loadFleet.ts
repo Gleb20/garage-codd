@@ -47,6 +47,7 @@ export async function loadFleet(
   definition: VehicleDefinition,
   loadWake?: () => Promise<import('three').Texture>,
   bytes?: ArrayBuffer,
+  mark?: (phase: string) => void,
 ) {
   // GLTFLoader при отказе встроенной карты может вернуть сцену без неё.
   // Отдельный менеджер изолирует параллельные загрузки разных машин.
@@ -58,9 +59,16 @@ export async function loadFleet(
     if (url.startsWith('blob:')) URL.revokeObjectURL(url)
   }
   const loader = new GLTFLoader(manager)
-  const model = bytes
-    ? await loader.parseAsync(bytes, '')
-    : await loader.loadAsync(asset(definition.model))
+  if (!bytes) {
+    mark?.('fetch-start')
+    const result = await fetch(asset(definition.model))
+    if (!result.ok) throw Error('HTTP ' + result.status)
+    bytes = await result.arrayBuffer()
+    mark?.('fetch-end')
+  }
+  mark?.('parse-start')
+  const model = await loader.parseAsync(bytes, '')
+  mark?.('parse-end')
   try {
     if (failed) throw Error('Не удалось декодировать текстуру модели ' + definition.id)
     const rig = bindModel(definition, model)

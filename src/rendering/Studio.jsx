@@ -13,6 +13,7 @@ import { traffic } from '../simulation/traffic.ts'
 import { route } from '../world/route'
 import { lighting } from './lighting.js'
 import { vehicleById } from '../vehicles/registry.ts'
+import { prepareVehicle } from './prepareVehicle.ts'
 import { fleetSession } from '../vehicles/session.ts'
 import { wheelIntro } from '../camera/intro.js'
 import { cameraRig } from '../camera/controller'
@@ -82,8 +83,17 @@ export default function Studio({
     const drops = precipitation(scene, camera, roadScene.sections)
     const environment = conditions({ night, rain })
     const light = lighting(gl, scene, parent, sky, fill.current, key.current, roadScene)
+    const mark = (phase) => {
+      if (perf) performance.mark('garage:' + phase)
+    }
     const fleet = fleetSession({
-      load: (model) => loadFleet(model, () => new T.TextureLoader().loadAsync(wake)),
+      mark,
+      prepare: async (car, current) => {
+        await prepareVehicle(gl, camera, scene, car.root, current, mark)
+        if (current()) car.illuminate(environment.sample)
+      },
+      load: (model) =>
+        loadFleet(model, () => new T.TextureLoader().loadAsync(wake), undefined, mark),
       mount: (car) => {
         const rig = mountVehicle(car, parent, roadScene, mirror, shadow, light)
         if (!car.wakeMap) return rig
