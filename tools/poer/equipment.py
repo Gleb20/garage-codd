@@ -43,7 +43,7 @@ def graphics():
     text(255,658,'GIGANT',92)
     draw.rectangle((535,600,766,744), fill='#232629')
     text(650,668,'3 HP',63)
-    for i, t in enumerate(('2.5 t', '50 t', 'AVS', 'ОП-4')):
+    for i, t in enumerate(('3 t', '30 t', 'AVS', 'ОП-4')):
         u = 256*i
         draw.rectangle((u,776,u+255,1023), fill='#e7e7e5')
         draw.rectangle((u,776,u+255,847), fill='#2c323b')
