@@ -54,7 +54,16 @@ export function stationFlight(t: number, car: Road, bike: Road, length: number) 
     )
     const aim = start.target.clone().lerp(end.target, follow)
     const eye = new Vector3(Math.sin(yaw) * radius, lift, Math.cos(yaw) * radius).add(aim)
-    return { eye, aim, fov: arc(start.fov, 54, end.fov), shift: arc(start.offset, 0, end.offset) }
+    // До отрыва держим длинный кузов в кадре даже в первом повороте.
+    // Дальше машина уходит из кадра вместе со съездом.
+    const hold = 1 - MathUtils.smootherstep(t, 0.19, 0.45)
+    return {
+      eye,
+      aim,
+      hold,
+      fov: arc(start.fov, 54, end.fov),
+      shift: arc(start.offset, 0, end.offset),
+    }
   }
   return { origin, frame }
 }

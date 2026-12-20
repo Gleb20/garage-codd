@@ -332,12 +332,13 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     }
   }
   function paintFlight() {
-    const { eye, aim, fov, shift } = aerial(size)
+    const { eye, aim, fov, shift, hold } = aerial(size)
     camera.fov = fov
     camera.setViewOffset(size.width, size.height, 0, size.height * shift, size.width, size.height)
     camera.position.copy(eye)
     camera.lookAt(aim)
     ctrl.target.copy(aim)
+    if (hold) fitRoad(lastRoad.yaw, hold)
   }
   ctrl.enablePan = false
   ctrl.maxPolarAngle = Math.PI * 0.489
@@ -403,21 +404,25 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     if (afloat && road && !wheelhouseEye) sight.applyRiver(ctrl.target, road)
     if (!road || cycle || afloat || seated || (leavingCabin && flight)) return
     if (sightBlend) sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend)
-    if ((current === 'merge' && (flight || tracking)) || (current === 'lift' && exchanging)) {
-      // При выходе из бокового плана и перестроении ближний свес MAN
-      // уходит за край портрета. Вписываем его после обхода препятствий,
-      // сохраняя сдвиг исходного кадра и не меняя радиус орбиты.
-      const { left, right } = profile.bounds(camera, road.yaw)
-      const offset = (2 * camera.view.offsetX) / camera.view.fullWidth
-      const half = Math.max(-left / (1 - offset), right / (1 + offset))
-      const overflow = half / (camera.aspect * tangent(camera.fov)) - 0.9
-      if (overflow > 0) {
-        const extra = overflow < 0.1 ? 5 * overflow ** 2 : overflow - 0.05
-        originalField = camera.fov
-        camera.fov = MathUtils.lerp(camera.fov, field(camera.fov, 1 + extra / 0.95), fitBlend)
-      }
-      camera.updateProjectionMatrix()
+    if ((current === 'merge' && (flight || tracking)) || (current === 'lift' && exchanging))
+      fitRoad(road.yaw, fitBlend)
+  }
+
+  // При выходе из бокового плана и перестроении ближний свес MAN
+  // уходит за край портрета. Вписываем его после обхода препятствий,
+  // сохраняя сдвиг исходного кадра и не меняя радиус орбиты.
+  function fitRoad(heading, blend) {
+    const { left, right } = profile.bounds(camera, heading)
+    const offset = (2 * camera.view.offsetX) / camera.view.fullWidth
+    const half = Math.max(-left / (1 - offset), right / (1 + offset))
+    const overflow = half / (camera.aspect * tangent(camera.fov)) - 0.9
+    if (overflow > 0) {
+      // Мягко включаем поправку между 90 и 100 % ширины.
+      const extra = overflow < 0.1 ? 5 * overflow ** 2 : overflow - 0.05
+      originalField = camera.fov
+      camera.fov = MathUtils.lerp(camera.fov, field(camera.fov, 1 + extra / 0.95), blend)
     }
+    camera.updateProjectionMatrix()
   }
 
   function cinema(dt, road, shownAngle, shownField) {

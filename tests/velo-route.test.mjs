@@ -235,14 +235,23 @@ for (const id of ['poer', 'moskvich', 'kamaz', 'bus', 'moto'])
   })
 
 test('Одна дуга к велосипеду с передачей вдоль касательной', (t) => {
-  const { frame, camera, orbit } = setup(t, 320, 'bus')
+  const { frame, camera, orbit, cars } = setup(t, 320, 'bus')
   const velo = target('velo')
   const delta = new Vector3()
+  const { length, width, root } = cars.bus
   let previous,
     turn = 0
   for (let i = 1; i <= 602; i++) {
     frame(velo)
     if (i < 65) continue
+    if (i <= 292) {
+      // До начала ухода над крышей видны оба свеса поворачивающего MAN.
+      for (const x of [-width / 2, width / 2])
+        for (const z of [-length / 2, length / 2]) {
+          delta.set(x, 2, z).applyQuaternion(root.quaternion).add(root.position).project(camera)
+          assert.ok(Math.abs(delta.x) < 0.96, 'MAN · ' + [i, delta.x])
+        }
+    }
     delta.subVectors(camera.position, orbit.target)
     const yaw = Math.atan2(delta.x, delta.z)
     if (previous !== undefined) {
