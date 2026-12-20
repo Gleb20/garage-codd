@@ -1,4 +1,4 @@
-import { MathUtils } from 'three'
+import { MathUtils, Vector3 } from 'three'
 import { cycleView } from './cycle.ts'
 import { cue, frameView, type Views } from './views.ts'
 import { cycleStation } from '../world/cycle.ts'
@@ -21,6 +21,40 @@ function closer(view: ReturnType<typeof frameView>, distance: number) {
 
 export function ridingView(size: Size, cameras: Views, name: string) {
   return closer(frameView(name, cameras, size, 1, 0), name === 'drive' ? 3.35 : 3.92)
+}
+
+// Начинаем подъём после второй эстакады. Держим машину в центре
+// на первой дуге съезда, пересекаем кровлю и встречаем велосипед спереди.
+export function stationFlight(t: number, car: Road, bike: Road, length: number) {
+  const across = MathUtils.smootherstep(t, 0.19, 0.72)
+  const follow = MathUtils.smootherstep(t, 0.5, 0.86)
+  const origin = {
+    x: lerp(lerp(car.x, cycleStation.flight.x, across), bike.x, follow),
+    s: lerp(lerp(car.s, station, across), bike.s, follow),
+  }
+  function frame(size: Size) {
+    const start = liftView(size, length, false)
+    const end = liftView(size, length, true)
+    const rise = smoothstep(t, 0, 0.45)
+    const descend = smoothstep(t, 0.57, 1)
+    const arc = (a: number, top: number, b: number) => lerp(lerp(a, top, rise), b, descend)
+    const yaw = arc(start.azimuth, -1.02, -Math.PI + bike.yaw)
+    const radius = arc(
+      start.radius * Math.cos(start.elevation),
+      17,
+      end.radius * Math.cos(end.elevation),
+    )
+    // Держим высоту до дальней кромки кровли. Велосипед открывается за ней.
+    const lift = lerp(
+      lerp(start.radius * Math.sin(start.elevation), 24, rise),
+      end.radius * Math.sin(end.elevation),
+      smoothstep(t, 0.67, 1),
+    )
+    const aim = start.target.clone().lerp(end.target, follow)
+    const eye = new Vector3(Math.sin(yaw) * radius, lift, Math.cos(yaw) * radius).add(aim)
+    return { eye, aim, fov: arc(start.fov, 54, end.fov), shift: arc(start.offset, 0, end.offset) }
+  }
+  return { origin, frame }
 }
 
 // Выходим на ось велодорожки до подъёма выше консольных светильников.

@@ -146,7 +146,7 @@ export function traffic(
           camera,
         )
       } else if (isCycle(current) !== isCycle(req.id)) {
-        crossing = transfer(motion, car, next, isCycle(req.id), camera)
+        crossing = transfer(motion, car, next, isCycle(req.id), camera, current === 'bus')
       } else {
         camera.vehicle(Math.max(car.length, next.length), Math.max(car.height, next.height))
         if (!camera.reducedMotion) camera.focus(parked ? 'exchange' : 'overtake', false, 1.32)
@@ -232,7 +232,9 @@ export function traffic(
     }
     if (!water(current)) car.root.rotation.y = road.yaw
     car.steer?.(road.turn, road.speed, dt)
-    if (road.mode === 'enter' || road.mode === 'leave') followRamp(req)
+    // При передаче велосипедисту исходная машина идёт по настоящему съезду.
+    // Её двигает тот же motion.step, а камерой до конца управляет обмен.
+    if (!swap && (road.mode === 'enter' || road.mode === 'leave')) followRamp(req)
     else if (changing) exchange(dt, delta, req, car, parked)
     else if (parked !== req.park) {
       if (car.closed?.() === false) {

@@ -4,11 +4,12 @@ import { Box3, Group, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'thr
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { cameraRig } from '../src/camera/controller.js'
 import { cycleJourney, cycleTrip, tripTime } from '../src/simulation/cycle.ts'
+import { cruise, journey } from '../src/simulation/journey.ts'
 import { traffic } from '../src/simulation/traffic.ts'
-import { cycleLength, cyclePoint } from '../src/world/cycle.ts'
+import { cycleLength, cyclePoint, cycleStation } from '../src/world/cycle.ts'
 import { pavementLights } from '../src/world/night.js'
-import { relativeZ } from '../src/world/ring.ts'
-import { primary, vehicleById } from '../src/vehicles/registry.ts'
+import { approach, laneLead, relativeZ } from '../src/world/ring.ts'
+import { vehicleById } from '../src/vehicles/registry.ts'
 
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, a + ' ≠ ' + b)
 
@@ -61,7 +62,7 @@ test('Велопетля · непрерывные круги, оба повор
   }
 })
 
-function setup(t, width) {
+function setup(t, width, initial = 'poer') {
   const pref = { matches: false }
   const prev = globalThis.matchMedia
   globalThis.matchMedia = () => pref
@@ -73,23 +74,26 @@ function setup(t, width) {
   const camera = new PerspectiveCamera(35.8, width / height, 0.045, 420)
   const orbit = new OrbitControls(camera, null)
   orbit.domElement = new EventTarget()
-  const ctrl = cameraRig(orbit, camera, { width, height }, primary.views)
+  const { views, dimensions } = vehicleById[initial]
+  const ctrl = cameraRig(orbit, camera, { width, height }, views, dimensions)
   const cars = {}
-  for (const id of ['poer', 'velo']) {
+  for (const id of [initial, 'velo']) {
     const definition = vehicleById[id]
     cars[id] = {
       definition,
       ...definition.dimensions,
       wheelbase: definition.chassis.wheelbase,
       views: definition.views,
+      rolled: 0,
       root: new Group(),
       roll(d) {
         assert.ok(Number.isFinite(d) && d >= -1e-8)
+        this.rolled += d
       },
     }
   }
   cars.velo.root.visible = false
-  const sim = traffic(cars, 'poer', ctrl, () => {})
+  const sim = traffic(cars, initial, ctrl, () => {})
   function frame(req, dt = 1 / 60) {
     sim.frame(dt, req, {})
     ctrl.frame(dt, sim.road)
@@ -145,18 +149,27 @@ test('Переход из движения при повороте экрана,
   sim.road.s = 1190
   frame(drive, 0)
   for (const req of [velo, drive]) {
-    if (req === drive) frame(velo, 158.6 / 6)
+    if (req === drive) frame(velo, (144.6 - sim.road.distance) / 6)
     const previous = new Vector3(),
       position = new Vector3()
-    let high = 0,
+    let reveals = 0,
+      high = 0,
       rotated = false
     for (let i = 0; i < 1200 && sim.current !== req.id; i++) {
       const q = camera.quaternion.clone()
+      const eye = camera.position.clone()
+      const { mode, travel } = sim.road
       frame(req)
       assert.ok(camera.quaternion.angleTo(q) < 0.15)
       const { s, x } = sim.origin ?? sim.road
       position.copy(camera.position).add(new Vector3(x, 0, -s))
-      if (i)
+      if (req === velo && mode === 'drive' && sim.road.mode === 'enter') {
+        reveals++
+        near(s, cycleStation.s - approach - laneLead)
+        near(sim.road.travel - travel, cruise / 60)
+        near(camera.position.distanceTo(eye), 0)
+        assert.ok(camera.quaternion.angleTo(q) < 1e-6)
+      } else if (i)
         assert.ok(
           Math.hypot(
             position.x - previous.x,
@@ -173,6 +186,7 @@ test('Переход из движения при повороте экрана,
       assert.equal(orbit.enabled, sim.mode !== 'swap')
       assert.ok(cars[sim.current].root.visible || cars[req.id].root.visible)
     }
+    assert.equal(reveals, Number(req === velo))
     assert.ok(high > 14)
     assert.equal(sim.current, req.id)
     assert.equal(sim.mode, 'drive')
@@ -180,6 +194,45 @@ test('Переход из движения при повороте экрана,
     assert.equal(cars[req.id].root.position.length(), 0)
   }
 })
+
+for (const id of ['poer', 'moskvich', 'kamaz', 'bus', 'moto'])
+  test('Передача велосипеду · настоящий съезд и однократный ход колёс · ' + id, (t) => {
+    const { sim, frame, cars, camera } = setup(t, 390, id)
+    const source = sim.road
+    const car = cars[id]
+    const ramp = journey(cycleStation.s - approach - laneLead)
+    const velo = target('velo')
+    let started = false,
+      turn = 0,
+      roof = false
+    for (let i = 0; i < 360 && sim.current === id; i++) {
+      const dt = i % 2 ? 1 / 24 : 0.05
+      frame(velo, dt)
+      if (sim.current !== id) break
+      assert.equal(sim.mode, 'swap')
+      near(car.rolled, source.travel)
+      if (source.mode !== 'enter') continue
+      if (!started) {
+        started = true
+        ramp.begin(id === 'bus')
+      } else ramp.step(dt, car.wheelbase)
+      near(source.s, ramp.road.s)
+      near(source.x, ramp.road.x)
+      near(car.root.rotation.y, ramp.road.yaw)
+      assert.equal(source.indicator, 'right')
+      turn = Math.max(turn, Math.abs(source.yaw))
+      const x = sim.origin.x + camera.position.x
+      if (x >= 55 && x <= 71) {
+        assert.ok(camera.position.y > 10)
+        roof = true
+      }
+    }
+    assert.ok(roof && turn > 0.65)
+    assert.equal(source.station, cycleStation.s)
+    assert.equal(sim.current, 'velo')
+    near(cars.velo.rolled, sim.road.travel)
+    near(sim.road.speed, 6)
+  })
 
 test('Подготовка велосипеда ждёт загрузки и закрытия. При сокращении движения перелёт заканчивается сразу', (t) => {
   const { sim, frame, orbit, cars, pref } = setup(t, 390)
