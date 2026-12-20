@@ -43,12 +43,22 @@ const fragmentShader = /* glsl */ `
     float across=max(.002,abs(ray.z));
     float edge=ray.z<0.?edges.x:edges.y;
     float shore=max(0.,edge-side*p.y);
-    float toBank=(shore+6.)/across;
+    float toBank=(shore+4.5)/across;
     float h=toBank*ray.y;
-    vec2 bankUV=vec2(clamp(fract((p.x+toBank*ray.x)/72.+side*.13),.015,.985),clamp(h/22.,.04,.96));
-    vec3 bank=textureLod(atlas,vec2(.5,.75)+bankUV*vec2(.5,.25),lod).rgb;
-    vec3 trees=mix(vec3(.165,.214,.076),vec3(.01,.021,.022),dusk)*bank.r*bank.b;
-    vec3 light=mix(sky,trees,bank.g*(1.-smoothstep(48.,140.,toBank)));
+    // Пониженный парапет Ростовской, высота фасадов остаётся прежней.
+    h+=step(side,0.)*2.35*smoothstep(.3,4.,h)*(1.-smoothstep(11.,20.,h));
+    float along=p.x+toBank*ray.x;
+    float shimmer=clamp(.042/across,.0,.42);
+    vec2 bankUV=vec2(clamp(fract((along+shimmer*toBank*(ray.y-.1))/96.),.009,.991),clamp(h/32.,.025,.975));
+    vec3 bank=textureLod(atlas,vec2(.5,.75)+bankUV*vec2(.5,.25),lod-.83).rgb;
+    float blocks=max(smoothstep(74.,85.,along)*(1.-smoothstep(153.,181.,along)),
+                     smoothstep(-115.,-101.,along)*(1.-smoothstep(-56.,-47.,along)));
+    float skyline=mix(1.,blocks,smoothstep(8.,11.,h));
+    float horizonFade=1.-smoothstep(52.,157.,toBank);
+    vec3 city=mix(vec3(.81,.8,.76),vec3(.036,.054,.107),dusk)*sq(bank.r);
+    vec3 light=mix(sky,city,skyline*bank.g*horizonFade*(1.-smoothstep(29.,32.,h)));
+    float glow=bank.b*(.57+4.8*bank.b)*mix(1.,skyline,smoothstep(12.,14.,h));
+    light+=vec3(1.,.51,.18)*glow*lampsPower*horizonFade*(1.-smoothstep(29.,32.,h));
 
     // Общая полоса на два устоя и потолок. Непрерывная развёртка на углах.
     float toWall=max(0.,wall-side*p.y)/across;
@@ -114,8 +124,8 @@ const fragmentShader = /* glsl */ `
       reflected*=1.-.66*shadow;
     }
     float grazing=1.-clamp(dot(N,V),0.,1.);
-    float fresnel=.036+.86*sq(sq(grazing))*grazing;
-    vec3 bed=mix(vec3(.058,.093,.052),vec3(.022,.082,.084),deep);
+    float fresnel=.072+.84*sq(sq(grazing))*grazing;
+    vec3 bed=mix(vec3(.061,.098,.114),vec3(.039,.098,.125),deep);
     bed*=mix(.82,1.,open)*shade*(.94+.28*(a.b-.4));
     bed=mix(bed,vec3(.003,.013,.024)*(.23+.77*open),dusk);
     vec3 color=mix(bed,reflected,fresnel);

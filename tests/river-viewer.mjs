@@ -51,7 +51,9 @@ function survey({ bridge, berth, loop }) {
     if (sorted[0] > -7 || sorted.at(-1) < 7 || sorted[3] !== 0 || sorted[4] !== 0)
       throw Error('Сужение воды ' + x)
   }
-  for (const mesh of [tile.getObjectByName('Откосы'), tile.getObjectByName('Камни и осока')]) {
+  for (const name of ['Набережные', 'Ростовская и гостиница Украина']) {
+    const mesh = tile.getObjectByName(name)
+    if (!mesh?.geometry.index) throw Error('Нет сетки ' + name)
     const p = mesh.geometry.attributes.position
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i),
@@ -88,7 +90,7 @@ function survey({ bridge, berth, loop }) {
         const { min: a, max: b } = box
         if (a.z < 7 && b.z > -7 && a.y < 0) clearance = Math.min(clearance, a.y - bridge.waterY)
         if (a.z < berth.shore && b.z > berth.inner && a.x < berth.to && b.x > berth.from && a.y < 0)
-          throw Error('Препятствие у будущего пирса')
+          throw Error('Препятствие у пирса')
         if (!stops.length && a.x < 35 && b.x > -68 && a.z < 29 && b.z > -10) boxes.push(box)
       }
     })

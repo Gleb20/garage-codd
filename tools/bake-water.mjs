@@ -134,15 +134,41 @@ async function reflection() {
         rail || post || lamp > 0.1 ? 1 : 0,
         beacon + lamp,
       )
-      const y = (j + 0.5) / 64
-      const crown =
-        0.57 +
-        0.12 * sin(3 * tau * u) +
-        0.07 * sin(8 * tau * u) +
-        0.1 * cos(13 * tau * u) +
-        rand() * 0.055
-      const moss = 0.48 + 0.18 * sin(5 * tau * u + y * 7) + 0.09 * sin(11 * tau * u) + rand() * 0.16
-      put(i + 256, j + 192, moss, y < crown ? 1 : 0, y < 0.1 ? 0.2 : y < 0.31 ? 1 : 0.54)
+      // Последние 64 строки: 96 м вдоль набережной, 32 м вверх.
+      // R — тон фасада, G — силуэт, B — запечённые огни.
+      const along = u * 96,
+        high = (j + 0.5) * 0.5
+      const patina = rand(),
+        curtain = rand()
+      const spacing = abs((along % 12) - 6)
+      const pier = abs((along % 24) - 12)
+      const cornice = pier > 9 ? 21 : pier > 6 ? 26 : 29
+      const lintel = abs(high - cornice) < 0.6
+      const row = Math.floor(high / 2),
+        bay = Math.floor(along / 1.5)
+      const window = high % 2 < 1.15 && along % 1.5 < 0.85 && !lintel
+      const apartment = sin(57 * row + 131 * bay + 13 * bay * row)
+      const beam = bell(spacing * 0.42)
+      const lantern = bell(spacing * 1.65) * bell((high - 11.84) * 1.66)
+      let value, light
+      if (high < 8) {
+        value =
+          high < 0.5
+            ? 0.22
+            : high < 1.5
+              ? 0.48
+              : high < 6.4
+                ? 0.64 + 0.13 * patina
+                : high < 7
+                  ? 0.89
+                  : 0.28
+        light = (0.018 + 0.21 * beam) * (0.25 + 0.75 * bell((high - 5.3) * 0.49))
+        light += bell(spacing * 1.52) * bell((high - 5.8) * 1.46) * 0.54
+      } else {
+        value = window ? 0.26 + 0.12 * curtain : lintel ? 0.97 : 0.76 + 0.09 * patina
+        light = window && apartment > 0.27 ? 0.26 + 0.25 * curtain : lintel ? 0.22 : 0.043
+      }
+      put(i + 256, j + 192, value, high < cornice + 0.6 ? 1 : 0, light + lantern)
     }
   }
   return atlas
