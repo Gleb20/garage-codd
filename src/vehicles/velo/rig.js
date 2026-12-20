@@ -33,7 +33,7 @@ export function veloRig(model, chassis) {
     cassette = get('Cassette')
   const axles = ['L', 'R'].map((s) => get('PedalAxle_' + s))
   const rollers = [get('Guide'), get('Tension')]
-  const lamps = [get('FrontLamp'), get('TailLamp')]
+  const lamps = [get('FrontLamp').material, get('TailLamp').material]
   const { section, radius } = get('WheelSpin_FX').userData
   const links = get('Chain').material
   const stem = front.position.clone(),
@@ -63,7 +63,7 @@ export function veloRig(model, chassis) {
     },
     setNight(on) {
       lamps.forEach((lamp, i) =>
-        lamp.material.emissive.setHex(i ? 0xff0501 : 0xfff6df).multiplyScalar(2.4 * on),
+        lamp.emissive.setHex(i ? 0xff0501 : 0xfff6df).multiplyScalar(2.4 * on),
       )
     },
     steer(angle, speed = 6, dt = 0) {

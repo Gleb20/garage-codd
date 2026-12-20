@@ -78,13 +78,24 @@ export function highlight(scene, id, definition) {
     highlighted.push([o, old, rim])
   })
   for (const [o, , rim] of highlighted) o.add(rim)
-  return () => {
-    for (const [o, old, rim] of highlighted) {
-      o.remove(rim)
-      o.material.dispose()
-      o.material = old
-      rim.material.dispose()
-    }
+  return {
+    sync() {
+      for (const [mesh, source] of highlighted) {
+        const mat = mesh.material
+        if (!source.emissive) continue
+        mat.emissive.copy(source.emissive).addScalar(0.105)
+        mat.emissiveIntensity = source.emissiveIntensity
+        mat.opacity = source.opacity
+      }
+    },
+    dispose() {
+      for (const [o, old, rim] of highlighted) {
+        o.remove(rim)
+        o.material.dispose()
+        o.material = old
+        rim.material.dispose()
+      }
+    },
   }
 }
 export function prepare(group, length, height, width, shadow) {
@@ -152,10 +163,10 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
   if (afloat) floor.dispose()
   const undo = afloat ? [] : [floor.dispose]
   if (contact !== shadow) undo.push(() => contact.dispose())
-  let clear
+  let selection
   function dispose() {
-    clear?.()
-    clear = undefined
+    selection?.dispose()
+    selection = undefined
     floor.root.removeFromParent()
     for (const restore of undo.reverse()) restore()
     undo.length = 0
@@ -208,6 +219,7 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
       for (const [m, opacity] of halos) m.opacity = opacity * headlights
       for (const [m, power] of lenses) m.emissiveIntensity = power * headlights
       driver?.setNight(dusk)
+      selection?.sync()
     }
     illuminate(road.light ?? daylight(0))
     undo.push(localDepth(group))
@@ -247,8 +259,8 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
         driver?.ride?.(velocity)
       },
       hover(id) {
-        clear?.()
-        clear = id && definition.actionFor ? highlight(group, id, definition) : undefined
+        selection?.dispose()
+        selection = id && definition.actionFor ? highlight(group, id, definition) : undefined
       },
       dispose,
     }

@@ -167,6 +167,45 @@ async function check(mobile) {
     await toggle(false)
     await settleLight(page, false)
     const day = await shot(id + '-day')
+    if (!mobile && (id === 'velo' || id === 'kater')) {
+      for (const night of [true, false]) {
+        await toggle(night)
+        const result = await page.evaluate((id) => {
+          const { environment, rig } = inspectPoer
+          const bike = id === 'velo'
+          const node = rig.group.getObjectByName(bike ? 'FrontLamp' : 'Sidelights')
+          let lens
+          node.traverse((o) => {
+            if (o.isMesh && (bike || o.material.name === 'Port')) lens = o
+          })
+          const original = lens.material
+          const color = (m) => m.emissive.toArray()
+          environment.advance(1.5)
+          const before = color(original)
+          rig.hover(bike ? 'fork' : 'navigation')
+          const clone = lens.material
+          if (clone === original) throw Error('Нет выделения ' + id)
+          const samples = []
+          for (let dt of [1.69, 0.2, 1.3, 3.31]) {
+            environment.advance(dt)
+            samples.push([color(original), color(clone)])
+          }
+          rig.hover(null)
+          return {
+            before,
+            samples,
+            after: color(lens.material),
+            restored: lens.material === original,
+          }
+        }, id)
+        assert.ok(result.restored)
+        assert.notDeepEqual(result.before, result.after)
+        assert.deepEqual(result.after, result.samples.at(-1)[0])
+        for (const [base, hover] of result.samples)
+          for (let i = 0; i < 3; i++)
+            assert.ok(Math.abs(hover[i] - base[i] - 0.105) < 1e-6, id + ' · свет при наведении')
+      }
+    }
     await toggle(true)
     for (const [dt, label] of [
       [4, 'gold'],
