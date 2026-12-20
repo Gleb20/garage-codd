@@ -2,7 +2,7 @@ import { chromium } from 'playwright'
 import { mkdirSync, readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { projects, duration } from '../src/simulation/prism.ts'
-import { loop } from '../src/world/ring.ts'
+import { laneWidth, loop } from '../src/world/ring.ts'
 
 const url = process.env.GARAGE_URL || 'http://127.0.0.1:5189/'
 const dir = process.env.GARAGE_QA_DIR || '.cache/qa/prism'
@@ -20,7 +20,7 @@ const browser = await chromium.launch({
   args: ['--enable-gpu', '--use-angle=metal'],
 })
 const errors = []
-async function check(mobile, reduced = false) {
+async function check(mobile, reduced = false, night = mobile) {
   const width = mobile ? 390 : 1366
   const page = await browser.newPage({
     viewport: { width, height: mobile ? 844 : 820 },
@@ -36,9 +36,10 @@ async function check(mobile, reduced = false) {
   const client = await page.context().newCDPSession(page)
   const safe = (insets) => client.send('Emulation.setSafeAreaInsetsOverride', { insets })
   if (mobile) await safe({ top: 47, bottom: 34 })
+  const light = night === mobile ? '' : night ? 'night-' : 'day-'
   const shot = (n) =>
     page.screenshot({
-      path: dir + '/' + width + '-' + (reduced ? 'reduced-' : '') + n + '.jpg',
+      path: dir + '/' + width + '-' + light + (reduced ? 'reduced-' : '') + n + '.jpg',
       quality: 94,
     })
   const tick = (dt) =>
@@ -139,8 +140,20 @@ async function check(mobile, reduced = false) {
   }
   await page.goto(url + '?qa&movie')
   await page.locator('main.ready').waitFor()
-  if (mobile) await hit(page.locator('[data-id=night]'))
+  if (night) await hit(page.locator('[data-id=night]'))
   await tick(((165 - 47) * 3.6) / 80)
+  const atlas = await page.evaluate(() => {
+    const { children } = inspectPoer.roadScene.billboard.root
+    const map = children.find((child) => child.isInstancedMesh).material.map
+    return {
+      shared: children.filter((child) => child.material.map === map).length,
+      width: map.image.width,
+      height: map.image.height,
+    }
+  })
+  assert.equal(atlas.shared, 2)
+  assert.equal(atlas.width, atlas.height)
+  assert.ok(atlas.width > 0 && atlas.width < 2048, JSON.stringify(atlas))
   const initial = await snap()
   await shot('road')
   if (reduced) {
@@ -237,13 +250,38 @@ async function check(mobile, reduced = false) {
   await hit(trigger)
   await tick(1.5)
   await visible(4)
+  // Каждый проект должен появиться также в движении, включая переход 08 → 01.
+  if (!reduced) {
+    for (let k = 1; k <= projects.length; k++) {
+      const index = (4 + k) % projects.length
+      await hit(back)
+      await tick(1.5)
+      await tick((loop * 3.6) / 80)
+      const road = await page.evaluate(() => {
+        const { sim } = inspectPoer
+        return [sim.road.x, sim.road.speed, sim.prism.index, sim.prism.moving]
+      })
+      assert.deepEqual(road, [-laneWidth, 80 / 3.6, index, false])
+      await shot('drive-' + index)
+      await hit(trigger)
+      await tick(1.5)
+      await visible(index)
+    }
+  }
   await page.close()
-  console.log(width, reduced ? 'уменьшенное движение' : 'волна', '16 поворотов, 4 круга, возврат')
+  console.log(
+    width,
+    night ? 'ночь' : 'день',
+    reduced ? 'уменьшенное движение, 4 круга' : 'волна, 12 кругов',
+    '16 поворотов, возврат',
+  )
 }
 try {
   await check(false)
   await check(true)
   await check(true, true)
+  await check(false, false, true)
+  await check(true, false, false)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
