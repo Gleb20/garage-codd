@@ -1,4 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
+import { sternView } from '../camera/mooring.ts'
 import { bridge } from '../world/river.ts'
 import { roadState } from './journey.ts'
 import { patrol, patrolJourney } from './patrol.ts'
@@ -14,7 +15,20 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0) 
   road.station = null
   const offset = new Vector3()
   const wake = car.wake
-  let cut = -1
+  const lead = 0.42,
+    close = 1.74,
+    open = close + 0.12,
+    end = open + 1.38
+  let shot = -1
+  let joined: { roll: number; pitch: number } | undefined
+  function finish() {
+    if (shot > lead) {
+      camera.flyover?.()
+      camera.focus('drive', true)
+    }
+    shot = -1
+    joined = undefined
+  }
   let pose = trip.step(start)
   function sample({ stern, clock }: typeof pose) {
     wake?.sample(stern.x, stern.z, stern.heading, stern.speed, clock)
@@ -22,10 +36,10 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0) 
   function target(stop: boolean) {
     if (stop === pose.target) return
     trip.request(stop)
-    if (stop && trip.untilDock() > 6) cut = 0
-    if (!stop && cut >= 0 && cut < 0.28) {
-      camera.cover?.(0)
-      cut = -1
+    // Если развилка уже у носа, показываем весь заход без перебивки.
+    if (stop && trip.untilDock() > 18 && shot < 0 && !camera.reducedMotion) {
+      shot = 0
+      camera.focus('drive', false, lead)
     }
     pose = trip.read()
   }
@@ -36,16 +50,24 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0) 
   function step(dt: number) {
     const before = pose.distance
     pose = trip.step(dt)
-    if (cut >= 0) {
-      const old = cut
-      cut += dt
-      if (old < 0.28 && (cut >= 0.28 || camera.reducedMotion)) {
-        // Полностью закрываем кадр на один отрисованный шаг, даже при длинном dt.
-        cut = 0.28
-        pose = trip.skipToApproach(camera.reducedMotion ? 0 : 6, wakeLifetime, sample)
-      }
-      if (camera.reducedMotion || cut >= 0.56) cut = -1
-      camera.cover?.(cut < 0 ? 0 : MathUtils.smoothstep(Math.min(cut, 0.56 - cut), 0, 0.28))
+    if (camera.reducedMotion) {
+      if (shot >= 0) finish()
+      if (pose.target && pose.phase !== 'park') pose = trip.skipToApproach(0, wakeLifetime, sample)
+    } else if (shot >= 0 && dt > 0) {
+      if (!pose.target && !joined) {
+        if (shot - dt <= lead) finish()
+        else shot -= dt
+      } else if (shot < close) {
+        // Один целый кадр до смены привязки и один после неё.
+        shot = Math.min(close, shot + dt)
+      } else if (!joined) {
+        const previous = pose
+        wake?.reset()
+        pose = trip.joinBerth(6, wakeLifetime, sample)
+        wake?.draw()
+        joined = { roll: previous.roll - pose.roll, pitch: previous.pitch - pose.pitch }
+      } else if (shot + dt >= end) finish()
+      else shot += dt
     }
     const { speed, x, s, heading, y, roll, pitch, curvature, phase, stern, clock, distance } = pose
     wake?.update(stern.x, stern.z, stern.heading, stern.speed, clock)
@@ -64,15 +86,24 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0) 
           : phase === 'leave' && speed < 2
             ? 'leave'
             : 'drive'
+    // После изменения курса не обрываем крен на дуге. На крупном
+    // плане остаётся прежняя ориентация палубы относительно объектива.
+    const sway = joined ? 1 - MathUtils.smootherstep(shot, close, close + 0.72) : 0
     car.root.rotation.set(
-      camera.reducedMotion ? 0 : pitch,
+      camera.reducedMotion ? 0 : pitch + (joined?.pitch ?? 0) * sway,
       road.yaw,
-      camera.reducedMotion ? 0 : -roll,
+      camera.reducedMotion ? 0 : -roll - (joined?.roll ?? 0) * sway,
       'YXZ',
     )
     offset.set(0, -patrol.waterline, 0).applyQuaternion(car.root.quaternion)
     car.root.position.copy(offset)
     car.root.position.y += camera.reducedMotion ? bridge.waterY : y
+    if (shot > lead) {
+      const blend =
+        MathUtils.smootherstep(shot, lead, close) * (1 - MathUtils.smootherstep(shot, open, end))
+      camera.flyover?.((size) => sternView(size, car, road, blend))
+      road.mode = 'enter'
+    }
     return distance - before
   }
   step(0)
@@ -83,9 +114,6 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0) 
     target,
     get pose() {
       return pose
-    },
-    get cutting() {
-      return cut >= 0
     },
   }
 }

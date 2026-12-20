@@ -136,8 +136,9 @@ function series(...runs: ReturnType<typeof run>[]) {
   }
 }
 
+const mooring = line(lane(split, east, 34, berth.z), lane(34, berth.z, berth.x))
 function paths() {
-  const approach = run(line(lane(split, east, 34, berth.z), lane(34, berth.z, berth.x)), cruise, 0)
+  const approach = run(mooring, cruise, 0)
   const leave = run(line(lane(berth.x, berth.z, 63), lane(63, berth.z, merge, 7.4)), 0, cruise)
   const bypass = run(line(lane(split, east, 50), lane(50, east, merge, 7.4)))
   const channel = series(
@@ -181,7 +182,7 @@ type Phase = 'channel' | 'bypass' | 'approach' | 'park' | 'leave'
 // Команда задаёт цель. После входа в карман завершаем причаливание
 // даже при отмене. Новая остановка на отходе относится к следующему кругу.
 export function patrolJourney(parked = false) {
-  const tracks = patrolPaths()
+  const tracks = { ...patrolPaths() }
   let phase: Phase = parked ? 'park' : 'channel'
   let elapsed = 0,
     clock = 0,
@@ -212,8 +213,10 @@ export function patrolJourney(parked = false) {
       if (phase === 'channel') {
         lap++
         phase = target ? 'approach' : 'bypass'
-      } else if (phase === 'approach') phase = target ? 'park' : 'leave'
-      else phase = 'channel'
+      } else if (phase === 'approach') {
+        tracks.approach = patrolPaths().approach
+        phase = target ? 'park' : 'leave'
+      } else phase = 'channel'
     }
     return read()
   }
@@ -223,6 +226,34 @@ export function patrolJourney(parked = false) {
     if (phase === 'approach') return tracks.approach.duration - elapsed
     const toChannel = phase === 'channel' ? 0 : tracks[phase].duration
     return toChannel + tracks.channel.duration + tracks.approach.duration - elapsed
+  }
+  // В крупном плане кормы меняется только привязка к руслу. Время,
+  // показания лага и входная скорость остаются прежними. Берём хвост
+  // настоящей дуги такой длины, чтобы торможение закончилось у кранцев.
+  function joinBerth(
+    seconds: number,
+    history: number,
+    sample: (p: ReturnType<typeof read>) => void,
+  ) {
+    const current = read()
+    const { speed } = current
+    if (!target || phase === 'park' || !speed) return current
+    const length = (seconds * speed) / 2
+    const start = mooring.length - length
+    tracks.approach = run({ length, at: (s) => mooring.at(start + s) }, speed, 0)
+    distance = current.distance
+    elapsed = 0
+    phase = 'approach'
+    lap = Math.round(-current.heading / tau)
+    // До входа в манёвр катер шёл равномерно. Вся полоса пены
+    // восстанавливается на той же дуге, включая её кривизну у кормы.
+    for (let i = Math.floor(history * 10); i >= 0; i--) {
+      const t = i / 10
+      const p = { ...mooring.at(start - speed * t), speed, distance: distance - speed * t }
+      p.heading -= tau * lap
+      sample({ ...afloat(p, clock - t), phase, target, clock: clock - t })
+    }
+    return read()
   }
   // Вызывать только в закрытом кадре. Последние секунды передаём
   // с шагом 0,1 с для восстановления истории, без доступа к рендереру.
@@ -246,5 +277,5 @@ export function patrolJourney(parked = false) {
     for (let i = 1; i <= count; i++) sample(step(i === count ? warm - (i - 1) / 10 : 0.1))
     return read()
   }
-  return { request, read, step, untilDock, skipToApproach }
+  return { request, read, step, untilDock, joinBerth, skipToApproach }
 }

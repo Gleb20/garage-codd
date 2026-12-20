@@ -153,7 +153,8 @@ test('Щётки и прожектор · полный ход, возврат, �
     for (let i = 0; i < 480; i++) {
       const before = sim.road.travel
       sim.frame(1 / 60, stop, { wipers: true, search: true })
-      if (sim.road.travel - before > 1) assert.equal(covered, 1)
+      assert.ok(sim.road.travel - before <= 5.51 / 60)
+      assert.equal(covered, 0)
     }
     assert.equal(sim.mode, 'park')
     assert.ok(!driver.visible && !car.closed())

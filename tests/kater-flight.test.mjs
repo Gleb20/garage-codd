@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { cameraRig } from '../src/camera/controller.js'
 import { traffic } from '../src/simulation/traffic.ts'
 import { relativeZ, serviceActive, sectors } from '../src/world/ring.ts'
+import { patrolPaths } from '../src/simulation/patrol.ts'
 import { bridge, bankWidth } from '../src/world/river.ts'
 import { primary, vehicleById } from '../src/vehicles/registry.ts'
 
@@ -182,7 +183,11 @@ test('Корму, нос и надстройки видно на всём кру
       if (p.x >= bridge.minX - 0.5 && p.x <= bridge.maxX + 0.5) assert.ok(p.y <= -2.14)
     }
     for (let i = 0; i < 1000; i++) sample(drive, 0.1)
-    for (let i = 0; i < 600; i++) sample(home)
+    // В последнюю секунду перед развилкой проходит весь естественный заход.
+    const { channel, bypass } = patrolPaths()
+    const period = channel.duration + bypass.duration
+    frame(drive, (channel.duration - 1 - (sim.boat.clock % period) + period) % period)
+    for (let i = 0; i < 1100; i++) sample(home)
     assert.equal(sim.mode, 'park')
     for (let i = 0; i < 1200; i++) sample(drive)
     console.log({ width, margin, small, big, gap })
