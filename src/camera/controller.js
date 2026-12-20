@@ -1,7 +1,7 @@
 import { bridge } from '../world/river.ts'
 import { boatView, inCabin, narrowRiverView, riverEye } from './boat.ts'
 import { wheelCamera } from './intro.js'
-import { frameView } from './views.ts'
+import { frameView, maxDriveRadius } from './views.ts'
 import { liftView, ridingView } from './transfer.ts'
 import { site } from '../simulation/prism.ts'
 import { block, relativeZ } from '../world/ring.ts'
@@ -415,7 +415,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
           0.045 * (1 - Math.cos(clock * 0.61)) * (1 - facing) +
           0.058 * facing +
           0.261 * crane
-        const radius = Math.min(43, driveRadius * (1 + 0.19 * facing + 2.55 * crane))
+        const radius = Math.min(maxDriveRadius, driveRadius * (1 + 0.19 * facing + 2.55 * crane))
         const look = new Vector3(
           -1.55 * crane,
           0.94 + raise + 0.24 * facing,

@@ -13,6 +13,8 @@ export type Views = Record<
   string,
   ReturnType<typeof cue> & { local?: boolean; door?: number; metric?: boolean }
 >
+// Тот же предел для прибытия в drive и дальнейшего сопровождения на МКАД.
+export const maxDriveRadius = 43
 export const exterior = {
   drive: cue([0, 0.94, 0], 2.61, 0.062, 9.12, 6.45),
   approach: cue([0, 0.98, 0], 2.96, 0.14, 9.75, 7.1),
@@ -76,5 +78,12 @@ export function frameView(
         (view.width * height) / (span * width),
         view.height / (span * available),
       )
-  return { target, azimuth: view.azimuth, elevation: view.elevation, radius, offset, fov }
+  return {
+    target,
+    azimuth: view.azimuth,
+    elevation: view.elevation,
+    radius: name === 'drive' ? Math.min(maxDriveRadius, radius) : radius,
+    offset,
+    fov,
+  }
 }

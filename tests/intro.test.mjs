@@ -5,6 +5,9 @@ import { vehicleById } from '../src/vehicles/registry.ts'
 import { geometry } from './vehicle.mjs'
 import { wheelCamera, sceneTime } from '../src/camera/intro.js'
 import { frameView } from '../src/camera/views.ts'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { cameraRig } from '../src/camera/controller.js'
+import { traffic } from '../src/simulation/traffic.ts'
 import { cruise } from '../src/simulation/journey.ts'
 
 const near = (a, b, tol = 1e-5) => assert.ok(Math.abs(a - b) < tol, a + ' ≠ ' + b)
@@ -107,3 +110,39 @@ for (const [id, radius, lip, depth, shoulder] of [
     }
   })
 }
+
+test('MAN · у конца отлёта, drive и первого сопровождения одна дистанция', async (t) => {
+  const prev = globalThis.matchMedia
+  globalThis.matchMedia = () => ({ matches: false })
+  t.after(() => {
+    if (prev) globalThis.matchMedia = prev
+    else delete globalThis.matchMedia
+  })
+  const bus = vehicleById.bus
+  const [, car] = await geometry(bus)
+  for (const [width, height] of [
+    [768, 1366],
+    [720, 1280],
+    [320, 844],
+    [390, 844],
+  ]) {
+    const camera = new PerspectiveCamera(35.8, width / height, 0.045, 420)
+    const orbit = new OrbitControls(camera, null)
+    orbit.domElement = new EventTarget()
+    const ctrl = cameraRig(orbit, camera, { width, height }, bus.views, bus.dimensions)
+    const sim = traffic({ bus: car }, 'bus', ctrl, () => {})
+    const request = { id: 'bus', park: false, name: 'drive' }
+    sim.frame(0.45, request, {})
+    ctrl.intro(
+      car.group.getObjectByName('WheelSpin_FR'),
+      { x: width / 2, y: height / 2, diameter: 220, distance: 4.2, shoulder: 0.092, radius: 0.51 },
+      1,
+    )
+    const eye = camera.position.clone()
+    ctrl.focus('drive', true)
+    near(eye.distanceTo(camera.position), 0)
+    sim.frame(1 / 60, request, {})
+    ctrl.frame(1 / 60, sim.road)
+    assert.ok(eye.distanceTo(camera.position) < 0.01)
+  }
+})
