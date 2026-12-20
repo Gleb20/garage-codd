@@ -102,7 +102,7 @@ export function traffic(
       }
       return
     }
-    if (!chasing && road.mode === 'enter' && road.elapsed >= 1) {
+    if (!chasing && road.mode === 'enter' && road.elapsed >= (road.staging ? 1.26 : 1)) {
       camera.focus('merge', false, Math.min(2.15, road.approach - 0.65))
       chasing = true
     }
@@ -256,7 +256,12 @@ export function traffic(
         status(road.mode)
         if (water(current)) camera.focus('drive', false, 1.14)
         else if (cycle) camera.focus('drive', false, 1.25)
-        else camera.focus(parked ? 'depart' : 'approach', false, parked ? 2.36 : 0.88)
+        else
+          camera.focus(
+            parked ? 'depart' : road.staging ? 'nose' : 'approach',
+            false,
+            parked ? 2.36 : road.staging ? 1.04 : 0.88,
+          )
         focused = undefined
       }
     } else {

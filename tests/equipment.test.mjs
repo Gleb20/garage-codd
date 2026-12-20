@@ -168,7 +168,7 @@ test('Выбор детали с дороги на каждом съезде, о
         sim.frame((stop - distance - road.s) / cruise, drive, {})
         sim.frame(0, inspect, active)
         const duration = road.remaining
-        for (let i = 0; i < 400 && road.mode === 'enter'; i++) {
+        for (let i = 0; i < 480 && road.mode === 'enter'; i++) {
           assert.ok(!sim.inspectable && car.closed() && focus !== name)
           sim.frame(Math.min(1 / 30, road.remaining), inspect, active)
         }

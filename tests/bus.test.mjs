@@ -337,13 +337,13 @@ test('MAN · до выезда и обмена мачта складываетс
       () => {},
     )
     const park = { id: 'bus', park: true, name: 'camera' }
-    for (let i = 0; i < 960; i++) sim.frame(1 / 60, park, active)
+    for (let i = 0; i < 1260; i++) sim.frame(1 / 60, park, active)
     assert.equal(sim.mode, 'park')
     assert.ok(!cars.bus.closed())
     assert.equal(views.at(-1), 'camera')
     assert.equal(cars.bus.clips.MastLift.t, cars.bus.clips.MastLift.d)
     const req = { id, park: id !== 'bus', name: id === 'bus' ? 'drive' : 'home' }
-    for (let i = 0; i < 900; i++) {
+    for (let i = 0; i < 1140; i++) {
       sim.frame(1 / 60, req, {})
       if (!i) {
         assert.equal(sim.mode, 'closing')
@@ -389,7 +389,7 @@ test('MAN · гладкость входа, независимая длина д
         const { begin, step, road } = journey(stop - distance)
         for (const entering of [true, false]) {
           const duration = begin(true)
-          if (entering) near(duration - road.approach, 6.9)
+          if (entering) near(duration - road.approach, road.ramp)
           const start = road.travel
           while (road.remaining > 0) {
             assert.equal(road.indicator, entering ? 'right' : 'left')
@@ -407,7 +407,7 @@ test('MAN · гладкость входа, независимая длина д
           near(road.elapsed, duration)
           near(road.x, entering ? 46 : -3.75)
           near(road.s, entering ? stop : stop + 149)
-          near(road.travel - start, 166.96943 + (entering ? distance - 149 : 0), 0.00001)
+          near(road.travel - start, 166.96943 + (entering ? distance - 149 - road.staging : 0), 0.00001)
         }
       }
   }

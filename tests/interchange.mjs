@@ -103,37 +103,52 @@ try {
       await snap(name)
     }
     advance(0, park, { cargo: true })
-    let parked = false
-    const cues = {
-      10: 'front',
-      22: 'sweep',
-      30: 'entry',
-      36: 'ramp-sign',
-      41: 'gore',
-      50: 'curve',
-      60: 'turn',
-      73: 'apron',
-      96: 'stop',
-      142: 'tools',
-    }
-    for (let i = 1; i <= 145; i++) {
+    // После крупного плана снимаем те же участки дороги по метрам от стоянки.
+    const approach = [
+      [124, 'sweep'],
+      [106, 'entry'],
+      [93, 'ramp-sign'],
+      [82, 'gore'],
+      [65, 'curve'],
+      [50, 'turn'],
+      [26, 'apron'],
+      [1, 'stop'],
+    ]
+    const car = vehicles[road.id]
+    const entrySteps = Math.ceil(sim.road.remaining * 10) + 1
+    for (let i = 1; i <= entrySteps && sim.mode !== 'park'; i++) {
       advance(0.1, park, { cargo: true })
-      if (sim.mode === 'park') parked = true
-      if (!parked && !vehicles[road.id].closed()) throw Error('Opened before parking')
-      if (cues[i]) await snap(cues[i])
+      if (sim.mode !== 'park' && !car.closed()) throw Error('Opened before parking')
+      if (i === 10) await snap('front')
+      const { station, s } = sim.road
+      if (station != null && approach.length && station - s <= approach[0][0])
+        await snap(approach.shift()[1])
     }
-    if (!parked || vehicles[road.id].closed()) throw Error('Missing cargo')
-    let i = 0
-    for (let n = 0; n < 150; n++) {
+    if (sim.mode !== 'park' || approach.length) throw Error('Incomplete approach')
+    const station = sim.road.s
+    // После остановки оставляем прежние 4,1 с на полное раскрытие.
+    for (let i = 1; i <= 41; i++) {
+      advance(0.1, park, { cargo: true })
+      if (i === 38) await snap('tools')
+    }
+    if (car.closed() || car.clips.Tray.t !== car.clips.Tray.d) throw Error('Missing cargo')
+    const departure = [
+      [13, 'return24'],
+      [42, 'return38'],
+      [55, 'return47'],
+      [66, 'return54'],
+      [77, 'return60'],
+    ]
+    // На закрытие и посадку до 5 с, затем выезд не длиннее заезда.
+    for (let n = 0; n < 50 + entrySteps; n++) {
       advance(0.1, stop, {})
-      // Для совпадения поз отсчёт ведём с начала движения после посадки.
       if (sim.road.mode === 'leave') {
-        if (!vehicles[road.id].closed()) throw Error('Open hatch on exit')
-        if ([24, 38, 47, 54, 60].includes(i)) await snap('return' + i)
-        i++
+        if (!car.closed()) throw Error('Open hatch on exit')
+        if (departure.length && sim.road.s - station >= departure[0][0])
+          await snap(departure.shift()[1])
       } else if (sim.mode === 'drive') break
     }
-    if (sim.mode !== 'drive') throw Error('No return to road')
+    if (sim.mode !== 'drive' || departure.length) throw Error('No return to road')
     await snap('resumed')
     return frames
   })

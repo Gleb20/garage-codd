@@ -101,9 +101,14 @@ export function coachPath(r: number) {
 const inbound = track(entry)
 const outbound = track(branch)
 const coach = track(coachPath)
-const rampSeconds = 6.9
 
 function point(t: number, { times, lengths }: ReturnType<typeof track>) {
+  // У самой остановки скорость пропорциональна корню расстояния.
+  // Аналитическая парабола исключает ползучий ход в последней ячейке.
+  if (t <= times[22 * resolution]) {
+    const r = (velocity(22) * t) ** 2 / 88
+    return { r, d: r }
+  }
   if (t >= times[samples]) {
     const extra = (t - times[samples]) * cruise
     return { r: reach + extra, d: lengths[samples] + extra }
@@ -119,31 +124,19 @@ function point(t: number, { times, lengths }: ReturnType<typeof track>) {
   return { r: (l + f) / resolution, d: lengths[l] + (lengths[h] - lengths[l]) * f }
 }
 
-// A cinematic time ramp shortens the wait for the next physical exit.
-// Its derivative is 1 at each end. The speedometer shows simulation speed.
-function clock(elapsed: number, duration: number, total: number) {
-  const u = clamp(elapsed / duration)
-  return u * duration + (total - duration) * (u - Math.sin(2 * Math.PI * u) / (2 * Math.PI))
-}
-
-// На подходе выбираем выигрыш времени в основном на прямой. Скорость
-// прокрутки плавно растёт и падает за 0,5 с, на пике не превышает 4,7×.
-// integral — интеграл smoothstep, разность двух таких функций даёт
-// добавку к времени с единичной скоростью по краям подхода.
-function approachClock(elapsed: number, duration: number, total: number) {
-  const rise = 0.5
-  const extra = total - duration
-  const span = Math.max(rise, extra / 3.7)
-  const integral = (t: number) => {
-    const u = clamp(t / rise)
-    return rise * u ** 3 * (1 - 0.5 * u) + Math.max(0, t - rise)
-  }
-  return elapsed + (extra * (integral(elapsed) - integral(elapsed - span))) / span
+// Разметка повторяется через 12 м. На крупном плане подаём готовую
+// обочину, сохраняя фазу пунктира. Оставляем время на перевод камеры.
+// Эта поправка относится только к окружению и не входит в пробег.
+export const revealAt = 1.12
+export function stagingOffset(straight: number) {
+  return Math.max(0, Math.floor((straight - 32) / 36) * 36)
 }
 
 export function roadState(start: number, parked: boolean) {
   return {
     approach: 0,
+    staging: 0,
+    ramp: 0,
     indicator: null as Indicator | null,
     station: parked ? start : null,
     elapsed: 0,
@@ -162,7 +155,6 @@ export function roadState(start: number, parked: boolean) {
 export function journey(start = 47, parked = false) {
   let anchor = start,
     elapsed: number,
-    coast: number,
     lead: number,
     duration: number,
     previous: number
@@ -171,17 +163,19 @@ export function journey(start = 47, parked = false) {
   function begin(longBody = false) {
     const entering = road.mode === 'drive'
     route = longBody ? coach : entering ? inbound : outbound
+    road.staging = 0
+    road.ramp = route.rampTime
     if (entering) {
       anchor = nextStop(road.s)
-      const straight = anchor - reach - road.s
-      const nominal = (anchor - approach - road.s) / cruise
-      lead = Math.min(nominal, 1.82 + nominal * 0.2)
-      coast = route.changeSeconds + straight / cruise
+      const available = anchor - reach - road.s
+      road.staging = stagingOffset(available)
+      const straight = available - road.staging
+      lead = route.changeSeconds + straight / cruise
       previous = route.lengths[samples] + straight
     } else {
       lead = previous = 0
     }
-    duration = rampSeconds + (entering ? lead : route.changeSeconds)
+    duration = route.rampTime + (entering ? lead : route.changeSeconds)
     road.approach = lead
     road.elapsed = 0
     elapsed = road.progress = 0
@@ -200,16 +194,14 @@ export function journey(start = 47, parked = false) {
       road.elapsed = elapsed = Math.min(next, duration)
       const entering = road.mode === 'enter'
       const remaining = duration - elapsed
-      const { rampTime, times } = route
-      let t
-      if (entering && elapsed < lead) t = rampTime + coast - approachClock(elapsed, lead, coast)
-      // После перестроения point продолжает прямую на остаток кадра.
-      else if (!entering && elapsed >= rampSeconds) t = times[samples] + (next - duration)
-      else t = clock(entering ? remaining : elapsed, rampSeconds, rampTime)
+      // Один ход часов для координаты, руления, колёс и спидометра.
+      // При выезде учитывается и остаток кадра уже на прямой.
+      const t = entering ? remaining : next
       const { r, d } = point(t, route)
       const { x, angle, curvature } = route.path(r)
-      if (entering && elapsed >= 0.9) road.station = anchor
-      road.s = anchor + (entering ? -r : r)
+      const revealed = elapsed >= (road.staging ? revealAt : 0.9)
+      if (entering && revealed) road.station = anchor
+      road.s = anchor + (entering ? -r : r) - (revealed ? 0 : road.staging)
       road.x = x
       road.yaw = (entering ? -1 : 1) * angle
       road.turn = -Math.atan(wheelbase * curvature)

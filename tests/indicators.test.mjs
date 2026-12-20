@@ -61,7 +61,7 @@ test('Указатель ведёт манёвр при контррулении
     function follow(park, id) {
       let toggles = 0
       const signs = new Set()
-      for (let i = 0; i < 1500; i++) {
+      for (let i = 0; i < Math.ceil(16 / dt); i++) {
         const car = cars[sim.current],
           prev = car.lit
         const lit = frame(park, id)

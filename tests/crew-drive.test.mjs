@@ -59,7 +59,7 @@ for (const definition of fleet.filter((v) => v.route === 'road')) {
       const dest = park ? 'park' : 'drive'
       let fade = opacity(car),
         middle = false
-      for (let frame = 0; frame < 900; frame++) {
+      for (let frame = 0; frame < 960; frame++) {
         sim.frame(1 / 60, req, {})
         checkPose()
         const value = opacity(car)

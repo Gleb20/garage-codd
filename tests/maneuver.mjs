@@ -127,10 +127,10 @@ async function drive({ id, stops }) {
       } else step(0, req, side)
       step(0.45, req, side)
       if (!park) {
-        step(6.9 - road.elapsed, req, side)
+        step(road.ramp - road.elapsed, req, side)
         check(road.x === 0, 'начало возврата')
       }
-      step((park ? 0.97 : 8.1) - road.elapsed, req, side)
+      step((park ? 0.97 : road.ramp + 1.36) - road.elapsed, req, side)
       check(road.x < -0.5 && road.x > -3.25 && road.speed === 80 / 3.6, 'перестроение')
       if (stop === stops[0]) await capture(side)
       if (park) {

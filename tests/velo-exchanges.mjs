@@ -18,8 +18,10 @@ export async function exchanges(page, models, records, shot) {
     await page.evaluate(
       ({ id, park }) => {
         const req = { id, park, name: park ? 'home' : 'drive' }
-        inspectPoer.advance(0, req, {})
-        for (let i = 0; i < (park ? 30 : 1); i++) inspectPoer.advance(0.5, req, {})
+        const { sim, advance } = inspectPoer
+        advance(0, req, {})
+        const steps = park ? Math.ceil(sim.road.remaining / 0.5) : 1
+        for (let i = 0; i < steps; i++) advance(0.5, req, {})
       },
       { id: first, park },
     )

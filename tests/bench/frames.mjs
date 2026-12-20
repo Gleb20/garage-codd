@@ -153,12 +153,17 @@ export async function frames(page, url, dir, mobile) {
   })
   await shot('entry', { park: true })
   await page.evaluate(() => {
-    for (let i = 0; i < 90; i++) inspectPoer.advance(0.1, cargoRequest, { cargo: true })
+    // В исходной серии после остановки оставалось 4,5 с на раскрытие и подлёт.
+    const steps = Math.ceil(inspectPoer.sim.road.remaining * 10) + 45
+    for (let i = 0; i < steps; i++) inspectPoer.advance(0.1, cargoRequest, { cargo: true })
+    const tray = inspectPoer.vehicles.poer.clips.Tray
+    if (tray.t !== tray.d) throw Error('Лоток не выдвинут')
   })
   await shot('cargo', { park: true, measure: true })
   await page.evaluate(() => {
     for (let i = 0; i < 180; i++)
       inspectPoer.advance(0.1, { id: 'poer', name: 'drive', park: false }, {})
+    if (inspectPoer.sim.mode !== 'drive') throw Error('Не завершён возврат на МКАД')
   })
   for (const id of ['kamaz', 'poer', 'velo', 'kater']) {
     await hit('[data-id=catalog]')

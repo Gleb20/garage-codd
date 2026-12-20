@@ -52,7 +52,7 @@ for (const definition of fleet.filter((v) => v.route === 'road')) {
       const req = { id, park, name: park ? 'home' : 'drive' }
       sim.frame(0, req, {})
       const turns = new Set()
-      for (let i = 0; i < Math.ceil(14 / dt); i++) {
+      for (let i = 0; i < Math.ceil(16 / dt); i++) {
         const previous = sim.road.travel
         sim.frame(dt, req, {})
         if (!park && sim.mode === 'drive')

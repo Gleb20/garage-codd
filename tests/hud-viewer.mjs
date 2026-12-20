@@ -134,7 +134,8 @@ async function run(width, height, insets = {}) {
   await hit(byId('trip'))
   await page.locator('main[data-mode=enter]').waitFor()
   await bounds()
-  await page.locator('main[data-mode=park]').waitFor()
+  // До 15,8 с симуляции до остановки, плюс запас на отрисовку в браузере.
+  await page.locator('main[data-mode=park]').waitFor({ timeout: 24000 })
   await page.locator('[data-hotspot=left]').waitFor()
   await bounds()
   await shot('park')
@@ -177,6 +178,7 @@ async function run(width, height, insets = {}) {
   await hit(byId('trip'))
   await page.locator('main[data-mode=closing]').waitFor()
   await bounds()
+  await page.locator('main[data-mode=leave]').waitFor()
   await page.locator('main[data-mode=drive]').waitFor()
   assert.equal(await page.locator('.equipment-card').count(), 0)
   const tour = page.locator('.tour')

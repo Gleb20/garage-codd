@@ -1,13 +1,12 @@
 import { lane, block, approach, laneLead } from '../src/world/ring.ts'
-import { journey, cruise, branch, entry, coachPath } from '../src/simulation/journey.ts'
+import { journey, cruise, branch, entry, coachPath, revealAt } from '../src/simulation/journey.ts'
 import assert from 'node:assert/strict'
 import { Box3 } from 'three'
 import { geometry } from './vehicle.mjs'
 import { fleet } from '../src/vehicles/registry.ts'
 import { edge } from '../src/world/roadbed.js'
 
-// Sample every approach, including either side of the wrap. A cinematic
-// acceleration on the straight can advance several simulated frames at once.
+// Проверяем физический пробег при подаче секции, включая границу круга.
 let runs = 0,
   fastest = Infinity,
   slowest = 0
@@ -23,8 +22,8 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
         slowest = Math.max(slowest, time)
       }
       while (road.mode !== mode) {
-        assert(++n < 1500)
-        const { yaw, s, x, remaining, travel } = road
+        assert(++n < 2000)
+        const { yaw, s, x, remaining, travel, elapsed } = road
         const d = step(dt)
         if (mode === 'park' && x < 0) assert(road.x - x < dt * 4.5, 'Резкая смена полосы')
         if (mode === 'drive' && road.mode === 'drive') {
@@ -33,12 +32,13 @@ for (const dt of [1 / 120, 1 / 60, 1 / 24, 0.09]) {
           assert(Math.abs(d - dt * cruise) < 1e-8)
           assert(Math.abs(road.travel - travel - dt * cruise) < 1e-8)
         }
-        assert(d >= 0 && d <= dt * cruise * 4.8)
+        assert(d >= 0 && d <= dt * cruise + 1e-8)
         assert(road.speed >= 0 && road.speed <= cruise)
         assert(road.s >= s - 1e-8)
         assert(mode === 'park' ? road.x >= x - 1e-8 : road.x <= x + 1e-8)
         assert(Math.abs(yaw - road.yaw) < dt * 1.6)
-        assert(d + 1e-8 >= Math.hypot(road.s - s, road.x - x) - 0.00002)
+        const offset = elapsed < revealAt && road.elapsed >= revealAt ? road.staging : 0
+        assert(d + 1e-8 >= Math.hypot(road.s - s - offset, road.x - x) - 0.00002)
         if (road.x > 0) {
           stop = road.station
           const r = Math.abs(road.s - stop)

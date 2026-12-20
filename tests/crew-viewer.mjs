@@ -170,5 +170,7 @@ async function capture({ id, night }) {
   advance(0.24, drive, {})
   if (sim.road.mode !== 'leave' || !crew.visible) throw Error(id + ' · старт')
   await snap('ready', aim(-1.75, -0.1, -0.48, 25))
-  for (let i = 0; i < 12; i++) advance(1, drive, {})
+  const steps = Math.ceil(sim.road.remaining)
+  for (let i = 0; i < steps; i++) advance(1, drive, {})
+  if (sim.mode !== 'drive') throw Error(id + ' · незавершённый выезд')
 }

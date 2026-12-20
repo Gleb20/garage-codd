@@ -62,7 +62,7 @@ test('At least one vehicle stays in frame throughout each portrait handover', as
         matrix = new Matrix4()
       const name = park ? 'home' : 'drive'
       const start = { id: primary.id, park, name: startView }
-      for (let i = 0; i < 900; i++) step(start)
+      for (let i = 0; i < 990; i++) step(start)
       assert.equal(orbit.enabled, !cabin)
       for (const id of cabin ? ['moskvich'] : exchanges) {
         const from = sim.current
@@ -191,7 +191,7 @@ test('Уменьшение движения до и во время обмена
   assert.equal(orbit.enabled, true)
   const cabin = { ...stop, name: 'cabin' }
   step(cabin)
-  step(cabin, 14)
+  step(cabin, sim.road.remaining)
   assert.equal(orbit.enabled, false)
   assert.equal(step({ ...stop, id: 'moskvich' }), false)
   assert.equal(orbit.enabled, true)
@@ -211,7 +211,7 @@ for (const [width, height] of [
     const center = new Vector3()
     for (const park of [false, true]) {
       const start = park ? stop : drive
-      for (let i = 0; i < 900; i++) step(start)
+      for (let i = 0; i < 990; i++) step(start)
       for (const id of [
         'moskvich',
         'kamaz',

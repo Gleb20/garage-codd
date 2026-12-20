@@ -96,7 +96,7 @@ test('От прямой до вершины поворота машина наб
   ]) {
     const { road, begin, step } = journey(s)
     const duration = begin()
-    assert.ok(Math.abs(duration - road.approach - 6.9) < 1e-12)
+    assert.ok(Math.abs(duration - road.approach - road.ramp) < 1e-12)
     step(road.approach)
     assert.ok(Math.abs(road.s - (stop - approach)) < 1e-9)
     let heading = 0
@@ -139,26 +139,33 @@ test('Дуга машины совпадает с полотном на стык
   }
 })
 
-test('Ускорение длинного подхода плавно заканчивается до ответвления', () => {
+test('На дальнем подходе смена секции не добавляет оборотов колёсам', () => {
   for (const dt of [1 / 120, 1 / 60, 1 / 30, 1 / 24, 0.09]) {
     const { road, step, begin } = journey(175.001)
     begin()
-    let previous = 1,
-      peak = 1,
-      slowing = false
+    assert.equal(road.staging, 180)
+    let cuts = 0
     while (road.elapsed < road.approach) {
-      const { x, yaw } = road
+      const { x, yaw, s } = road
       const seconds = Math.min(dt, road.approach - road.elapsed)
-      const scale = step(seconds) / (seconds * cruise)
-      peak = Math.max(peak, scale)
-      // Предел производной smoothstep на разгоне и торможении по 0,5 с.
-      assert.ok(Math.abs(scale - previous) <= ((3.7 * 1.5) / 0.5) * dt + 1e-8)
-      if (scale < previous - 1e-8) slowing = true
-      if (slowing) assert.ok(scale <= previous + 1e-8)
+      const distance = step(seconds)
+      assert.ok(Math.abs(distance - seconds * cruise) < 1e-8)
+      const delta = road.s - s
+      if (delta > distance + 1e-8) {
+        assert.ok(Math.abs(delta - distance - 180) < 1e-8)
+        assert.equal(road.x, x)
+        assert.equal(road.station, 540)
+        cuts++
+      }
       assert.ok(road.x - x < 3.75 * dt && Math.abs(road.yaw - yaw) < 0.58 * dt)
       assert.equal(road.speed, cruise)
-      previous = scale
     }
-    assert.ok(Math.abs(peak - 4.7) < 1e-8 && Math.abs(previous - 1) < 1e-8)
+    assert.equal(cuts, 1)
+    while (road.remaining > 0) {
+      const speed = road.speed
+      const t = Math.min(dt, road.remaining)
+      const d = step(t)
+      assert.ok(d <= speed * t + 1e-6 && d >= road.speed * t - 1e-6)
+    }
   }
 })

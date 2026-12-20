@@ -79,7 +79,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     if (afloat && !cutaway && canvas.style) canvas.style.opacity = ''
     const inside = name === 'cabin' || door !== undefined
     const exit = leaving ? cameras[current]?.door : undefined
-    ctrl.enabled = !exchanging && !leaving && !inside && !cutaway
+    ctrl.enabled = name !== 'nose' && !exchanging && !leaving && !inside && !cutaway
     release()
     if (name === 'exchange' || name === 'overtake') pairScale = scale
     const previous = current
@@ -252,7 +252,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         pitch = door === undefined ? -0.372 : -to.elevation
       }
       if (u === 1) {
-        ctrl.enabled = !exchanging && !seated
+        ctrl.enabled = name !== 'nose' && !exchanging && !seated
         driveRadius = radius
         tracking = name === 'merge' || name === 'depart'
         flight = null

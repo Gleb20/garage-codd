@@ -247,10 +247,11 @@ try {
   for (const park of [false, true]) {
     if (park) await hit('trip')
     await page.evaluate((park) => {
-      const { advance } = inspectPoer
+      const { advance, sim } = inspectPoer
       const req = { id: 'poer', park, name: park ? 'home' : 'drive' }
       advance(0, req, {})
-      for (let i = 0; i < 15; i++) advance(1, req, {})
+      const steps = park ? Math.ceil(sim.road.remaining) : 15
+      for (let i = 0; i < steps; i++) advance(1, req, {})
     }, park)
     const phase = park ? 'park' : 'drive'
     await mode(phase, 'poer')

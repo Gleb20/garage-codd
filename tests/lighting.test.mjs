@@ -29,7 +29,7 @@ test('Ночью стоянка засыпает, выезд и смена жд�
   const drive = { id: primary.id, park: false, name: 'drive' }
   assert.equal(lamps.visible, false)
   car.setNight(true)
-  function run(req, active = {}, frames = 1000) {
+  function run(req, active = {}, frames = 1320) {
     let moving
     for (let i = 0; i < frames; i++) {
       moving = sim.frame(1 / 60, req, active)
