@@ -16,6 +16,9 @@ export function pickupRig({ scene, animations }, radius = 0.386) {
     })
     clips[clip.name] = { t: 0, d: clip.duration, tracks }
   }
+  // Через заднюю дверь видны и лоток, и боковые полки.
+  // Обе группы остаются в сцене до фактического закрытия последнего проёма.
+  const inside = ['TrayEquipment', 'EquipmentShelves'].map((name) => scene.getObjectByName(name))
   let moving = false
   const motion = (name, dt, on) => {
     const clip = clips[name]
@@ -44,6 +47,8 @@ export function pickupRig({ scene, animations }, radius = 0.386) {
     motion('Tray', dt, load && open('Tailgate'))
     motion('SideLeft', dt, on.left)
     motion('SideRight', dt, on.right)
+    const exposed = !shut('Hatch') || !shut('SideLeft') || !shut('SideRight')
+    for (const node of inside) node.visible = exposed
     motion('Display', dt, on.display)
     motion('Warning', dt, on.display && clips.Display.t > 0.46)
     motion('Beacons', dt, on.beacon)

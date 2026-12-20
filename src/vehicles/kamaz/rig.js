@@ -58,10 +58,25 @@ export function actionFor(obj) {
   for (let o = obj; o; o = o.parent) if (Object.hasOwn(roles, o.name)) return roles[o.name]
 }
 export function kamazRig(model, chassis) {
-  return equipmentRig(model, chassis, drives, access, {
+  const rig = equipmentRig(model, chassis, drives, access, {
     x: [0.18, 0.38, 0.55],
     y: 3.079,
     z: -2.548,
     halfDepth: 0.143,
   })
+  // Левая укладка Recovery видна и при закрытых люках.
+  const contents = [
+    ['Generator', 'PowerDoor'],
+    ['Compressor', 'AirDoor'],
+    ['Extinguishers', 'RescueDoor'],
+    ['Cables', 'Lockers'],
+  ].map(([name, door]) => ({ part: model.scene.getObjectByName(name), clip: rig.clips[door] }))
+  const advance = rig.step
+  rig.step = (dt, active) => {
+    const changed = advance(dt, active)
+    for (const { part, clip } of contents) part.visible = clip.t > 0
+    return changed
+  }
+  rig.step(0, {})
+  return rig
 }
