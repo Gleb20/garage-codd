@@ -78,6 +78,7 @@ async function fresh(mobile = false, reduced = false, diskCache = false) {
     })
     page = cacheProfile.pages()[0]
   } else page = await browser.newPage(layout)
+  if (reduced) page.on('worker', () => errors.push('Для статичного старта запущен рабочий поток'))
   page.setDefaultTimeout(24000)
   page.on('response', (r) => {
     if (r.url().startsWith(url)) responses.push([r.url().slice(url.length), r.status()])

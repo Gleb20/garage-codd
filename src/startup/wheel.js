@@ -154,7 +154,8 @@ function mountWheel(host, id) {
   // устройствах шейдер рисует в тот же canvas независимо от занятости окна.
   function render() {
     const options = { kind, rim, count, tread, extent, fragment: 'wheel.frag' }
-    if (canvas.transferControlToOffscreen && window.Worker) {
+    // Статичному рисунку не нужен собственный цикл или рабочий поток.
+    if (!clock.reduced && canvas.transferControlToOffscreen && window.Worker) {
       const code =
         [wheelPose, animateWheel, wheelShader, wheelWorker].join('\n') + '\nwheelWorker()'
       const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))
