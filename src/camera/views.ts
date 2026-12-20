@@ -17,7 +17,6 @@ export type Views = Record<
 export const maxDriveRadius = 43
 export const exterior = {
   drive: cue([0, 0.94, 0], 2.61, 0.062, 9.12, 6.45),
-  approach: cue([0, 0.98, 0], 2.96, 0.14, 9.75, 7.1),
   merge: cue([0, 1.24, -1.02], -0.07, 0.165, 13.4, 8.35),
   depart: cue([0, 1.26, -1.19], -0.14, 0.21, 13.8, 8.35),
   return: cue([0, 0.94, 0.06], 2.61, 0.062, 9.12, 6.45),
@@ -52,22 +51,6 @@ export function frameView(
   raise: number,
   opening?: Opening,
 ) {
-  if (name === 'nose') {
-    // Короткий план над передней кромкой. Края дороги и горизонт за кадром.
-    const moto = scale < 1 && raise < -0.22
-    const front = moto ? -0.62 : (scale <= 1 ? -2.04 : -2.35) * scale
-    const span = moto ? 0.145 : 0.27
-    const fov = MathUtils.radToDeg(2 * Math.atan(span * Math.min(1, height / width)))
-    return {
-      target: new Vector3(scale > 2 ? -0.32 : 0, moto ? 1.05 : 1.06 + raise, front),
-      // Для длинного MAN обходим со стороны разделителя, вдали от крон у обочины.
-      azimuth: scale > 2 ? Math.PI : 2.98,
-      elevation: 0.83,
-      radius: moto ? 2 : 2.75 * Math.sqrt(scale),
-      offset: 0,
-      fov,
-    }
-  }
   const portrait = width < height
   const narrow = width < 701 && portrait
   const pair = name === 'exchange' || name === 'overtake'

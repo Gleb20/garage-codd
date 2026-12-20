@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import * as T from 'three'
 import { driveResolution } from './resolution.ts'
+import { gantry } from './gantry.js'
 import { precipitation } from './rain.js'
 import { reflections } from './reflections'
 import { traffic } from '../simulation/traffic.ts'
@@ -94,6 +95,7 @@ export default function Studio({
     const parent = group.current
     const shadow = shadeFloor()
     const mirror = reflections(gl, scene, parent)
+    const portal = gantry(scene, camera)
     const drops = precipitation(scene, camera, roadScene.sections)
     const environment = conditions({ night, rain })
     const light = lighting(gl, scene, parent, sky, fill.current, key.current, roadScene)
@@ -283,6 +285,7 @@ export default function Studio({
       commandRef.current = null
       if (debug) delete window.inspectPoer
       cancelRain()
+      portal.dispose()
       drops.dispose()
       fleet.dispose()
       light.dispose()
@@ -348,6 +351,7 @@ export default function Studio({
         fleet,
         ctrl,
         mirror,
+        portal,
         roadScene,
         setConditions,
         rainFrame,
@@ -471,6 +475,7 @@ export default function Studio({
     const { environment, updateLight } = state.current
     const daylightMoving = environment.light.phase !== Number(environment.target.night)
     const changed = updateLight(dt)
+    state.current.portal.frame(sim.cutOffset, environment.sample)
     if (roadScene.light.headlights || changed) roadScene.lightCars(fleet.vehicles)
     mirror.update(
       sim.road.mode === 'park' && !environment.moving,

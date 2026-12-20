@@ -1,7 +1,7 @@
 import { lapCount, mechanism } from './prism.ts'
 import { voyage } from './voyage.ts'
 import { riverTransfer } from './riverTransfer.ts'
-import { journey, type RoadMode } from './journey.ts'
+import { journey, revealAt, type RoadMode } from './journey.ts'
 import { vehicleById, type VehicleId } from '../vehicles/registry.ts'
 import { cycleJourney, standTime } from './cycle.ts'
 import { transfer, type Motion } from './transfer.ts'
@@ -106,10 +106,6 @@ export function traffic(
         chasing = true
       }
       return
-    }
-    if (!chasing && road.mode === 'enter' && road.elapsed >= (road.staging ? 1.26 : 1)) {
-      camera.focus('merge', false, Math.min(2.15, road.approach - 0.65))
-      chasing = true
     }
     if (!chasing && road.mode === 'leave' && road.remaining < 2.35) {
       camera.focus('return', false, 2.34)
@@ -265,12 +261,9 @@ export function traffic(
         else if (cycle && 'reframe' in road && road.reframe)
           camera.focus('cycleArrival', false, 1.58)
         else if (cycle) camera.focus('drive', false, 1.25)
-        else
-          camera.focus(
-            parked ? 'depart' : road.staging ? 'nose' : 'approach',
-            false,
-            parked ? 2.36 : road.staging ? 1.04 : 0.88,
-          )
+        else if (parked) camera.focus('depart', false, 2.36)
+        // Одна дуга к виду со стороны съезда из текущего ракурса проезда.
+        else camera.focus('merge', false, Math.min(3.41, road.approach - 0.65))
         focused = undefined
       }
     } else {
@@ -290,6 +283,13 @@ export function traffic(
   }
   return {
     prism,
+    // Время относительно фактического переноса окружения. Короткий
+    // подъезд без перестановки и мгновенная смена обходятся без опоры.
+    get cutOffset() {
+      if (camera.reducedMotion) return
+      if (crossing) return crossing.cutOffset
+      if (road.mode === 'enter' && road.staging) return road.elapsed - revealAt
+    },
     get station() {
       return crossing?.destination.road.station ?? road.station
     },

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from 'three'
+import { Group, Matrix4, PerspectiveCamera, Vector3 } from 'three'
+import { ConvexHull } from 'three/addons/math/ConvexHull.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { cameraRig } from '../src/camera/controller.js'
 import { riverTransfer } from '../src/simulation/riverTransfer.ts'
@@ -21,7 +22,7 @@ function stub(v) {
     wheelbase: v.chassis.wheelbase,
   }
 }
-function play(land, width, height, s, boat = stub(vehicleById.kater)) {
+function play(land, width, height, s, boat = stub(vehicleById.kater), phase = 0) {
   const size = { width, height }
   const camera = new PerspectiveCamera(35.8, width / height, 0.045, 420)
   const orbit = new OrbitControls(camera, null)
@@ -29,6 +30,7 @@ function play(land, width, height, s, boat = stub(vehicleById.kater)) {
   orbit.domElement.style = {}
   const ctrl = cameraRig(orbit, camera, size, land.views, land)
   const route = journey(s)
+  if (phase) ctrl.frame(phase, route.road)
   ctrl.exchange(true)
   const crossing = riverTransfer(route, land, boat, true, false, ctrl)
   let time = 0
@@ -88,43 +90,74 @@ test('Съёмка МКАД → река. На настиле подъём, за
   }
 })
 
-test('Передок закрывает кадр со всех сторон при подаче пролёта. Пять настоящих GLB', async (t) => {
+test('До въезда на мост вся машина остаётся в кадре при подаче пролёта · пять GLB', async (t) => {
   normal(t)
-  const ray = new Raycaster()
-  let closest = Infinity,
-    rays = 0
+  const p = new Vector3(),
+    pv = new Matrix4()
   for (const v of road) {
     const [, land] = await geometry(v)
+    const hull = new ConvexHull().setFromObject(land.root)
+    const points = new Set(
+      hull.faces.flatMap((f) => [f.edge, f.edge.next, f.edge.prev].map((e) => e.head().point)),
+    )
     for (const [w, h] of [
       [320, 844],
       [390, 844],
       [1366, 820],
       [2560, 720],
-    ]) {
-      const { step, camera } = play(land, w, h, 176.1)
-      let lastS,
-        switched = 0
-      for (let i = 0; i < 165; i++) {
-        const { origin, time } = step(1 / 60)
-        if (lastS != null && Math.abs(lastS - origin.s) > 3) switched++
-        lastS = origin.s
-        if (Math.abs(time - 2.33) > 0.041) continue
-        for (const x of [-1, -0.5, 0, 0.5, 1])
-          for (const y of [-1, -0.5, 0, 0.5, 1]) {
-            ray.setFromCamera({ x, y }, camera)
-            const hit = ray.intersectObject(land.root, true)[0]
-            assert.ok(
-              hit && hit.distance > 0.45 && hit.distance < 1.46,
-              JSON.stringify({ id: v.id, w, h, x, y, dist: hit?.distance, obj: hit?.object.name }),
-            )
-            closest = Math.min(closest, hit.distance)
-            rays++
+    ])
+      for (const phase of [0, 28]) {
+        const { step, camera, crossing } = play(land, w, h, 176.1, undefined, phase)
+        let lastS,
+          held,
+          switched = 0
+        for (let i = 0; i < 235; i++) {
+          const { origin, time } = step(1 / 60)
+          if (lastS != null && Math.abs(lastS - origin.s) > 3) {
+            switched++
+            assert.ok(crossing.cutOffset >= 0 && crossing.cutOffset < 1 / 60)
           }
+          lastS = origin.s
+          if (held) {
+            assert.ok(camera.position.distanceTo(held.eye) < 1e-6)
+            assert.ok(camera.quaternion.angleTo(held.q) < 1e-6)
+            assert.equal(camera.fov, held.fov)
+          }
+          if (!held && time >= 1.08) {
+            held = { eye: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov }
+            const radius = camera.position.distanceTo(new Vector3(0, v.id === 'moto' ? 1 : 1.4, 0))
+            if (v.id === 'bus') assert.ok(radius >= 20.5 - 1e-6)
+            if (v.id === 'moto') assert.ok(radius >= 7.2 && radius <= 7.8)
+          }
+          pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(
+            land.root.matrixWorld,
+          )
+          let x = 0,
+            y = 0,
+            z = 0
+          for (const vertex of points) {
+            p.copy(vertex).applyMatrix4(pv)
+            x = Math.max(x, Math.abs(p.x))
+            y = Math.max(y, Math.abs(p.y))
+            z = Math.max(z, Math.abs(p.z))
+          }
+          assert.ok(
+            x > 0 && x < 0.96 && y < 0.96 && z < 1,
+            JSON.stringify({ id: v.id, phase, time, w, x, y, z }),
+          )
+        }
+        assert.equal(switched, 1)
       }
-      assert.equal(switched, 1)
-    }
   }
-  console.log({ closest, rays })
+})
+
+test('Без сдвига плиты камера проходит к мосту без опоры', (t) => {
+  normal(t)
+  const { step, crossing } = play(stub(road[0]), 390, 844, 975)
+  for (const dt of [2.28, 0.05, 0.05]) {
+    step(dt)
+    assert.equal(crossing.cutOffset, undefined)
+  }
 })
 
 test('Дуга без скачков ракурса, пересечения настила, портала и фонарей, выход в сопровождение', (t) => {

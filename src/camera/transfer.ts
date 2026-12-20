@@ -38,7 +38,9 @@ export function stationFlight(t: number, car: Road, bike: Road, length: number) 
     const rise = smoothstep(t, 0, 0.45)
     const descend = smoothstep(t, 0.57, 1)
     const arc = (a: number, top: number, b: number) => lerp(lerp(a, top, rise), b, descend)
-    const yaw = arc(start.azimuth, -1.02, -Math.PI + bike.yaw)
+    // За крышей встречаем велосипед вдоль касательной. До выхода на
+    // прямую не повторяем поворот руля на дальней дуге велодорожки.
+    const yaw = lerp(start.azimuth, -Math.PI + bike.yaw, MathUtils.smootherstep(t, 0.42, 0.92))
     const radius = arc(
       start.radius * Math.cos(start.elevation),
       17,
@@ -60,11 +62,23 @@ export function stationFlight(t: number, car: Road, bike: Road, length: number) 
 // Выходим на ось велодорожки до подъёма выше консольных светильников.
 const cycleAngle = Math.PI
 export function liftView(size: Size, length: number, cycle: boolean) {
+  const moto = !cycle && length < 3
+  const bus = length > 12
   const shot = cycle
     ? cue([0, 0.9, 0], cycleAngle, 0.31, 5.2, 2.5)
-    : cue([0, 1.4, 0], -2.98, 0.17, Math.max(12, length + 4), 7.3)
+    : moto
+      ? cue([0, 1, 0], -2.98, 0.17, 7.5, 2.85)
+      : cue([0, 1.4, 0], bus ? -3.08 : -2.98, 0.17, Math.max(12, length + 4), 7.3)
   const view = frameView('lift', { lift: shot }, size, 1, 0)
-  return cycle ? closer(view, 3.55) : view
+  if (cycle) return closer(view, 3.55)
+  // У длинного кузова при взгляде вдоль дороги ближние зеркала
+  // заметно шире проекции на плоскости цели.
+  if (bus) view.radius = Math.max(20.5, view.radius)
+  if (moto) {
+    view.radius = Math.max(shot.radius, view.radius)
+    return closer(view, shot.radius)
+  }
+  return view
 }
 
 export function flightPlan(source: Road, toCycle: boolean) {

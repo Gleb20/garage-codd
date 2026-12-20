@@ -60,10 +60,16 @@ export function boatView(
 export function riverEye(eye: Vector3, x: number, z: number, orbit = false) {
   x += eye.x
   const local = z + eye.z
+  // За 20 м плавно подводим исходную орбиту под балки. Последние
+  // пять метров до края и весь пролёт остаются под жёстким потолком.
+  if (orbit && eye.y > -2.14) {
+    const clearance = Math.max(bridge.minX - x, x - bridge.maxX)
+    eye.y = MathUtils.lerp(-2.14, eye.y, MathUtils.smoothstep(clearance, 5, 25))
+  }
+  if (local > 9.6 && x > 37 && x < 59)
+    eye.y = Math.max(eye.y, -4.55 + 5 * MathUtils.smoothstep(local, 14, 22))
+  // Проверяем берег на высоте этого же кадра, включая спуск под мост.
   const safe = bankWidth(x, Math.sign(local)) - 1.55
   const off = Math.max(0, Math.abs(local) - safe) * Math.sign(local)
   eye.z -= off * (1 - MathUtils.smoothstep(eye.y, -1.7, 0.3))
-  if (orbit && x > bridge.minX - 5 && x < bridge.maxX + 5) eye.y = Math.min(eye.y, -2.14)
-  if (local > 9.6 && x > 37 && x < 59)
-    eye.y = Math.max(eye.y, -4.55 + 5 * MathUtils.smoothstep(local, 14, 22))
 }

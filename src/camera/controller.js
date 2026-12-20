@@ -17,6 +17,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   const startupRoad = roadState(0, false)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let sightBlend = 1,
+    fitBlend = 1,
     vehicleHeight = 2.26,
     driveRadius = 9,
     tracking = false,
@@ -95,6 +96,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     ctrl.update()
   }
   function focus(name, instant = false, seconds) {
+    const fromGesture = manual || held || !!joining
     const previousBlend = sightBlend
     const horizontal = camera.view?.offsetX / camera.view?.fullWidth || 0
     restoreField()
@@ -108,7 +110,6 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       name === 'lift' ||
       name === 'exchange' ||
       name === 'overtake' ||
-      name === 'nose' ||
       name === 'cabin' ||
       cameras[name]?.door !== undefined
     if (unobstructed || seated) {
@@ -127,7 +128,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     const inside = name === 'cabin' || door !== undefined
     const exit = leaving ? cameras[current]?.door : undefined
     const arrival = cycle && name === 'cycleArrival'
-    ctrl.enabled = name !== 'nose' && !exchanging && !leaving && !inside && !cutaway && !arrival
+    ctrl.enabled = !exchanging && !leaving && !inside && !cutaway && !arrival
     release()
     if (name === 'exchange' || name === 'overtake') pairScale = scale
     const previous = current
@@ -225,6 +226,8 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       const { radius, fov, offset, target: end } = to
       const u = Math.min(time / duration, 1),
         t = u * u * u * (10 + u * (6 * u - 15))
+      // Начало перехода из ручного зума сохраняет показанный крупный план.
+      fitBlend = fromGesture ? MathUtils.smootherstep(u, 0, 0.65) : 1
       sightBlend = unobstructed ? 0 : MathUtils.lerp(previousBlend, 1, t)
       const arc = Math.sin(t * Math.PI) * (moving ? 1 : Math.min(1, Math.abs(az) * 0.65))
       const phi =
@@ -313,7 +316,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         pitch = door === undefined ? -0.372 : -to.elevation
       }
       if (u === 1) {
-        ctrl.enabled = name !== 'nose' && !exchanging && !seated && !arrival
+        ctrl.enabled = !exchanging && !seated && !arrival
         driveRadius = radius
         if (arrival) arrivalView = to
         tracking = name === 'merge' || name === 'depart'
@@ -397,12 +400,24 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   }
 
   function constrain(road) {
-    if (afloat && road && !wheelhouseEye) {
-      riverEye(camera.position, road.x, bridge.s - road.s, true)
-      camera.lookAt(ctrl.target)
+    if (afloat && road && !wheelhouseEye) sight.applyRiver(ctrl.target, road)
+    if (!road || cycle || afloat || seated || (leavingCabin && flight)) return
+    if (sightBlend) sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend)
+    if ((current === 'merge' && (flight || tracking)) || (current === 'lift' && exchanging)) {
+      // При выходе из бокового плана и перестроении ближний свес MAN
+      // уходит за край портрета. Вписываем его после обхода препятствий,
+      // сохраняя сдвиг исходного кадра и не меняя радиус орбиты.
+      const { left, right } = profile.bounds(camera, road.yaw)
+      const offset = (2 * camera.view.offsetX) / camera.view.fullWidth
+      const half = Math.max(-left / (1 - offset), right / (1 + offset))
+      const overflow = half / (camera.aspect * tangent(camera.fov)) - 0.9
+      if (overflow > 0) {
+        const extra = overflow < 0.1 ? 5 * overflow ** 2 : overflow - 0.05
+        originalField = camera.fov
+        camera.fov = MathUtils.lerp(camera.fov, field(camera.fov, 1 + extra / 0.95), fitBlend)
+      }
+      camera.updateProjectionMatrix()
     }
-    if (road && !cycle && !afloat && !seated && sightBlend && !(leavingCabin && flight))
-      sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend)
   }
 
   function cinema(dt, road, shownAngle, shownField) {
@@ -414,7 +429,12 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       dt = idle - idleSeconds
       const pose = orient()
       entering = period
-      clock = profile.phase(shownAngle - yaw, base, size.width / size.height, road)
+      clock = profile.phase(
+        (afloat ? pose.theta : shownAngle) - yaw,
+        base,
+        size.width / size.height,
+        road,
+      )
       joining = {
         pose,
         fov: camera.fov,

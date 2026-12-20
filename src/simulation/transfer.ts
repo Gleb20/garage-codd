@@ -34,30 +34,22 @@ export function transfer(
   const bike = toCycle ? destination.road : motion.road
   const length = toCycle ? car.length : next.length
   const view = parked ? 'home' : 'drive'
-  if (!instant) camera.focus(ramp ? 'nose' : 'lift', false, ramp ? 1.04 : 1.28)
+  if (!instant) camera.focus('lift', false, ramp ? 1.04 : 1.28)
   next.showCrew?.(parked ? 0 : 1)
   next.support?.(parked ? 0 : 1)
   let heading = bike.yaw
   let time = 0,
     landing = false,
-    exitStarted = false,
-    widened = false
+    exitStarted = false
 
   function step(dt: number) {
     const instant = camera.reducedMotion
     time = instant ? end : Math.min(end, time + dt)
-    if (ramp && !instant) {
-      if (!exitStarted && time >= revealAt) {
-        // Пока в кадре только передняя кромка, подаём к ней постоянную станцию.
-        // Тот же одометр и та же подвеска, привязка не входит в ход колёс.
-        highway.s = cycleStation.s - approach - laneLead
-        motion.begin(longBody)
-        exitStarted = true
-      }
-      if (!widened && time >= 1.3) {
-        camera.focus('lift', false, 1.5)
-        widened = true
-      }
+    if (ramp && !instant && !exitStarted && time >= revealAt) {
+      // За опорой подаём постоянную станцию. Привязка не входит в ход колёс.
+      highway.s = cycleStation.s - approach - laneLead
+      motion.begin(longBody)
+      exitStarted = true
     }
     const road = destination.road
     const delta = destination.step(instant ? 0 : dt, next.wheelbase)
@@ -96,6 +88,10 @@ export function transfer(
   return {
     destination,
     step,
+    // begin обнуляет road.elapsed. Обе стороны стыка отсчитываем от начала обмена.
+    get cutOffset() {
+      return ramp ? time - revealAt : undefined
+    },
     get landing() {
       return landing
     },

@@ -130,6 +130,9 @@ export function riverTransfer(
   return {
     destination,
     step,
+    get cutOffset() {
+      return pass?.cut === undefined ? undefined : time - pass.cut
+    },
     get landing() {
       return landing
     },

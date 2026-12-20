@@ -10,34 +10,21 @@ type Road = ReturnType<typeof roadState>
 type Size = { width: number; height: number }
 const { lerp, smootherstep: ease } = MathUtils
 
-// Высота и вынос носа относительно корня GLB, полуширина и полувысота
-// непрозрачного участка. Мотоцикл берём по маске фары, выше колеса.
-const front = {
-  poer: [0.89, 2.4, 0.47, 0.22],
-  moskvich: [0.71, 2.18, 0.39, 0.18],
-  kamaz: [1.32, 3.67, 0.66, 0.32],
-  bus: [0.92, 7.24, 0.63, 0.26],
-  moto: [0.955, 0.67, 0.1, 0.068],
-}
-
 const entryS = bridge.s - bridge.span / 2
 const emergence = 3.36
 
-export function bridgeFlight(land: Vehicle & { definition?: { id: string } }, start: number) {
+export function bridgeFlight(land: Vehicle, start: number) {
   // На восточном курсе после развилки судно идёт прямо до X=50.
   const { channel, bypass } = patrolPaths()
   const split = bypass.at(0)
   const exitClock = channel.duration + (bridge.maxX - split.x) / split.speed
-  const cue = front[land.definition?.id as keyof typeof front] ?? front.poer
   const lead = 1.04
-  // Плиту и обе обочины подаём за крупным планом целиком. Сохраняем
+  // Плиту и обе обочины подаём за проходящей опорой. Сохраняем
   // фазу дорожного пунктира. Пробег, колёса и логический s не меняются.
   const shift = Math.round((entryS - start - 4.26 * cruise) / 12) * 12
   const entry = (entryS - start - shift) / cruise
   const span = entry + 6.65 - lead
-  const close = lead + 1.16
-  const cut = close + 0.13
-  const open = cut + 0.13
+  const cut = 2.33
 
   function step(time: number, ground: Road, water: Road, boat: Vehicle) {
     const s = ground.s + (time < cut ? 0 : shift)
@@ -58,21 +45,11 @@ export function bridgeFlight(land: Vehicle & { definition?: { id: string } }, st
 
     function frame(size: Size) {
       const a = liftView(size, land.length, false)
-      if (t < 0) {
-        const [y, nose, width, height] = cue
-        const k = ease(time, lead, close) * (1 - ease(time, open, open + 1.33))
-        const aim = a.target.clone().lerp(new Vector3(0, y, -nose), k)
+      if (t <= 0) {
         const eye = new Vector3()
           .setFromSphericalCoords(a.radius, Math.PI / 2 - a.elevation, a.azimuth)
           .add(a.target)
-        const gap = -eye.z - nose
-        const near = 0.85
-        const d = gap * (near / gap) ** k
-        eye.lerp(new Vector3(0, y + 0.04, -nose - near), (gap - d) / (gap - near))
-        const fov = MathUtils.radToDeg(
-          2 * Math.atan(Math.min(height, (width * size.height) / size.width) / near),
-        )
-        return { eye, aim, fov: lerp(a.fov, fov, k), shift: a.offset * (1 - k) }
+        return { eye, aim: a.target, fov: a.fov, shift: a.offset }
       }
       const b = boatView('drive', boat.views, size, water.yaw, undefined, water.x)
       const rise = ease(t, 0, 1.44)
@@ -117,5 +94,11 @@ export function bridgeFlight(land: Vehicle & { definition?: { id: string } }, st
     }
     return { origin, s, frame }
   }
-  return { lead, span, startClock: exitClock - entry - emergence, step }
+  return {
+    lead,
+    span,
+    cut: shift ? cut : undefined,
+    startClock: exitClock - entry - emergence,
+    step,
+  }
 }

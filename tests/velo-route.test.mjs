@@ -234,6 +234,53 @@ for (const id of ['poer', 'moskvich', 'kamaz', 'bus', 'moto'])
     near(sim.road.speed, 6)
   })
 
+test('Одна дуга к велосипеду с передачей вдоль касательной', (t) => {
+  const { frame, camera, orbit } = setup(t, 320, 'bus')
+  const velo = target('velo')
+  const delta = new Vector3()
+  let previous,
+    turn = 0
+  for (let i = 1; i <= 602; i++) {
+    frame(velo)
+    if (i < 65) continue
+    delta.subVectors(camera.position, orbit.target)
+    const yaw = Math.atan2(delta.x, delta.z)
+    if (previous !== undefined) {
+      const angle = yaw - previous
+      const step = Math.atan2(Math.sin(angle), Math.cos(angle))
+      assert.ok(step < 1e-7 && step > -0.003)
+      turn += Math.abs(step)
+    }
+    previous = yaw
+  }
+  near(turn, Math.PI - 3.08)
+})
+
+test('У съезда и велосипеда опора следует за перестановкой даже при сбросе часов дороги', (t) => {
+  for (const id of ['poer', 'velo']) {
+    const { frame, sim, pref, cars } = setup(t, 390)
+    const request = target(id, id === 'poer')
+    frame(request, 0)
+    const initial = sim.road.s
+    for (const dt of [0.97, 0.09, 0.05, 0.02, 0, 0.08]) {
+      frame(request, dt)
+      const now = cars.poer.rolled / cruise
+      near(sim.cutOffset, now - 1.12)
+      assert.equal(Math.abs(sim.road.s - initial - cars.poer.rolled) > 1, now >= 1.12)
+      near(sim.road.speed, cruise)
+    }
+    pref.matches = true
+    frame(request, 0)
+    assert.equal(sim.cutOffset, undefined)
+  }
+  const short = setup(t, 390)
+  short.sim.road.s = 170
+  short.frame(target('poer', true), 0)
+  short.frame(target('poer', true), 1.12)
+  assert.equal(short.sim.road.staging, 0)
+  assert.equal(short.sim.cutOffset, undefined)
+})
+
 test('Подготовка велосипеда ждёт загрузки и закрытия. При сокращении движения перелёт заканчивается сразу', (t) => {
   const { sim, frame, orbit, cars, pref } = setup(t, 390)
   const park = target('poer', true)

@@ -6,6 +6,8 @@ import { ConvexHull } from 'three/addons/math/ConvexHull.js'
 import { fleet, vehicleById } from '../src/vehicles/registry.ts'
 import { cameraRig } from '../src/camera/controller.js'
 import { roadState } from '../src/simulation/journey.ts'
+import { patrolJourney } from '../src/simulation/patrol.ts'
+import { bridge, bankWidth } from '../src/world/river.ts'
 import { geometry } from './vehicle.mjs'
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -224,5 +226,60 @@ test('MAN · подхват у обочины и из крупного план�
       assert.ok(delta >= -1e-6 && delta < 0.01, 'угол ' + [phase, i, delta])
       assert.ok(Math.abs(camera.fov - field) < 2.5, 'обзор ' + [phase, i, field, camera.fov])
     }
+  }
+})
+
+test('Катер · высокая ручная орбита плавно проходит под мостом и стыкуется с возвратом', (t) => {
+  const { road, frame, input, camera } = setup(t, vehicleById.kater, 390, 844)
+  const route = patrolJourney(false)
+  function move(dt) {
+    const { x, s, heading, speed } = route.step(dt)
+    Object.assign(road, { x, s, yaw: -Math.PI / 2 - heading, speed })
+    frame(dt)
+  }
+  move(20)
+  input(-Math.PI / 4, 1.3)
+  const start = camera.position.clone()
+  assert.ok(start.y > 7)
+  let peak = 0
+  for (let i = 0; i < 120; i++) {
+    const prev = camera.position.clone()
+    move(0.1)
+    peak = Math.max(peak, prev.distanceTo(camera.position))
+    if (i === 100) {
+      // На подходе к пролёту шаг с нулевым временем не должен
+      // повторно ограничивать уже показанную орбиту.
+      const here = camera.position.clone()
+      assert.ok(here.y < start.y && here.y > -2.14)
+      for (let j = 0; j < 20; j++) frame(0)
+      near(here.distanceTo(camera.position), 0)
+    }
+  }
+  assert.ok(peak < 0.65, 'шаг за 100 мс ' + peak)
+  const last = camera.position.clone()
+  near(last.y, -2.14)
+  const x = road.x + last.x
+  const z = bridge.s - road.s + last.z
+  assert.ok(Math.abs(z) <= bankWidth(x, Math.sign(z)) - 1.55 + 1e-8)
+  const rotation = camera.quaternion.clone()
+  move(0.001)
+  assert.ok(last.distanceTo(camera.position) < 0.01)
+  assert.ok(rotation.angleTo(camera.quaternion) < 0.002)
+})
+
+test('MAN · выход из ручного зума к съезду и общему плану начинается без скачка', (t) => {
+  for (const name of ['merge', 'lift']) {
+    const { frame, input, camera, rig } = setup(t, vehicleById.bus, 320, 844)
+    frame(6)
+    input(0.4, 0.35)
+    const eye = camera.position.clone()
+    const fov = camera.fov
+    if (name === 'lift') rig.exchange(true)
+    rig.focus(name, false, 1.04)
+    frame(0)
+    near(fov, camera.fov)
+    near(eye.distanceTo(camera.position), 0)
+    frame(1 / 60)
+    assert.ok(Math.abs(fov - camera.fov) < 1)
   }
 })

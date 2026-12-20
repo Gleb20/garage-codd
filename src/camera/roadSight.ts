@@ -1,4 +1,6 @@
 import { MathUtils, Spherical, Vector3, type PerspectiveCamera } from 'three'
+import { riverEye } from './boat.ts'
+import { bridge } from '../world/river.ts'
 import type { frameView } from './views.ts'
 import { branch, type roadState } from '../simulation/journey.ts'
 
@@ -107,6 +109,18 @@ export function roadSight(camera: PerspectiveCamera) {
     camera.updateProjectionMatrix()
     fov = 0
   }
+  // На воде ограничение тоже действует на один кадр. При освобождении
+  // прохода возвращается заданная жестом орбита вместе с её высотой.
+  function applyRiver(target: Vector3, road: Road) {
+    anchor.copy(target)
+    nominal.copy(camera.position)
+    riverEye(adjusted.copy(nominal), road.x, bridge.s - road.s, true)
+    if (!adjusted.equals(nominal)) {
+      fov = camera.fov
+      camera.position.copy(adjusted)
+    }
+    camera.lookAt(target)
+  }
   function apply(target: Vector3, road: Road, length: number, height: number, mix: number) {
     anchor.copy(target)
     nominal.copy(camera.position)
@@ -147,5 +161,5 @@ export function roadSight(camera: PerspectiveCamera) {
     view.azimuth = orbit.theta
     view.elevation = Math.PI / 2 - orbit.phi
   }
-  return { apply, restore, release, intro }
+  return { apply, applyRiver, restore, release, intro }
 }

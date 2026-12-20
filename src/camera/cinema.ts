@@ -220,7 +220,7 @@ export function cinemaProfile(views: Views) {
     return { azimuth: theta, radius, elevation: Math.asin(lift / radius) }
   }
   const point = new Vector3()
-  function frame(camera: PerspectiveCamera, heading: number) {
+  function bounds(camera: PerspectiveCamera, heading: number) {
     // Крайние лучи считаем после обхода препятствий. Учитываем реальную
     // глубину ближнего угла и перспективу, включая поворот корпуса.
     const sin = Math.sin(heading),
@@ -237,6 +237,10 @@ export function cinemaProfile(views: Views) {
       right = Math.max(right, h)
       vertical = Math.max(vertical, Math.abs(point.y / depth))
     }
+    return { left, right, vertical }
+  }
+  function frame(camera: PerspectiveCamera, heading: number) {
+    const { left, right, vertical } = bounds(camera, heading)
     // На оси длинного кузова смена ближнего угла не должна вызывать
     // резкое приближение. Сохраняем часть ширины общего плана.
     const half = (right - left) * 0.5
@@ -245,5 +249,5 @@ export function cinemaProfile(views: Views) {
     const tan = (horizontal ** 8 + (vertical / 0.8) ** 8) ** (1 / 8)
     return { tan, shiftX: (left + right) / (4 * tan * camera.aspect) }
   }
-  return { phase, shot, frame, orbitAngle }
+  return { phase, shot, frame, bounds, orbitAngle }
 }
