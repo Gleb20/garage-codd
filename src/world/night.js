@@ -180,7 +180,13 @@ export function streetLights() {
 // вдоль Z относительно камеры. За пределами обмена второй луч выключен.
 export function pavementLights() {
   const beams = [new T.Vector4(0, 0, 0, 0), new T.Vector4(0, 0, 0, 0)]
+  // Маневрирует одна машина. Передаём ось кузова +Z на плоскости дороги
+  // и знак борта. Нулевой знак выключает оба отсвета.
+  const signalAxis = new T.Vector3()
+  const signalLights = [new T.Vector3(), new T.Vector3()]
   const uniforms = {
+    signalAxis: { value: signalAxis },
+    signalLights: { value: signalLights },
     lampsPower: { value: 0 },
     shadowFade: { value: 0 },
     wet: { value: 0 },
@@ -191,6 +197,7 @@ export function pavementLights() {
   }
   function update(cars) {
     let count = 0
+    signalAxis.z = 0
     for (const id in cars) {
       const { root, width, length } = cars[id]
       const route = cars[id].definition?.route
@@ -199,6 +206,16 @@ export function pavementLights() {
       beams[count].set(Math.cos(yaw), Math.sin(yaw), root.position.z, length * 0.5)
       uniforms.spread.value.setComponent(count, width * 0.32)
       uniforms.lateral.value.setComponent(count, root.position.x)
+      const signals = cars[id].signalLamps
+      if (uniforms.headlights.value && signals) {
+        // Берём те же рассеиватели, которые видны в этом кадре. Матрицы
+        // учитывают и сдвиг при перелёте, и наклон рамы мотоцикла.
+        for (const { lamp, side, end } of signals) {
+          if (!lamp.visible) continue
+          signalAxis.set(beams[count].y, beams[count].x, side === 'right' ? 1 : -1)
+          lamp.getWorldPosition(signalLights[end === 'front' ? 0 : 1])
+        }
+      }
       count++
     }
     if (!count) beams[0].w = 0
@@ -210,6 +227,19 @@ export function pavementLights() {
 export const beamShader = `
 uniform float lampsPower, shadowFade, headlights;
 uniform vec4 beams[2];
+uniform vec3 signalLights[2], signalAxis;
+vec2 signalLocal(vec2 delta, float endSign) {
+  return vec2(dot(delta,vec2(signalAxis.y,-signalAxis.x))*signalAxis.z,
+              dot(delta,signalAxis.xy)*endSign);
+}
+float signalSpill(vec2 delta, float endSign) {
+  if(dot(delta,delta)>9.) return 0.;
+  vec2 p=signalLocal(delta,endSign);
+  // Короткое пятно у угла кузова с мягким обрезом под бампером.
+  vec2 d=(p-vec2(.29,.46))*vec2(1.68,1.26);
+  return exp(-dot(d,d))*smoothstep(-.43,.34,p.y+.68*p.x)
+          *smoothstep(-.58,.04,p.x);
+}
 uniform vec2 spread, lateral;
 uniform sampler2D pools;
 uniform vec2 services;

@@ -44,6 +44,26 @@ export const poer = {
       tilt: 0,
     },
   },
+  // Узкие дневные секции на стёклах фар и задних фонарей.
+  // Ночью свет даёт штатный клип Headlights.
+  runningLights: {
+    front: {
+      left: [-0.607, 1.014, -2.29],
+      right: [0.607, 1.014, -2.29],
+      width: 0.145,
+      height: 0.066,
+      outward: 0.49,
+      tilt: 0.31,
+    },
+    rear: {
+      left: [-0.739, 1.144, 2.682],
+      right: [0.739, 1.144, 2.682],
+      width: 0.104,
+      height: 0.134,
+      outward: 0.18,
+      tilt: 0.14,
+    },
+  },
   createRig: createPatrol,
   reflections: true,
   points: {

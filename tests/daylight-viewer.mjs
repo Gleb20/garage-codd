@@ -166,7 +166,9 @@ async function check(mobile) {
       return (
         lamp.visible &&
         lens.visible &&
-        lens.material.uniforms.power.value === environment.light.headlights &&
+        lens.material.uniforms.power.value === 0.94 + 0.06 * environment.light.headlights &&
+        vehicles.poer.root.getObjectByName('Running_front_left').material.uniforms.power.value ===
+          0.94 * (1 - environment.light.headlights) &&
         Object.values(vehicles).every((v) => v.root.visible)
       )
     }),

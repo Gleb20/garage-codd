@@ -177,7 +177,9 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
     const movingFrame = car.riderFrame ?? floor.root
     const lamps = definition.indicators && turnSignals(movingFrame, definition.indicators)
     if (lamps) undo.push(lamps.dispose)
-    const running = definition.runningLights && runningLights(movingFrame, definition.runningLights)
+    const headlamps = group.getObjectByName('HeadlightsOn')
+    const running =
+      definition.runningLights && runningLights(movingFrame, definition.runningLights, !!headlamps)
     if (running) undo.push(running.dispose)
     const seat = definition.seats.driver
     const wheel = group.getObjectByName('SteeringWheel')
@@ -193,7 +195,7 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
     const panels = new Map()
     const lenses = new Map()
     const halos = new Map()
-    group.getObjectByName('HeadlightsOn')?.traverse(({ material: m }) => {
+    headlamps?.traverse(({ material: m }) => {
       if (m?.isSpriteMaterial) halos.set(m, m.opacity)
       // Клип STEP сразу раскрывает геометрию целиком. Вместе с накалом
       // проявляем и саму накладку, иначе её белая основа видна с первого кадра.
@@ -219,8 +221,8 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
         panels.set(m, m.emissiveIntensity)
     })
     function illuminate({ headlights, instruments, dusk, cover = 0 }) {
-      if (running) running.setNight(headlights)
-      else car.setNight?.(headlights, instruments)
+      running?.setNight(headlights)
+      car.setNight?.(headlights, instruments)
       for (const [m, power] of panels) m.emissiveIntensity = power * (0.52 + 0.48 * instruments)
       for (const [m, opacity] of halos) m.opacity = opacity * headlights
       for (const [m, power] of lenses) {
@@ -242,6 +244,7 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
       root: floor.root,
       project: bindHotspots(group, definition.points),
       indicate: lamps?.indicate,
+      signalLamps: lamps?.lenses,
       illuminate,
       showCrew:
         driver &&

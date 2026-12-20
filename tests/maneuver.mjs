@@ -50,11 +50,11 @@ async function drive({ id, stops }) {
   const headlights = car.group.getObjectByName('HeadlightsOn')
   const lenses = frame.children.filter((o) => o.name.startsWith('Running_'))
   if (headlights) check(headlights.visible === roadScene.night, 'фары Poer')
-  else
-    check(
-      lenses.length === 4 && lenses.every((l) => l.visible === roadScene.night),
-      'фары и габариты',
-    )
+  const showLenses = !headlights || !roadScene.night
+  check(
+    lenses.length === 4 && lenses.every((l) => l.visible === showLenses),
+    'дневные габариты и ночной свет',
+  )
 
   async function capture(side) {
     const view = camera.clone()
@@ -91,7 +91,7 @@ async function drive({ id, stops }) {
       const [r, g, b] = rgba
       check(r > 230 && g > 125 && g < 215 && b < 85, lamp.name + ' RGB ' + rgba)
       pixels.push({ name: lamp.name, r, g, b })
-      if (roadScene.night) {
+      if (showLenses) {
         for (const target of lenses.filter((o) => o.name.endsWith(side) && o.position.z * z > 0)) {
           const rgb = sample(target)
           const [red, green, blue] = rgb
@@ -147,6 +147,6 @@ async function drive({ id, stops }) {
     }
   }
   check(pixels.length === 4, 'видимость четырёх рассеивателей')
-  if (roadScene.night && !headlights) check(running.length === 4, 'видимость фар и габаритов')
+  if (showLenses) check(running.length === 4, 'видимость фар и габаритов')
   return { id, stops, pixels, running }
 }

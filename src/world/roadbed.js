@@ -322,6 +322,10 @@ export function roadbed(m, diff, normal, arm, owned) {
             spill += headlights * lamps(p-vec2(lateral.x,0.),beams[0],spread.x);
             if(beams[1].w>0.) spill += headlights * lamps(p-vec2(lateral.y,0.),beams[1],spread.y);
           }
+          if(signalAxis.z!=0.) {
+            float turn=signalSpill(p-signalLights[0].xz,-1.)+signalSpill(p-signalLights[1].xz,1.);
+            spill+=headlights*mask.a*vec3(2.42,.61,.012)*turn;
+          }
           totalEmissiveRadiance += diffuseColor.rgb * spill;
         }
       `,

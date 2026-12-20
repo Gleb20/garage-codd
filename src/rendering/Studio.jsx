@@ -471,7 +471,7 @@ export default function Studio({
     const { environment, updateLight } = state.current
     const daylightMoving = environment.light.phase !== Number(environment.target.night)
     const changed = updateLight(dt)
-    if (roadScene.light.headlights) roadScene.lightCars(fleet.vehicles)
+    if (roadScene.light.headlights || changed) roadScene.lightCars(fleet.vehicles)
     mirror.update(
       sim.road.mode === 'park' && !environment.moving,
       (movie && (!environment.moving || dt > 0.15)) ||

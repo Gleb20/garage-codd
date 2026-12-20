@@ -7,10 +7,20 @@ export function turnSignals(root: Group, anchors: LampLayout) {
   return lenses(root, anchors, true)
 }
 
-export function runningLights(root: Group, anchors: LampLayout) {
+export function runningLights(root: Group, anchors: LampLayout, separateHeadlights = false) {
   const lamps = lenses(root, anchors, false)
   return {
-    setNight: (on: boolean | number) => lamps.indicate(on ? 'both' : null, Number(on)),
+    setNight(on: boolean | number) {
+      // Днём светится узкая секция. У Poer при закате её заменяет клип из GLB.
+      const night = Number(on)
+      const fill = separateHeadlights ? 0 : night
+      const power = separateHeadlights ? 0.94 * (1 - night) : 0.94 + 0.06 * night
+      lamps.indicate(power ? 'both' : null, power)
+      for (const { lamp, end } of lamps.lenses) {
+        const { width, height } = anchors[end]
+        lamp.scale.set(width * (0.78 + 0.22 * fill), height * (0.53 + 0.47 * fill), 1)
+      }
+    },
     dispose: lamps.dispose,
   }
 }
@@ -49,7 +59,7 @@ function lenses(root: Group, anchors: LampLayout, blink: boolean) {
   })
   const tail = blink ? material : material.clone()
   if (!blink) tail.uniforms.rear.value = 1
-  const lamps: { lamp: Mesh; side: Indicator }[] = []
+  const lamps: { lamp: Mesh; side: Indicator; end: keyof LampLayout }[] = []
   for (const end of ['front', 'rear'] as const) {
     const pair = anchors[end]
     for (const side of ['left', 'right'] as const) {
@@ -63,16 +73,18 @@ function lenses(root: Group, anchors: LampLayout, blink: boolean) {
       lamp.visible = false
       lamp.raycast = () => {}
       root.add(lamp)
-      lamps.push({ lamp, side })
+      lamps.push({ lamp, side, end })
     }
   }
   return {
+    lenses: lamps,
     indicate(active: Indicator | 'both' | null, power = 1) {
       material.uniforms.power.value = tail.uniforms.power.value = power
       for (const { lamp, side } of lamps) lamp.visible = active === 'both' || side === active
     },
     dispose() {
       for (const { lamp } of lamps) lamp.removeFromParent()
+      lamps.length = 0
       geometry.dispose()
       material.dispose()
       if (tail !== material) tail.dispose()

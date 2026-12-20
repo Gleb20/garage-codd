@@ -29,7 +29,8 @@ export function wetSurface(shader, lamps, mask, vehicles = false) {
       normal=normalize(mix(normal,nonPerturbedNormal,.48*smoothness));
       vec3 view=vec3(vec4(vViewPosition,0.)*viewMatrix);
       vec3 ray=vec3(vec4(reflect(-normalize(vViewPosition),normal),0.)*viewMatrix);
-      vec2 at=(cameraPosition-view).xz;
+      vec3 surface=cameraPosition-view;
+      vec2 at=surface.xz;
       vec3 gloss=vec3(0.);
       if(lampsPower>0.){
         for(int i=0;i<6;i++){
@@ -42,6 +43,16 @@ export function wetSurface(shader, lamps, mask, vehicles = false) {
       ${
         vehicles
           ? `
+      if(signalAxis.z!=0.)for(int i=0;i<2;i++){
+        vec3 source=signalLights[i]-surface;
+        float r2=dot(source.xz,source.xz);
+        if(r2<64.){
+          vec2 p=signalLocal(-source.xz,i==0?-1.:1.);
+          float cone=smoothstep(-.32,.62,p.y+.52*p.x)*smoothstep(-.6,.02,p.x);
+          float fade=(1.-smoothstep(6.,64.,r2))/(1.+.055*r2);
+          gloss+=headlights*vec3(3.2,.71,.009)*highlight(ray,source,.85)*cone*fade;
+        }
+      }
       if(headlights>0.)for(int i=0;i<2;i++){
         vec4 car=beams[i];
         if(car.w<=0.)break;

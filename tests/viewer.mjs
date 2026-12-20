@@ -64,12 +64,12 @@ async function checkNight(on) {
         const surface = driver.children.find((o) => o.material?.colorWrite)
         if (surface.material.uniforms.light.value < 1 !== on) return false
         const authored = group.getObjectByName('HeadlightsOn')
-        if (authored) return authored.visible === on
+        if (authored && authored.visible !== on) return false
         const lamps = []
         root.traverse((m) => {
           if (m.name.startsWith('Running_')) lamps.push(m)
         })
-        return lamps.length === 4 && lamps.every((m) => m.visible === on)
+        return lamps.length === 4 && lamps.every((m) => m.visible === (!authored || !on))
       })
     )
   }, on)
