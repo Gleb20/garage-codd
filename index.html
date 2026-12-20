@@ -49,8 +49,17 @@
   #startup-wheel:empty { display: none }
   #startup-wheel :is(canvas,svg) { display: block; width: 100%; height: 100%; stroke-width: 1 }
   #startup [role=progressbar] {
-    font-size: clamp(32px, 5vmin, 46px); font-weight: 500; line-height: 1;
+    position: relative; width: min(45vw, 36vh, 300px); margin: 0 auto;
+    padding-top: clamp(14px, 2vmin, 20px);
+    font-size: clamp(26px, 4vmin, 36px); font-weight: 500; line-height: 1;
     letter-spacing: -.045em; font-variant-numeric: tabular-nums;
+  }
+  #startup [role=progressbar]::before, #startup [role=progressbar]::after {
+    content: ""; position: absolute; inset: 0 0 auto; height: clamp(2px, .35vmin, 3px);
+    border-radius: 2px; background: #30373b;
+  }
+  #startup [role=progressbar]::after {
+    background: #adf677; transform-origin: left; transform: scaleX(var(--loaded, 0));
   }
   #startup small { font-size: .56em; margin-left: .14em; color: #adf677; vertical-align: .12em }
   #startup h2 { margin: 0 0 8px; font-size: 24px; line-height: 1.15; letter-spacing: -.025em }
@@ -96,10 +105,15 @@
       screen.addEventListener('touchstart', suppressTap, { passive: false })
       performance.mark('garage:entry')
       /* startup-wheel */
+      let indicator
       const start = () => {
+        indicator = mountMeter(meter)
+        indicator.update(Number(meter.getAttribute('aria-valuenow')))
         window.garageStart.wheel = mountWheel(loading.firstElementChild, id)
       }
       const stop = () => {
+        indicator?.dispose()
+        indicator = undefined
         window.garageStart.wheel?.dispose()
         delete window.garageStart.wheel
       }
@@ -109,14 +123,17 @@
       }
       window.garageStart = {
         id,
+        get complete() {
+          return indicator?.complete
+        },
         report(percent, phase) {
           if (error.hidden && screen.dataset.phase !== phase) {
             screen.dataset.phase = phase
             performance.mark('garage:' + phase)
           }
           meter.setAttribute('aria-valuenow', percent)
-          meter.firstElementChild.textContent = percent
-          window.garageStart.wheel?.progress(percent, phase)
+          indicator?.update(percent)
+          if (phase === 'scene') window.garageStart.wheel?.sceneReady()
         },
         recovering(on) {
           screen.toggleAttribute('data-recovering', on)

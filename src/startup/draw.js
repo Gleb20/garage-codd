@@ -99,3 +99,55 @@ function wheelWorker() {
     if (data.clock) loop?.update(data.clock)
   }
 }
+
+// Единственный источник цели — отчёт загрузчика. После долгой задачи или сна
+// не переносим всё пропущенное время в один видимый кадр.
+function mountMeter(element) {
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const number = element.firstElementChild
+  // При повторе запроса сохраняем и дробную часть уже нарисованной полосы.
+  const fraction = Number(element.style.getPropertyValue('--loaded'))
+  let value = Math.max(Number(number.textContent), fraction * 100)
+  let target = value
+  let frame, last
+  function paint(next) {
+    value = next
+    element.style.setProperty('--loaded', value / 100)
+    const text = String(Math.floor(value))
+    if (number.textContent !== text) number.textContent = text
+  }
+  function draw(time) {
+    const dt = Math.max(0, Math.min(32, time - last))
+    last = time
+    const rate = 0.1 + (target - value) / 220
+    paint(Math.min(target, value + dt * rate))
+    frame = value < target ? requestAnimationFrame(draw) : undefined
+  }
+  function schedule() {
+    if (document.hidden || value === target || frame !== undefined) return
+    if (motion.matches) return paint(target)
+    last = performance.now()
+    frame = requestAnimationFrame(draw)
+  }
+  function sync() {
+    cancelAnimationFrame(frame)
+    frame = undefined
+    schedule()
+  }
+  document.addEventListener('visibilitychange', sync)
+  motion.addEventListener('change', sync)
+  return {
+    update(percent) {
+      target = percent
+      schedule()
+    },
+    get complete() {
+      return value === 100
+    },
+    dispose() {
+      cancelAnimationFrame(frame)
+      document.removeEventListener('visibilitychange', sync)
+      motion.removeEventListener('change', sync)
+    },
+  }
+}

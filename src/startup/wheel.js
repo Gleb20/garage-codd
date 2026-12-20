@@ -54,9 +54,9 @@ function mountWheel(host, id) {
   const now = () => performance.timeOrigin + performance.now()
   const clock = {
     start: now(),
-    finish: 960,
+    finish: 760,
     speed,
-    fast: false,
+    shortFlight: false,
     paused: null,
     reduced: motion.matches,
   }
@@ -79,7 +79,6 @@ function mountWheel(host, id) {
       x: left + width / 2,
       y: top + width / 2,
       ...(clock.pose ?? wheelPose(clock, now())),
-      fast: clock.fast,
       shortFlight: clock.shortFlight,
     }
   }
@@ -228,13 +227,15 @@ function mountWheel(host, id) {
   return {
     sample,
     lock() {
+      // Даже при мгновенном ответе передаём сцене уже разогнанное колесо.
+      if (!clock.reduced && wheelPose(clock, now()).omega < speed) return
       try {
         painter.takeOver?.()
       } catch {
         fallback()
       }
       const pose = sample()
-      clock.pose = { assembly: 1, phase: pose.phase, omega: pose.omega }
+      clock.pose = { assembly: pose.assembly, phase: pose.phase, omega: pose.omega }
       painter.update(clock)
       return pose
     },
@@ -243,19 +244,9 @@ function mountWheel(host, id) {
       clock.pose.phase = phase
       painter.update(clock)
     },
-    progress(percent, phase) {
-      // Долгая загрузка последнего ресурса возможна и при ускоренной сборке.
-      if (phase === 'scene')
-        clock.shortFlight = clock.fast && (clock.paused ?? now()) - clock.start < 1100
-      // Сокращаем только оставшуюся часть сборки, не меняя уже показанную фазу.
-      if (percent < 60 || clock.reduced || (clock.fast && percent < 100)) return
-      const time = clock.paused ?? now()
-      const { assembly } = wheelPose(clock, time)
-      if (assembly === 1) return
-      clock.fast = true
-      clock.finish = 520
-      clock.start = time - clock.finish * (percent === 100 ? 1 : assembly)
-      painter.update(clock)
+    sceneReady() {
+      // Скорость загрузки определяет только продолжительность отлёта камеры.
+      clock.shortFlight = (clock.paused ?? now()) - clock.start < 1100
     },
     dispose() {
       document.removeEventListener('visibilitychange', sync)

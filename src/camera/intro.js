@@ -73,11 +73,11 @@ export function wheelIntro(splash, car, velocity) {
     },
     step(dt) {
       if (!duration) {
-        const lock = running && !document.hidden
-        pose = lock ? wheel.lock() : wheel.sample()
+        const locked = running && !document.hidden && splash.complete && wheel.lock()
+        pose = locked || wheel.sample()
         car.roll(MathUtils.euclideanModulo(pose.phase - phase, 2 * Math.PI) * pose.radius)
         phase = pose.phase
-        if (!lock) return 0
+        if (!locked) return 0
         duration = pose.shortFlight ? 0.8 : 1.6
         scale = (pose.omega * pose.radius) / velocity
         dt = 0

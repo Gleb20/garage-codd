@@ -43,3 +43,98 @@ test('Старт до React — четыре равных интервала и 
   for (const query of ['?qa', '?qa&prism', '?qa&river&pier', '?qa&cycle&night'])
     assert.equal(start(query), 'poer')
 })
+
+const draw = readFileSync(new URL('../src/startup/draw.js', import.meta.url), 'utf8')
+
+test('Сборка, разгон и равномерное вращение идут по одним часам, пауза сохраняет позу', () => {
+  const pose = runInNewContext(draw + '\nwheelPose')
+  const clock = { start: 100, finish: 760, speed: 4 }
+  const sample = (ms) => pose(clock, clock.start + ms)
+  const finish = clock.finish
+  assert.equal(sample(finish / 2).assembly, 0.5)
+  assert.equal(sample(finish).assembly, 1)
+  assert.equal(sample(finish).omega, 0)
+  assert.equal(sample(finish + 160).omega, 2)
+  assert.equal(sample(finish + 320).omega, 4)
+  for (const ms of [finish, finish + 160, finish + 320, finish + 500]) {
+    const speed = (sample(ms + 0.01).phase - sample(ms - 0.01).phase) / 0.00002
+    assert.ok(Math.abs(speed - sample(ms).omega) < 1e-6)
+  }
+  const moving = sample(finish + 100)
+  clock.paused = clock.start + finish + 100
+  assert.deepEqual(sample(5000), moving)
+  clock.reduced = true
+  assert.deepEqual({ ...sample(5000) }, { assembly: 1, phase: 0, omega: 0 })
+})
+
+test('Полоса и число догоняют подтверждённый процент, останавливаются и не прыгают после сна', () => {
+  let now = 0,
+    tick,
+    sync,
+    width = 0
+  const motion = { matches: false, addEventListener() {}, removeEventListener() {} }
+  const document = {
+    hidden: false,
+    addEventListener: (_, fn) => (sync = fn),
+    removeEventListener() {},
+  }
+  const mount = runInNewContext(draw + '\nmountMeter', {
+    document,
+    matchMedia: () => motion,
+    performance: { now: () => now },
+    requestAnimationFrame: (fn) => (tick = fn),
+    cancelAnimationFrame: () => (tick = undefined),
+  })
+  const number = { textContent: '0' }
+  const element = {
+    firstElementChild: number,
+    style: {
+      getPropertyValue: () => String(width / 100),
+      setProperty: (_, value) => (width = value * 100),
+    },
+  }
+  let meter = mount(element)
+  function step(ms = 16) {
+    now += ms
+    const callback = tick
+    tick = undefined
+    callback?.(now)
+    assert.equal(Number(number.textContent), Math.floor(width + 1e-8))
+  }
+  meter.update(60)
+  step()
+  assert.ok(width > 0 && width < 60)
+  const beforeRetry = width
+  meter.dispose()
+  meter = mount(element)
+  meter.update(60)
+  step(0)
+  assert.equal(width, beforeRetry)
+  document.hidden = true
+  sync()
+  const frozen = width
+  meter.update(97)
+  assert.equal(tick, undefined)
+  step(5000)
+  assert.equal(width, frozen)
+  document.hidden = false
+  sync()
+  step()
+  assert.ok(width > frozen && width < frozen + 10)
+  for (let i = 0; i < 80; i++) {
+    step()
+    assert.ok(width <= 97)
+  }
+  assert.equal(width, 97)
+  assert.equal(tick, undefined)
+  meter.update(100)
+  assert.equal(meter.complete, false)
+  step()
+  assert.ok(width < 100)
+  motion.matches = true
+  sync()
+  assert.equal(width, 100)
+  assert.equal(meter.complete, true)
+  assert.equal(tick, undefined)
+  meter.dispose()
+})
