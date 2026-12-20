@@ -51,7 +51,27 @@ try {
   })
   await page.goto(server.resolvedUrls.local[0] + '?start=poer')
   const selected = (id) => 'main.ready[data-car="' + id + '"][data-mode="drive"]'
-  await page.waitForSelector(selected('poer'))
+  // На CI SwiftShader программно отрисовывает все кадры заставки.
+  // В остальном сценарии и на GPU оставляем прежний предел ожидания.
+  try {
+    await page.waitForSelector(selected('poer'), {
+      timeout: process.platform === 'linux' ? 180000 : 110000,
+    })
+  } catch (error) {
+    console.error(
+      'Первый запуск',
+      errors,
+      await page.evaluate(() => ({
+        mode: document.querySelector('main')?.dataset.mode,
+        marks: performance
+          .getEntriesByType('mark')
+          .filter((m) => m.name.startsWith('garage:'))
+          .map((m) => [m.name, Math.round(m.startTime)]),
+        message: document.querySelector('[role=alert]')?.textContent,
+      })),
+    )
+    throw error
+  }
   const car = (id) => page.locator('button[data-car=' + id + ']')
   assert.deepEqual(blocked, [], 'Textures must start before the GLB finishes')
   assert.deepEqual([attempts, trucks], [0, 0], 'Only the initial model may load automatically')
