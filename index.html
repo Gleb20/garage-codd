@@ -39,8 +39,14 @@
              max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
   }
   #startup[hidden], #startup [hidden] { display: none }
+  #startup-wheel {
+    width: min(67vw, 55vh, 470px); aspect-ratio: 1;
+    margin: 0 auto clamp(12px, 3vmin, 28px);
+  }
+  #startup-wheel:empty { display: none }
+  #startup-wheel :is(canvas,svg) { display: block; width: 100%; height: 100%; stroke-width: 1 }
   #startup [role=progressbar] {
-    font-size: clamp(44px, 8vmin, 72px); font-weight: 500; line-height: 1;
+    font-size: clamp(32px, 5vmin, 46px); font-weight: 500; line-height: 1;
     letter-spacing: -.045em; font-variant-numeric: tabular-nums;
   }
   #startup small { font-size: .56em; margin-left: .14em; color: #adf677; vertical-align: .12em }
@@ -56,8 +62,11 @@
 </head>
 <body>
   <div id="startup" data-phase="entry">
-    <div role="progressbar" aria-label="Загрузка гаража" aria-valuenow="0">
-      <span>0</span><small>%</small>
+    <div>
+      <div id="startup-wheel" aria-hidden="true"></div>
+      <div role="progressbar" aria-label="Загрузка гаража" aria-valuenow="0">
+        <span>0</span><small>%</small>
+      </div>
     </div>
     <div hidden>
       <div role="alert"><h2></h2><p></p></div>
@@ -67,12 +76,21 @@
   <script>
     {
       const screen = document.getElementById('startup')
-      const meter = screen.firstElementChild
+      const loading = screen.firstElementChild
+      const meter = loading.lastElementChild
       const error = screen.lastElementChild
       const button = error.querySelector('button')
       const id = document.documentElement.dataset.start
       screen.dataset.car = id
       performance.mark('garage:entry')
+      /* startup-wheel */
+      const start = () => {
+        window.garageStart.wheel = mountWheel(loading.firstElementChild, id)
+      }
+      const stop = () => {
+        window.garageStart.wheel?.dispose()
+        delete window.garageStart.wheel
+      }
       function reload() {
         history.replaceState({ ...history.state, garageRetry: id }, '')
         location.reload()
@@ -86,11 +104,13 @@
           }
           meter.setAttribute('aria-valuenow', percent)
           meter.firstElementChild.textContent = percent
+          window.garageStart.wheel?.progress(percent)
         },
         fail(webgl = false, retry = reload) {
           screen.hidden = false
           screen.dataset.phase = 'error'
-          meter.hidden = true
+          stop()
+          loading.hidden = true
           error.hidden = false
           error.querySelector('h2').textContent = webgl ? 'WebGL 2 недоступен' : 'Не удалось загрузить гараж'
           error.querySelector('p').textContent = webgl
@@ -99,8 +119,9 @@
           button.onclick = () => {
             button.onclick = null
             error.hidden = true
-            meter.hidden = false
+            loading.hidden = false
             screen.dataset.phase = 'resources'
+            if (retry !== reload) start()
             retry()
           }
           button.focus({ preventScroll: true })
@@ -109,9 +130,11 @@
           screen.dataset.phase = 'interactive'
           performance.mark('garage:interactive')
           screen.hidden = true
+          stop()
         },
       }
       if (document.documentElement.dataset.entryError) window.garageStart.fail()
+      else start()
     }
   </script>
   <div id="root"></div>
