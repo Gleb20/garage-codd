@@ -67,7 +67,11 @@ test('Одна запечённая карта парка только на по
   const masks = unpack(gunzipSync(readFileSync('assets/environment/road-shadows.bin')))
   assert.equal(masks.filter((m) => m.park).length, 1)
   const { data, width, height } = masks[2].park.image
-  assert.deepEqual([width, height], [1152, 1728])
+  assert.deepEqual([width, height], [576, 864])
+  for (const { bridge, sides } of masks) {
+    assert.deepEqual([bridge.image.width, bridge.image.height], [540, 540])
+    for (const side of sides) assert.deepEqual([side.image.width, side.image.height], [324, 648])
+  }
   assert.ok(data.some((v) => v < 128) && data.some((v) => v === 255))
   for (const m of masks) for (const tex of [m.bridge, ...m.sides, m.park]) tex?.dispose()
 })
