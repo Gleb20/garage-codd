@@ -161,11 +161,17 @@ export async function wheels(w) {
       const cut = new T.Path()
       cut.absarc(-z, y, 0.043, 0, tau, true)
       face.holes.push(cut)
-      add(
-        new T.TorusGeometry(0.045, 0.005, 3, 10).rotateY(Math.PI / 2).translate(0.106, y, z),
-        0x64666a,
-      )
-      add(rod([0.092, 0.126, 0], [0.135, 0.126, 0], 0.017, 6).rotateX(a + 0.314), 0x9b9790)
+      // Отбортовка штампуется в диске. Оставляем наружный скат и
+      // стенку проёма, наружную кромку утапливаем до плоскости диска.
+      const lip = new T.TorusGeometry(0.045, 0.005, 3, 10)
+      const pos = lip.attributes.position
+      for (let k = 0; k <= 10; k++) pos.setZ(k, -0.002)
+      lip.setIndex(Array.from(lip.index.array.slice(0, 2 * 10 * 6)))
+      add(lip.rotateY(Math.PI / 2).translate(0.106, y, z), 0x64666a)
+      // Гайка прилегает к плоскости диска. Дно за фланцем закрыто.
+      const nut = rod([0.104, 0.126, 0], [0.135, 0.126, 0], 0.017, 6)
+      nut.setIndex(Array.from(nut.index.array.slice(0, 6 * 9)))
+      add(nut.rotateX(a + 0.314), 0x9b9790)
     }
     add(new T.ShapeGeometry(face, 6).rotateY(Math.PI / 2).translate(0.104, 0, 0), 0x3e4246)
     add(
@@ -200,13 +206,16 @@ export async function wheels(w) {
   for (const z of [-2.346, 1.834]) {
     w.paint(frame, w.metal, 0x383d40, rod([-0.934, 0.612, z], [0.86, 0.612, z], 0.081, 12))
     for (const s of [-1, 1])
-      for (let i = 0; i < 3; i++)
-        w.paint(
-          frame,
-          w.metal,
-          0x33373a,
-          box([-0.04 + s * 0.57, 0.725 + 0.024 * i, z], [0.109, 0.021, 0.9 + i * 0.18]),
-        )
+      for (let i = 0; i < 3; i++) {
+        const leaf = box([-0.04 + s * 0.57, 0.725 + 0.024 * i, z], [0.109, 0.024, 1.3 - i * 0.184])
+        // Каждый следующий лист короче. Нижняя грань полностью лежит на предыдущем.
+        if (i) {
+          const ids = Array.from(leaf.index.array)
+          ids.splice(18, 6)
+          leaf.setIndex(ids)
+        }
+        w.paint(frame, w.metal, 0x41464a, leaf)
+      }
   }
   // Запаска в подвесе под кормой.
   const spare = w.node('Spare', [-0.04, 0.747, 2.833]).setRotation(rotation([0, 0, 1], Math.PI / 2))

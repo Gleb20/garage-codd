@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, DoubleSide, Raycaster, Vector3, Quaternion, PropertyBinding } from 'three'
+import { Box3, Triangle, DoubleSide, Raycaster, Vector3, Quaternion, PropertyBinding } from 'three'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { kamaz } from '../src/vehicles/kamaz/index.ts'
@@ -304,4 +304,121 @@ test('КамАЗ · треугольники и развёртки тексту�
         assert.ok(Math.abs((x - s) * (v - t) - (u - s) * (y - t)) > 1e-12, mesh.getName())
       }
     }
+})
+
+test('КамАЗ · перегородки и поперечины остаются под обоими скосами крыши', async () => {
+  const [, car] = await geometry(kamaz)
+  const skin = car.group.getObjectByName('BoxBody')
+  const room = car.group.getObjectByName('Interior')
+  car.group.updateMatrixWorld(true)
+  const ray = new Raycaster()
+  for (const mesh of [skin, room])
+    mesh.traverse((m) => {
+      if (m.isMesh) m.material.side = DoubleSide
+    })
+  for (const s of [-1, 1]) {
+    const down = new Vector3(-s, -1, 0).normalize()
+    for (const z of [-1.259, -0.72, 0.472, 0.934, 1.665, 2.949, 3.538]) {
+      for (let i = 1; i < 20; i++) {
+        const x = 1.04 + i * 0.0095
+        const base = new Vector3(-0.04 + s * x, 4.494 - x, z)
+        ray.set(base.addScaledVector(down, -0.3), down)
+        const hit = ray.intersectObjects([skin, room])[0]
+        assert.ok(hit?.object.parent === skin, [s, x, z, hit?.object.parent.name].join('/'))
+        assert.ok(Math.abs(hit.distance - 0.3) < 0.005)
+      }
+    }
+  }
+})
+
+test('КамАЗ · зазор обода, закрытая панель приборов и свободный ход дверей', async () => {
+  const [, car] = await geometry(kamaz)
+  const get = (name) => car.group.getObjectByName(name)
+  const rim = get('SteeringWheel')
+  car.group.updateMatrixWorld(true)
+  const cabin = get('Cabin')
+  const ray = new Raycaster()
+  const ring = Array.from({ length: 96 }, (_, i) =>
+    new Vector3(0.24 * Math.cos((i * Math.PI) / 48), 0.24 * Math.sin((i * Math.PI) / 48), 0)
+      .applyAxisAngle(new Vector3(1, 0, 0), -Math.atan2(1, 0.325))
+      .add(rim.position),
+  )
+  const t = new Triangle(),
+    q = new Vector3()
+  cabin.traverse((o) => {
+    if (!o.isMesh) return
+    o.material.side = DoubleSide
+    const p = o.geometry.attributes.position,
+      idx = o.geometry.index.array
+    for (let i = 0; i < idx.length; i += 3) {
+      t.a.fromBufferAttribute(p, idx[i])
+      t.b.fromBufferAttribute(p, idx[i + 1])
+      t.c.fromBufferAttribute(p, idx[i + 2])
+      if (t.closestPointToPoint(rim.position, q).distanceTo(rim.position) > 0.35) continue
+      for (const v of ring)
+        assert.ok(
+          t.closestPointToPoint(v, q).distanceTo(v) > 0.028,
+          'обод 18 мм и запас на вращение',
+        )
+    }
+  })
+  // Приподнятый щиток не должен оставлять просвет на месте старых приборов.
+  for (let i = 0; i < 17; i++)
+    for (let j = 0; j < 8; j++) {
+      ray.set(new Vector3(-0.85 + 0.025 * i, 1.89 + 0.02 * j, -3.22), new Vector3(0, 0, -1))
+      assert.ok(ray.intersectObject(cabin)[0]?.distance < 0.19)
+    }
+  const fixed = ['Desk', 'Rack', 'WorkScreen'].map((id) => new Box3().setFromObject(get(id), true))
+  const moving = [
+    'Entry',
+    'Steps',
+    'Air',
+    'Power',
+    'DoorL',
+    'DoorR',
+    'LockerL',
+    'LockerR',
+    'Rescue',
+  ]
+  for (const state of [active, {}]) {
+    for (let i = 0; i < 32; i++) {
+      car.step(0.1, state)
+      car.group.updateMatrixWorld(true)
+      for (const name of moving) {
+        const bounds = new Box3().setFromObject(get(name), true)
+        for (const target of fixed) assert.ok(!bounds.intersectsBox(target), name)
+      }
+    }
+  }
+  assert.ok(car.closed())
+})
+
+test('КамАЗ · цветные полосы конусов без пар внутренних дисков', async () => {
+  const [, car] = await geometry(kamaz)
+  const edges = new Map()
+  for (const mesh of car.group.getObjectByName('Rack').children) {
+    if (!mesh.isMesh) continue
+    const p = mesh.geometry.attributes.position,
+      idx = mesh.geometry.index.array
+    for (let i = 0; i < idx.length; i += 3) {
+      // Справа от оси Rack только два конуса и их вложенные основания.
+      if (p.getX(idx[i]) < 0.18) continue
+      const tri = [0, 1, 2].map((j) => new Vector3().fromBufferAttribute(p, idx[i + j]))
+      const key = tri.map((v) =>
+        v
+          .toArray()
+          .map((x) => x.toFixed(6))
+          .join(','),
+      )
+      for (let j = 0; j < 3; j++) {
+        const pair = [key[j], key[(j + 1) % 3]].sort().join('|')
+        edges.set(pair, (edges.get(pair) ?? 0) + 1)
+      }
+      const ys = tri.map((v) => v.y)
+      if (Math.max(...ys) > 1.455 && Math.min(...ys) < 2.098)
+        assert.ok(Math.max(...ys) - Math.min(...ys) > 0.12)
+    }
+  }
+  assert.ok(edges.size > 0)
+  for (const [edge, count] of edges) assert.equal(count, 2, edge)
 })

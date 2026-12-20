@@ -72,7 +72,9 @@ def create():
     # Студийный свет, обход и NLA те же, что в сцене Poer. Настройки живут
     # только в этом фоновом процессе и не меняют исходную сцену пикапа.
     studio = runpy.run_path(str(ROOT / 'tools/poer/blender.py'))
-    studio['studio'].__globals__.update(SHOTS=SHOTS, CUES=CUES, MARKERS=MARKERS)
+    # scene.py запускается из корня проекта. Blender сохраняет в поле имени
+    # остаток старой строки после нуля, поэтому сразу читаем HDR по относительному пути.
+    studio['studio'].__globals__.update(ROOT=Path('.'), SHOTS=SHOTS, CUES=CUES, MARKERS=MARKERS)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     scene = bpy.context.scene

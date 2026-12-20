@@ -355,7 +355,10 @@ function ladders(w) {
     }
     for (let i = 0; i < 10; i++) {
       const dx = i < 5 ? 0.03 : 0
-      add(box([x + s * dx, 1.106 + i * 0.213, -1.5], [0.027, 0.025, 0.272]))
+      const rung = box([x + s * dx, 1.106 + i * 0.213, -1.5], [0.027, 0.025, 0.272])
+      // Обе торцевые грани верхних ступеней спрятаны в тетивах.
+      if (i >= 5) rung.setIndex(Array.from(rung.index.array.slice(0, 24)))
+      add(rung)
     }
     for (const h of [1.35, 2.06, 2.715]) {
       add(box([x - (s * reach) / 2, h, -1.364], [reach, 0.037, 0.038]))

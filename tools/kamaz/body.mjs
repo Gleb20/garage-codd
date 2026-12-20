@@ -111,6 +111,15 @@ function wheelhouse(w, hull, coat, s) {
   }
 }
 
+// Симметричное сечение от оси кунга. Профиль идёт по плоскости XY.
+export function section(profile, z, depth) {
+  const shape = new Shape()
+  shape.moveTo(...profile[0])
+  for (const point of profile.slice(1)) shape.lineTo(...point)
+  shape.closePath()
+  return new ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(-0.04, 0, z)
+}
+
 function swing(w, name, origin, axis, angle, clip, time = 1.36) {
   const n = w.mesh(name, origin)
   clip(
@@ -198,7 +207,6 @@ export function workshopBody(w) {
           .translate(x + (right ? 0 : 0.05), 1.463, sign > 0 ? 1.035 : 2.63),
       )
     }
-    place(hull, green, [x - s * 0.103, 3.335, 1.177], [0.266, 0.046, 5.006], 0, 0, -s * 0.78)
     place(hull, green, [x, 3.218, 1.177], [0.026, 0.041, 5.006])
     // Полки лонжерона, окантовки и крепёж.
     for (const z of [-1.238, 3.555]) {
@@ -210,8 +218,14 @@ export function workshopBody(w) {
     }
     // Указатели и повторители секциями, обрамление и заклёпки.
     for (const z of [-1.208, 3.565]) {
-      for (let j = 0; j < 17; j++)
-        place(hull, edge, [outer, 1.224 + j * 0.12, z], [0.009, 0.013, 0.013])
+      for (let j = 0; j < 17; j++) {
+        const stud = box([outer, 1.224 + j * 0.12, z], [0.009, 0.013, 0.013])
+        // Внутренний торец заклёпки полностью утоплен в наружную панель.
+        const ids = Array.from(stud.index.array)
+        ids.splice(right ? 6 : 0, 6)
+        stud.setIndex(ids)
+        add(hull, edge, stud)
+      }
     }
     for (const z of [-0.897, 0.392, 1.815, 3.149])
       for (const dir of sides) {
@@ -349,29 +363,28 @@ export function workshopBody(w) {
     place(hull, seal, [x - s * 0.317, 2.127, 3.084], [0.548, 0.026, 0.758])
   }
   // Крыша, потолок и проём распашной кормы с раздельными петлями.
-  place(hull, green, [-0.04, 3.424, 1.177], [2.112, 0.054, 5.006])
+  // Гнутый лист и оба торца сходятся по общему профилю без просветов на скосах.
+  const outline = [
+    [-1.23, 3.253],
+    [-1.23, 3.264],
+    [-1.043, 3.451],
+    [1.043, 3.451],
+    [1.23, 3.264],
+    [1.23, 3.253],
+  ]
+  const underside = [
+    [1.18, 3.253],
+    [1.18, 3.232],
+    [1.015, 3.397],
+    [-1.015, 3.397],
+    [-1.18, 3.232],
+    [-1.18, 3.253],
+  ]
+  add(hull, green, section([...outline, ...underside], front, back - front))
   place(hull, white, [-0.04, 3.381, 1.177], [2.099, 0.028, 4.918])
-  place(hull, green, [-0.04, 1.94, front + 0.029], [2.358, 2.626, 0.058])
-  for (const z of [front + 0.029, back - 0.029])
-    place(hull, green, [-0.04, 3.323, z], [2.102, 0.191, 0.058])
+  place(hull, green, [-0.04, 1.94, front + 0.029], [2.36, 2.626, 0.058])
+  for (const z of [front, back - 0.058]) add(hull, green, section(underside.slice(1, -1), z, 0.058))
   for (const s of sides) {
-    // Торцевые косынки и задняя стенка ящиков. Закрывают просветы вокруг запаски.
-    for (const z of [front + 0.034, back - 0.032]) {
-      const slope = new Shape()
-      slope.moveTo(0, 0)
-      slope.lineTo(s * 0.178, 0)
-      slope.lineTo(0, 0.172)
-      slope.closePath()
-      add(
-        hull,
-        green,
-        new ExtrudeGeometry(slope, { depth: 0.047, bevelEnabled: false }).translate(
-          -0.04 + s * 1.048,
-          3.249,
-          z - 0.023,
-        ),
-      )
-    }
     place(hull, seal, [-0.04 + s * 0.942, 0.835, 3.609], [0.547, 0.572, 0.119])
 
     place(hull, green, [-0.04 + s * 1.184, 2.201, back - 0.015], [0.018, 2.067, 0.041])

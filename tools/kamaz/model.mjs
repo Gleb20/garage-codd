@@ -1,4 +1,5 @@
-import { workshop, V, box, panel, rod } from '../moskvich/parts.mjs'
+import { cabinDetails } from './details.mjs'
+import { workshop, V, box, panel, rod, pipe } from '../moskvich/parts.mjs'
 import { film, finishCabin } from './finish.mjs'
 import { wheels } from './wheels.mjs'
 import { workshopBody } from './body.mjs'
@@ -11,10 +12,9 @@ import * as T from 'three'
 const shift = 0.32708
 function donor(w, geom, mat, i) {
   const { position: p } = geom.attributes
-  const fixed = [],
-    moving = []
-  const ids = geom.index.array,
-    v = new V()
+  const fixed = []
+  let replaced = 0
+  const ids = geom.index.array
   for (let k = 0; k < ids.length; k += 3) {
     const f = ids.slice(k, k + 3)
     const z = Math.min(...Array.from(f, (j) => p.getZ(j)))
@@ -31,15 +31,21 @@ function donor(w, geom, mat, i) {
     if (i === 6 && z > -1.57 && y > 1.26) continue
     // Удаляем целиком прежние впуск, бачок, хомуты, выпуск и вторую стойку мачты.
     if ([9, 15, 16, 17].includes(i) || (i === 11 && z > -2)) continue
-    const onRim =
-      i === 0 &&
-      Array.from(f).every((j) => {
-        v.fromBufferAttribute(p, j).sub(w.old)
-        return v.length() < 0.261 && Math.abs(v.dot(w.axis)) < (v.length() < 0.143 ? 0.111 : 0.05)
-      })
-    ;(onRim ? moving : fixed).push(...f)
+    // В блоке 2155–3218 перемежаются руль, кожух, подрулевой
+    // переключатель и рычаг КПП. Оставляем только правую группу КПП.
+    const triangle = k / 3
+    if (
+      (i === 0 && triangle >= 2155 && triangle <= 3218 && f.every((j) => p.getX(j) < -0.35)) ||
+      (i === 23 && triangle >= 72 && triangle < 80)
+    ) {
+      replaced++
+      continue
+    }
+    fixed.push(...f)
   }
-  if (!moving.length && !fixed.length) return
+  if ((i === 0 && replaced !== 777) || (i === 23 && replaced !== 8))
+    throw Error('Изменилась сетка рулевой колонки или щитка ' + i + ' ' + replaced)
+  if (!fixed.length) return
   if (i === 0)
     mat
       .setMetallicFactor(0.04)
@@ -55,7 +61,6 @@ function donor(w, geom, mat, i) {
       .setBaseColorFactor([0.08, 0.133, 0.167, 0.41])
       .setRoughnessFactor(0.073)
       .setMetallicFactor(0.08)
-  const grip = new Set(moving)
   for (let j = 0; j < p.count; j++) {
     const x = p.getX(j),
       y = p.getY(j),
@@ -71,16 +76,7 @@ function donor(w, geom, mat, i) {
       p.setY(j, 2.626 + (y - 2.626) * 0.57)
       p.setZ(j, z + dz + (2.626 - y) * 0.243)
     }
-    if (
-      !grip.has(j) &&
-      i === 0 &&
-      x < -0.42 &&
-      z > -2.665 &&
-      z < -1.96 &&
-      y > 1.49 &&
-      y < 2.42 &&
-      x > -0.972
-    )
+    if (i === 0 && x < -0.42 && z > -2.665 && z < -1.96 && y > 1.49 && y < 2.42 && x > -0.972)
       p.setY(j, y - 0.106)
   }
   const target =
@@ -95,13 +91,6 @@ function donor(w, geom, mat, i) {
             : w.Body
   if (i === 1) w.emit(target.getMesh(), film(geom, fixed), mat)
   else if (fixed.length) w.emit(target.getMesh(), geom, mat, fixed)
-  if (moving.length)
-    w.emit(
-      w.rim.getMesh(),
-      geom.clone().translate(...w.center.clone().negate().toArray()),
-      mat,
-      moving,
-    )
 }
 function cabin(w) {
   const n = w.node('Cabin')
@@ -128,23 +117,101 @@ function cabin(w) {
   // Навигатор, радиостанция, центральная консоль и ручки.
   add(panel([-0.075, 2.174, -3.31], [0.311, 0.189, 0.037], 0.016, 0.002, -0.19), 0x161b22)
   add(rod([-0.075, 1.96, -3.34], [-0.075, 2.14, -3.32], 0.022), grey)
-  add(box([-0.037, 1.824, -3.236], [0.32, 0.292, 0.082], -0.21), 0x242831)
-  for (let i = -2; i <= 2; i++)
-    for (let j = 0; j < 3; j++)
-      add(
-        box(
-          [-0.037 + i * 0.051, 1.845 + j * 0.04, -3.193 + j * 0.009],
-          [0.042, 0.024, 0.018],
-          -0.17,
-        ),
-        i || j ? 0x596670 : 0xb43226,
-      )
-  for (let i = -1; i <= 1; i++)
-    add(
-      rod([-0.037 + i * 0.081, 1.757, -3.23], [-0.037 + i * 0.081, 1.768, -3.175], 0.028, 12),
-      0x707982,
-      w.metal,
+  // Козырёк, утопленный щиток и центральная панель по панораме кабины.
+  const graphite = 0x202428
+  const screen = (p, d, tint, angle) => add(box(p, d, angle), tint)
+  // Закрываем весь проём прежнего щитка под приподнятым кожухом.
+  screen([-0.644, 1.947, -3.344], [0.498, 0.18, 0.124], 0x292f33, -0.28)
+  screen([-0.626, 2.053, -3.35], [0.484, 0.181, 0.105], graphite, -0.28)
+  screen([-0.626, 2.15, -3.348], [0.5, 0.025, 0.166], 0x292f33, -0.1)
+  for (const s of [-1, 1])
+    screen([-0.626 + s * 0.233, 2.053, -3.29], [0.022, 0.177, 0.069], 0x262b30, -0.28)
+  w.details.face(n, [4, 3, 504, 158], [-0.626, 2.057, -3.294], [0.441, 0.143], -0.28)
+  // Общая наклонная плоскость под дисплеем исключает утопленные в торпедо кнопки.
+  const base = [-0.041, 1.866, -3.166],
+    angle = -0.21
+  const fit = (g, c, m) => add(g.rotateX(angle).translate(...base), c, m)
+  fit(panel([0, 0, -0.071], [0.313, 0.304, 0.14], 0.022, 0.004), graphite)
+  w.details.face(n, [2, 173, 252, 226], base, [0.293, 0.28], angle)
+  for (const s of [-1, 1]) {
+    fit(rod([s * 0.12, 0.108, 0], [s * 0.12, 0.108, 0.017], 0.018, 12), 0x6a6f72, w.metal)
+    for (let i = 0; i < 4; i++)
+      fit(box([s * 0.139, 0.018 - i * 0.022, 0.003], [0.01, 0.012, 0.008]), 0x73787b)
+  }
+  for (const x of [-0.088, 0, 0.088]) {
+    // Одно кольцо и одна торцевая крышка на регулятор.
+    const dial = new T.LatheGeometry(
+      [
+        [0.025, 0],
+        [0.025, 0.023],
+        [0.021, 0.029],
+        [0, 0.029],
+      ].map(([r, h]) => new T.Vector2(r, h)),
+      12,
     )
+    fit(dial.rotateX(Math.PI / 2).translate(x, -0.11, 0), 0x353b40)
+    fit(box([x, -0.095, 0.03], [0.003, 0.009, 0.002]), 0xf6efde)
+  }
+  // Ручка пассажира, выдвижной лоток и воздуховод.
+  add(box([0.478, 1.905, -3.34], [0.535, 0.228, 0.045], -0.26), 0x31373d)
+  for (const x of [0.25, 0.666])
+    add(box([x, 1.926, -3.306], [0.034, 0.037, 0.086], -0.17), graphite)
+  add(rod([0.241, 1.923, -3.267], [0.675, 1.923, -3.267], 0.018, 10), graphite)
+  add(box([0.478, 2.032, -3.374], [0.54, 0.024, 0.143]), 0x15191c)
+  // Стойка продолжается до пола, на оси рулевого колеса отдельный кожух.
+  add(rod([-0.681, 1.295, -3.413], [-0.6234, 1.979, -3.157], 0.048, 12, 0.052), graphite)
+  add(rod([-0.6234, 1.89, -3.185], [-0.6234, 2.033, -3.139], 0.083, 16, 0.061), 0x282e33)
+  for (const y of [1.894, 1.917, 1.94]) {
+    const r = 0.086 - (y - 1.89) * 0.14
+    add(
+      rod(
+        [-0.6234, y, -3.185 + (y - 1.89) * 0.325],
+        [-0.6234, y + 0.012, -3.181 + (y - 1.89) * 0.325],
+        r,
+        12,
+      ),
+      0x171b1e,
+    )
+  }
+  // Ручная тангента со шнуром справа от водителя.
+  add(box([-0.246, 1.871, -3.246], [0.051, 0.095, 0.044], -0.19), graphite)
+  add(panel([-0.246, 1.871, -3.214], [0.077, 0.123, 0.052], 0.017, 0.005, -0.19), 0x171b20)
+  for (let i = 0; i < 5; i++)
+    add(
+      box([-0.246, 1.888 + 0.008 * i, -3.189 - 0.0015 * i], [0.046, 0.003, 0.004], -0.19),
+      0x596062,
+    )
+  add(
+    pipe(
+      [
+        [-0.246, 1.821, -3.19],
+        [-0.249, 1.734, -3.153],
+        [-0.221, 1.687, -3.125],
+        [-0.197, 1.714, -3.127],
+        [-0.195, 1.775, -3.17],
+      ],
+      0.005,
+      5,
+    ),
+    0x191b1d,
+  )
+  // Рычаги под рулём закреплены на неподвижном кожухе.
+  for (const s of [-1, 1]) {
+    add(
+      rod([-0.6234 + s * 0.035, 1.998, -3.136], [-0.6234 + s * 0.226, 2.037, -3.178], 0.009),
+      graphite,
+    )
+    add(
+      rod(
+        [-0.6234 + s * 0.166, 2.025, -3.165],
+        [-0.6234 + s * 0.232, 2.038, -3.179],
+        0.017,
+        10,
+        0.021,
+      ),
+      0x1e2228,
+    )
+  }
   for (const s of [-1, 1]) {
     add(box([-0.04 + s * 0.946, 1.903, -2.85], [0.056, 0.054, 0.308]), grey)
     add(box([-0.04 + s * 0.951, 1.969, -2.847], [0.026, 0.018, 0.193]), 0xa1a3a6, w.metal)
@@ -156,16 +223,22 @@ function cabin(w) {
           w.metal,
         )
   }
-  // Воздуховоды и клавиши управления.
-  for (let i = 0; i < 6; i++)
-    add(box([0.396, 1.987 + i * 0.014, -3.319], [0.277, 0.005, 0.028]), 0x22252c)
-  for (let i = 0; i < 4; i++)
-    add(box([-0.037 + i * 0.031, 1.862, -3.163], [0.018, 0.012, 0.007]), 0xc6ceca)
-  // Новый обод с круглым сечением и центральная клавиша.
+  add(box([0.38, 2.012, -3.33], [0.239, 0.069, 0.043]), 0x101316)
+  for (let i = 0; i < 5; i++)
+    add(box([0.38, 1.99 + i * 0.013, -3.304], [0.231, 0.005, 0.028]), 0x212429)
+  // Мягкая накладка на двух спицах. Положение обода и ось хвата сохранены.
   const rim = w.rim,
     tilt = -Math.atan2(1, 0.325)
-  w.paint(rim, w.trim, 0x22262b, new T.TorusGeometry(0.24, 0.018, 8, 56).rotateX(tilt))
-  w.paint(rim, w.metal, 0x9ba1a5, box([0, 0.034, 0.011], [0.055, 0.006, 0.02], -0.32))
+  const turn = (g, c, m = w.trim) => w.paint(rim, m, c, g.rotateX(tilt))
+  turn(new T.TorusGeometry(0.24, 0.018, 8, 56), 0x202428)
+  turn(rod([0, 0, -0.123], [0, 0, -0.012], 0.049, 20, 0.065), 0x191d21)
+  for (const s of [-1, 1]) {
+    turn(box([s * 0.145, -0.019, -0.016], [0.166, 0.051, 0.029], 0, -s * 0.2, -s * 0.145), 0x2d3439)
+    turn(box([s * 0.143, 0.007, -0.015], [0.155, 0.008, 0.021], 0, -s * 0.2, -s * 0.145), 0x1c2024)
+  }
+  turn(panel([0, 0, -0.006], [0.163, 0.117, 0.052], 0.037, 0.009), 0x30363c)
+  turn(panel([0, 0, 0.022], [0.131, 0.084, 0.013], 0.027, 0.003), 0x282f34)
+  turn(box([0, 0, 0.03], [0.046, 0.012, 0.003]), 0xabb1ac, w.metal)
 }
 export async function truckModel(doc, scene, buffer, emit, items) {
   const w = workshop(doc, scene, buffer, emit)
@@ -173,8 +246,7 @@ export async function truckModel(doc, scene, buffer, emit, items) {
   if (items.length !== 38 || items[1][1].getName() !== 'Zelenka_CODD')
     throw Error('Раскладка донора КамАЗа изменилась')
   w.vinyl = items[1][1]
-  w.old = new V(-0.6234, 2.153, -2.773)
-  w.center = w.old.clone().add(new V(0, 0, -shift))
+  w.center = new V(-0.6234, 2.153, -2.773 - shift)
   w.axis = new V(0, 1, 0.325).normalize()
   w.mesh = (name, origin) => w.node(name, origin).setMesh(doc.createMesh(name + 'Parts'))
   w.rim = w
@@ -185,6 +257,7 @@ export async function truckModel(doc, scene, buffer, emit, items) {
   w.hook = w.mesh('TowHook')
   w.hitch = w.mesh('Hitch')
   items.forEach((item) => donor(w, ...item))
+  w.details = await cabinDetails(w)
   cabin(w)
   await behindCab(w)
   await wheels(w)
@@ -194,4 +267,5 @@ export async function truckModel(doc, scene, buffer, emit, items) {
   await badges(w)
   signals(w)
   w.flush()
+  w.details.flush()
 }
