@@ -17,9 +17,12 @@ export function edge(r, offset) {
 
 function pavement(exit) {
   const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = exit ? 3072 : 2048
+  // Без съезда обе обочины и полосы укладываются в 54 м по ширине.
+  // Генерируем один период пунктира. Полная маска съезда остаётся в масштабе A.
+  canvas.width = exit ? 3072 : 1024
+  canvas.height = exit ? 3072 : 256
   const g = canvas.getContext('2d')
-  g.scale(canvas.width / 108, canvas.height / 108)
+  g.scale(canvas.width / (exit ? 108 : 54), canvas.height / (exit ? 108 : 12))
   g.translate(40, 0)
   const paint = '#e7e5df',
     tar = '#98999b',
@@ -146,6 +149,7 @@ function pavement(exit) {
     } else rect(x, 54, 3.2, 108, fade)
   }
   const map = new T.CanvasTexture(canvas)
+  if (!exit) map.wrapT = T.RepeatWrapping
   map.flipY = false
   map.anisotropy = 8
   return map
@@ -273,16 +277,18 @@ export function roadbed(m, diff, normal, arm, owned) {
           '#include <map_fragment>',
           `
         vec2 st=vec2(vRoad.x+40.,108.-abs(vRoad.y))/108.;
+        vec2 stF=textureSize(front,0).y==256 ? vec2(2.,9.) : vec2(1.);
+        vec2 stB=textureSize(back,0).y==256 ? vec2(2.,9.) : vec2(1.);
         vec4 mask=vec4(0.);
         vec3 asphalt=vec3(0.);
         if(travelBlur==0.){
-          mask=vRoad.y<0.?texture2D(front,st):texture2D(back,st);
+          mask=vRoad.y<0.?texture2D(front,st*stF):texture2D(back,st*stB);
           asphalt=texture2D(map,vMapUv).rgb;
         }else{
         for(int j=0;j<5;j++){
           float z=travelBlur*(float(j)-2.)*.25;
           vec2 offset=vec2(0.,z/108.);
-          mask+=vRoad.y<0.?texture2D(front,st+offset):texture2D(back,st+offset);
+          mask+=vRoad.y<0.?texture2D(front,(st+offset)*stF):texture2D(back,(st+offset)*stB);
           asphalt+=texture2D(map,vMapUv+vec2(0.,z/16.)).rgb;
         }
         mask*=.2;
