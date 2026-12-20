@@ -187,7 +187,18 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     const park = sector.station
       ? cyclePark(service, m, [diff, normal, arm], light, baked?.[k].park, owned)
       : null
+    const roofs = []
+    if (sector.bridge) {
+      const { minX, maxX, y, span } = sector.bridge
+      roofs.push([(minX + maxX) / 2, y, 0, maxX - minX, span, part])
+    }
+    for (const group of [lot, park?.group]) {
+      for (const [x, y, z, w, d] of group?.userData.roofs ?? [])
+        roofs.push([x + group.position.x, y, z, w, d, service])
+    }
     return {
+      roofs,
+      spans: paths,
       sector,
       part,
       service,
@@ -308,6 +319,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   }
   return {
     world,
+    sections,
     billboard,
     cutaway,
     get wake() {

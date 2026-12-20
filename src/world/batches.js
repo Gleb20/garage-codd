@@ -13,6 +13,10 @@ export function batches(parent, materials) {
     groups.get(mat).list.push([tmp.matrix.clone(), new T.Color(c), night, lamp])
   }
   return {
+    roof(x, y, z, w, h, d, c) {
+      place('box', materials.solid, x, y, z, w, h, d, c)
+      ;(parent.userData.roofs ??= []).push([x, y + h / 2, z, w, d])
+    },
     box: (x, y, z, w, h, d, c, ry = 0, rz = 0) =>
       place('box', materials.solid, x, y, z, w, h, d, c, ry, rz),
     lamp: (x, y, z, w, h, d, c, ry = 0) =>

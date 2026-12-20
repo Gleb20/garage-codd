@@ -197,7 +197,7 @@ export function parkingLot(parent, m, k) {
   paint.position.set(0.5, -0.004, 0)
   paint.renderOrder = -1
   parent.add(paint)
-  const { box, face, pole, end, lit, lamp: bulb } = batches(parent, m)
+  const { box, roof, face, pole, end, lit, lamp: bulb } = batches(parent, m)
   const { panel, finish } = labels(parent, signs)
   const dir = k % 2 ? -1 : 1
   const skin = ['#b6beba', '#9baab3', '#c8c4ba'][k % 3]
@@ -283,7 +283,7 @@ export function parkingLot(parent, m, k) {
   // Three service bays. Flip their order and the office wing together.
   const bayZ = -5.4 * dir
   box(19.68, 3.13, bayZ, 9.96, 6.6, 17.4, skin)
-  box(19.62, 6.52, bayZ, 10.36, 0.22, 17.72, trim)
+  roof(19.62, 6.52, bayZ, 10.36, 0.22, 17.72, trim)
   box(14.55, 5.63, bayZ, 0.34, 0.97, 17.42, trim)
   lit(14.34, 6.14, bayZ, 0.25, 0.16, 17.45, lime, [0.76, 3.8, 0.22])
   box(14.41, 0.016, bayZ, 0.82, 0.055, 17.4, '#8e928e')
@@ -320,7 +320,7 @@ export function parkingLot(parent, m, k) {
   // a glazed entrance under its own awning and a raised pedestrian walk.
   const office = 8.71 * dir
   box(19.23, 3.68, office, 10.24, 7.7, 10.8, skin)
-  box(19.21, 7.58, office, 10.53, 0.24, 11.02, trim)
+  roof(19.21, 7.58, office, 10.53, 0.24, 11.02, trim)
   box(14.1, 0.36, office, 0.31, 0.72, 10.8, metal)
   box(13.13, 0.052, office, 2.1, 0.149, 10.7, '#b3b0a7')
   box(12.12, 0.08, office, 0.17, 0.174, 10.73, '#cdcac1')
@@ -361,7 +361,7 @@ export function parkingLot(parent, m, k) {
     box(13.642, 1.26, doorZ + s * 0.144, 0.11, 0.68, 0.054, white)
     box(13.666, 1.71, doorZ + s * 0.592, 0.052, 0.09, 1.1, lime)
   }
-  box(13.03, 3.08, doorZ, 2.29, 0.35, 3.94, trim)
+  roof(13.03, 3.08, doorZ, 2.29, 0.35, 3.94, trim)
   lit(13.04, 3.3, doorZ, 2.31, 0.11, 3.96, lime, [0.76, 3.8, 0.22])
   panel(11.873, 3.08, doorZ, 3.43, 0.3, left, 288, 452, 736, 60)
   pole(21.3, 9.12, office, 0.048, 2.86, 0.048, metal)

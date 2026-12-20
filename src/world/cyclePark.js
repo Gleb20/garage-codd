@@ -45,7 +45,7 @@ function signs(g) {
   }
 }
 function depot(b, windows, panel) {
-  const { box, lit, lamp, pole } = b
+  const { box, roof, lit, lamp, pole } = b
   // Тыльная сторона существующих боксов и диспетчерской.
   for (const d of [-1, 1]) {
     const z = d * 7
@@ -110,7 +110,7 @@ function depot(b, windows, panel) {
     box(70.48, 6.81, 3.8 + j * 0.745, 0.35, 1.08, 0.18, steel)
   }
   for (const d of [-1, 1]) box(71.11, 1.27, d * 0.15, 0.1, 0.63, 0.055, steel)
-  box(71.72, 3.26, 0, 2.28, 0.21, 9.95, trim)
+  roof(71.72, 3.26, 0, 2.28, 0.21, 9.95, trim)
   lit(72.87, 3.27, 0, 0.07, 0.125, 9.96, green, [0.57, 2.6, 0.24])
   for (const z of [-3.6, 0, 3.6]) lamp(72.36, 3.14, z, 0.32, 0.052, 1.08, '#fff6d8')
   box(70.84, 4.38, 0, 0.41, 1.68, 9.96, trim)
@@ -178,7 +178,7 @@ const rest = [
   [119, -87.5],
   [131, 65],
 ]
-function shelters({ box, lamp, lit }) {
+function shelters({ box, roof, lamp, lit }) {
   for (const [x, z] of rest) {
     const side = Math.sign(z)
     box(x, 0.03, z, 10.5, 0.1, 4.85, '#aca99f')
@@ -196,7 +196,7 @@ function shelters({ box, lamp, lit }) {
       box(x + j * 0.31, 1.64, z + side * 1.52, 0.15, 3.2, 0.1, wood)
       box(x + j * 0.31, 3.34, z, 0.15, 0.13, 4.21, wood)
     }
-    box(x, 3.18, z, 9.3, 0.19, 4.16, trim)
+    roof(x, 3.18, z, 9.3, 0.19, 4.16, trim)
     lit(x, 3.16, z - side * 2.094, 9.3, 0.094, 0.05, green, [0.7, 2.4, 0.1])
   }
 }

@@ -27,19 +27,19 @@ export function reflections(gl, scene, models) {
   const uniform = { value: cube.texture }
   let stale = false
   const faces = [0, 4, 2, 4, 0, 4]
-  function update(parked, full = false, visible = true) {
+  function update(parked, full = false, visible = true, weather = false) {
     if (!visible) {
       stale = true
       return
     }
-    if (parked && stopped && !full && !stale) return
+    if (parked && stopped && !full && !stale && !weather) return
     const shadows = gl.shadowMap.autoUpdate
     const shown = models.visible
     const rt = gl.getRenderTarget()
     try {
       gl.shadowMap.autoUpdate = false
       models.visible = false
-      if (parked || full || stale) probe.update(gl, scene)
+      if ((parked && !weather) || full || stale) probe.update(gl, scene)
       else {
         const i = faces[frame++ % faces.length]
         // Three normally rebuilds all cube mip levels after each face.

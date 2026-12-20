@@ -7,6 +7,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import * as T from 'three'
+import { precipitation } from './rain.js'
 import { reflections } from './reflections'
 import { traffic } from '../simulation/traffic.ts'
 import { route } from '../world/route'
@@ -77,6 +78,7 @@ export default function Studio({
     const parent = group.current
     const shadow = shadeFloor()
     const mirror = reflections(gl, scene, parent)
+    const drops = precipitation(parent, roadScene.sections)
     const environment = conditions({ night, rain })
     const light = lighting(gl, scene, parent, sky, fill.current, key.current, roadScene)
     const fleet = fleetSession({
@@ -98,6 +100,28 @@ export default function Studio({
     })
     const { vehicles } = fleet
     const sim = traffic(vehicles, initialId, ctrl, notify)
+    let timer,
+      deadline = 0
+    function cancelRain() {
+      if (timer === undefined) return
+      clearTimeout(timer)
+      timer = undefined
+    }
+    function scheduleRain() {
+      if (debug || ctrl.reducedMotion || timer !== undefined) return
+      // Дедлайн отсчитывается от предыдущего запроса. Ожидание rAF
+      // после таймера иначе снижало частоту до 20 Гц на экране 60 Гц.
+      const now = performance.now()
+      deadline =
+        (deadline > 0 && now >= deadline && now - deadline < 32 ? deadline : now) + 1000 / 30
+      timer = setTimeout(() => {
+        timer = undefined
+        if (!document.hidden) invalidate()
+      }, deadline - now)
+    }
+    function rainFrame(dt) {
+      drops.frame(dt, sim, vehicles, environment.sample, ctrl.reducedMotion, camera.position)
+    }
     function setConditions(target) {
       environment.request(target)
       busy()
@@ -117,15 +141,21 @@ export default function Studio({
     }
     function advanceLight(dt) {
       if (document.hidden || state.current.recovering || state.current.projects.paused) return
-      if (!updateLight(dt)) return
+      const changed = updateLight(dt)
+      rainFrame(dt)
+      if (!changed) return
       roadScene.lightCars(vehicles)
       mirror.update(false, dt > 0.15 || !environment.moving, reflective(vehicles))
       invalidate()
     }
     // В demand скрытый кадр может оказаться последним запрошенным.
     function resume() {
+      cancelRain()
+      deadline = 0
       if (!document.hidden) invalidate()
     }
+    const motion = matchMedia('(prefers-reduced-motion: reduce)')
+    motion.addEventListener('change', resume)
     document.addEventListener('visibilitychange', resume)
     let unwatch,
       handoff,
@@ -183,6 +213,7 @@ export default function Studio({
       )
     }
     function dispose() {
+      motion.removeEventListener('change', resume)
       document.removeEventListener('visibilitychange', resume)
       stopWatching()
       state.current?.intro?.dispose()
@@ -190,6 +221,8 @@ export default function Studio({
       selectRef.current = null
       commandRef.current = null
       if (debug) delete window.inspectPoer
+      cancelRain()
+      drops.dispose()
       fleet.dispose()
       light.dispose()
       mirror.dispose()
@@ -247,6 +280,9 @@ export default function Studio({
         mirror,
         roadScene,
         setConditions,
+        rainFrame,
+        scheduleRain,
+        cancelRain,
         environment,
         updateLight,
         preview,
@@ -335,6 +371,7 @@ export default function Studio({
   function advance(dt, request, active) {
     if (!state.current || state.current.recovering || document.hidden) return
     const { sim, ctrl, roadScene, mirror, fleet } = state.current
+    state.current.cancelRain()
     if (state.current.projects.frame(dt)) return
     const { intro } = state.current
     if (intro) dt = intro.step(dt)
@@ -351,12 +388,15 @@ export default function Studio({
     if (!ctrl.reducedMotion) state.current.seconds += dt
     roadScene.update(s, x, velocity, sim.station, state.current.seconds)
     const { environment, updateLight } = state.current
+    const daylightMoving = environment.light.phase !== Number(environment.target.night)
     const changed = updateLight(dt)
     if (roadScene.light.headlights) roadScene.lightCars(fleet.vehicles)
     mirror.update(
       sim.road.mode === 'park' && !environment.moving,
-      (movie && (!environment.moving || dt > 0.15)) || (changed && !environment.moving),
+      (movie && (!environment.moving || dt > 0.15)) ||
+        (daylightMoving && changed && !environment.moving),
       reflective(fleet.vehicles),
+      changed && !daylightMoving,
     )
     const kmh = Math.round(velocity * 3.6)
     if (speed.current !== kmh) {
@@ -367,8 +407,11 @@ export default function Studio({
     if (intro) {
       if (intro.paint(ctrl) || (intro.duration && ctrl.reducedMotion)) state.current.finishIntro()
       invalidate()
-    } else if (ctrl.frame(dt, sim.road) || moving || environment.moving) invalidate()
+    } else if (ctrl.frame(dt, sim.road) || moving || (daylightMoving && environment.moving))
+      invalidate()
+    else if (environment.moving || environment.weather.rain) state.current.scheduleRain()
     clearBoard(camera.position, sim.origin ?? sim.road)
+    state.current.rainFrame(dt)
     roadScene.billboard.update(camera, sim.prism)
     state.current.projects.project()
   }
