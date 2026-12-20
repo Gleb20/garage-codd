@@ -3,7 +3,7 @@ import { clearBoard, projectView } from '../camera/prism.js'
 import { patrol } from '../simulation/patrol.ts'
 import { pointAtHit } from '../vehicles/equipment.ts'
 import React, { useLayoutEffect, useRef } from 'react'
-import { useFrame, useThree } from '@react-three/fiber'
+import { addAfterEffect, addTail, useFrame, useThree } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import * as T from 'three'
@@ -25,6 +25,7 @@ import wake from '../../assets/environment/wake.webp'
 
 export default function Studio({
   splash,
+  perf,
   speedRef,
   projectsRef,
   commandRef,
@@ -157,7 +158,8 @@ export default function Studio({
     const motion = matchMedia('(prefers-reduced-motion: reduce)')
     motion.addEventListener('change', resume)
     document.addEventListener('visibilitychange', resume)
-    let unwatch,
+    let stopPerf,
+      unwatch,
       handoff,
       submitted = false,
       recovering = false
@@ -213,6 +215,7 @@ export default function Studio({
       )
     }
     function dispose() {
+      stopPerf?.()
       motion.removeEventListener('change', resume)
       document.removeEventListener('visibilitychange', resume)
       stopWatching()
@@ -325,6 +328,15 @@ export default function Studio({
           },
           focus: (n) => ctrl.focus(n, true),
         }
+      stopPerf = perf?.watch(
+        addAfterEffect,
+        addTail,
+        gl,
+        sim,
+        environment,
+        () => vehicles[sim.current]?.clips,
+        () => timer !== undefined,
+      )
       stages.prepared()
       canvas.addEventListener('webglcontextlost', lost)
       canvas.addEventListener('webglcontextrestored', restored)

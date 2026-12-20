@@ -5,11 +5,20 @@ import { Projects } from '../ui/Projects'
 import { Header } from '../ui/Header'
 import { Hotspots } from '../ui/Hotspots.tsx'
 import { Hud } from '../ui/Hud'
+import { createPerf } from './perf.ts'
 import { useGarage } from './useGarage'
 import Studio from '../rendering/Studio'
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('qa')
+const perf = !debug && params.get('perf') === '1' ? createPerf() : undefined
+
+function Measurements({ controls }) {
+  useLayoutEffect(() => perf.listen(), [])
+  useLayoutEffect(() => perf.commit(controls))
+  return null
+}
+
 const tour =
   debug &&
   (params.has('river')
@@ -57,8 +66,15 @@ export default function App({ splash }) {
     selected,
   } = controls
   return (
-    <main inert={!ok} data-mode={mode} data-car={current} className={ok ? 'ready' : ''}>
-      {!tour && <Header controls={controls} />}
+    <main
+      onClickCapture={perf?.click}
+      inert={!ok}
+      data-mode={mode}
+      data-car={current}
+      className={ok ? 'ready' : ''}
+    >
+      {perf && <Measurements controls={controls} />}
+      {!tour && <Header controls={controls} perf={perf} />}
       <div
         className="stage"
         onWheel={() => play(false)}
@@ -99,6 +115,7 @@ export default function App({ splash }) {
               <Studio
                 {...{
                   splash,
+                  perf,
                   speedRef,
                   projectsRef,
                   commandRef,

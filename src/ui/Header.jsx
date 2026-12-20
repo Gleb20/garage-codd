@@ -1,8 +1,9 @@
-import React, { useRef } from 'react'
+import React, { useRef, useState } from 'react'
 import { fleet, vehicleById } from '../vehicles/registry.ts'
 import { Panel } from './Panel.tsx'
 import { Catalog } from './Catalog.tsx'
 import {
+  Copy,
   Maximize,
   Minimize,
   Scan,
@@ -18,7 +19,37 @@ import {
   X,
 } from 'lucide-react'
 
-function Options({ controls, close }) {
+function PerfCopy({ perf }) {
+  const [copied, setCopied] = useState(false)
+  const [manual, setManual] = useState('')
+  async function copy() {
+    const report = perf.report()
+    try {
+      await navigator.clipboard.writeText(report)
+      setManual('')
+      setCopied(true)
+    } catch {
+      setCopied(false)
+      setManual(report)
+    }
+  }
+  return (
+    <>
+      <button data-id="perf" onClick={copy}>
+        <Copy aria-hidden="true" />
+        <span aria-live="polite">{copied ? 'Отчёт скопирован' : 'Скопировать отчёт'}</span>
+      </button>
+      {manual && (
+        <label className="perf-manual">
+          Скопируйте отчёт вручную
+          <textarea autoFocus readOnly value={manual} onFocus={(e) => e.target.select()} />
+        </label>
+      )}
+    </>
+  )
+}
+
+function Options({ controls, close, perf }) {
   const { model, handle, full, park, rear, request, switching } = controls
   const run = (action) => () => {
     close()
@@ -60,11 +91,12 @@ function Options({ controls, close }) {
           {full ? 'Выйти из полного экрана' : 'На весь экран'}
         </button>
       )}
+      {perf && <PerfCopy perf={perf} />}
     </Panel>
   )
 }
 
-export function Header({ controls }) {
+export function Header({ controls, perf }) {
   const { current, pending, failed, failure, change, switching, model, tour, ok, handle, night } =
     controls
   const { panel, setPanel } = controls
@@ -161,7 +193,7 @@ export function Header({ controls }) {
       {panel === 'catalog' && (
         <Catalog models={fleet} {...{ current, pending, failed, select: choose, close }} />
       )}
-      {panel === 'options' && <Options controls={controls} close={close} />}
+      {panel === 'options' && <Options controls={controls} close={close} perf={perf} />}
     </header>
   )
 }
