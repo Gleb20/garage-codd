@@ -3,6 +3,10 @@ import sharp from 'sharp'
 import { KHRMaterialsClearcoat } from '@gltf-transform/extensions'
 import { filmMaps, patrol, plate, png } from '../materials/vinyl.mjs'
 
+// В FrontLight отражатели занимают x=283…736, y=478…730.
+// Оставляем минимум 27 пикселей исходника по краям для фильтрации.
+export const opticsCrop = { left: 256, top: 448, width: 512, height: 320 }
+
 export async function maps(w, source) {
   const { doc, surface } = w
   const texture = (name, image) => doc.createTexture(name).setMimeType('image/png').setImage(image)
@@ -56,7 +60,13 @@ export async function maps(w, source) {
   }
   w.lime = surface('Patrol • #51BC33', 0.21, 0.04).setExtension('KHR_materials_clearcoat', coat)
   w.head = surface('Reflectors', 0.19, 0.33).setBaseColorTexture(
-    texture('Optics', await image('FrontLight').png().toBuffer()),
+    texture(
+      'Optics',
+      await image('FrontLight')
+        .extract(opticsCrop)
+        .png({ compressionLevel: 9, adaptiveFiltering: true })
+        .toBuffer(),
+    ),
   )
   w.details = surface('Controls', 0.34, 0.35).setBaseColorTexture(
     texture('Instruments', await image('Textures').resize(1024).png().toBuffer()),

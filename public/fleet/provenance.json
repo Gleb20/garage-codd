@@ -191,8 +191,8 @@
       ],
       "output": {
         "file": "moto.glb",
-        "bytes": 5739392,
-        "sha256": "66b3974d338bd2be2554ce505b11ec6b197f8d8670b6823e13d3bcbbbe0da101"
+        "bytes": 4548024,
+        "sha256": "0fdb5b599916eb3aefc9e7b688f4624bc5f703677790bb8d5675e7923092cec2"
       },
       "adaptation": "База source-site. Перестроены крыло, вилка, тормоза, двигатель, защита, подножки и свет. Цепь 520 на 122 звена, звёзды 16/45. Сохранены три кофра с условной укладкой, ливрея #51BC33 и табличка «ЦОДД».",
       "metricSource": "https://www.cfmoto.com/content/dam/cfmoto/site/global/product/motorcycle/mt----mult-touring/800mt-touring/documentation/2021_800MT%20brochure_International.pdf",

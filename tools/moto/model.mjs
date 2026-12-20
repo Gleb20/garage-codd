@@ -3,7 +3,7 @@ import { details } from './details.mjs'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { workshop, rod, pipe, box, rotation, sides } from '../moskvich/parts.mjs'
-import { maps } from './maps.mjs'
+import { maps, opticsCrop } from './maps.mjs'
 import { wheels } from './wheels.mjs'
 import { islands } from './islands.mjs'
 import { cases } from './cases.mjs'
@@ -59,7 +59,13 @@ export async function motoModel(doc, scene, buffer, emit, source, body) {
         at(i === 20 ? beacon : i === 24 ? screen : body, lens, 0xffffff)
       if (i === 11 && j < 2) at(steer, trim, 0xda2818)
       if (i === 13) decal(screen, g, w.mark)
-      if (i === 14) decal(body, g, w.head)
+      if (i === 14) {
+        const { left, top, width, height } = opticsCrop
+        const uv = g.attributes.uv
+        for (let k = 0; k < uv.count; k++)
+          uv.setXY(k, (uv.getX(k) * 2048 - left) / width, (uv.getY(k) * 940 - top) / height)
+        decal(body, g, w.head)
+      }
       if (i === 16) decal(body, g, w.seat)
       if (i === 17) at(body, w.lime, 0x51bc33)
       if (i === 18) {
