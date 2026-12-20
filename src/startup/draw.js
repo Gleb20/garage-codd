@@ -16,8 +16,8 @@ function wheelPose({ start, finish, speed, paused, reduced }, now) {
 function animateWheel(painter) {
   let frame, clock
   function draw() {
-    painter.draw(wheelPose(clock, performance.timeOrigin + performance.now()))
-    if (!clock.reduced) frame = requestAnimationFrame(draw)
+    painter.draw(clock.pose ?? wheelPose(clock, performance.timeOrigin + performance.now()))
+    if (!clock.reduced && !clock.pose) frame = requestAnimationFrame(draw)
   }
   return {
     update(next) {

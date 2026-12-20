@@ -1,13 +1,52 @@
 // Встраивается Vite внутрь блока запуска HTML. Все размеры профиля в метрах.
 // Нулевая поза WheelSpin_FR, вид с +X. Направление движения −Z справа на экране.
 function mountWheel(host, id) {
-  const { kind, radius, rimRadius, count, tread } = {
-    poer: { kind: 0, radius: 0.386, rimRadius: 0.243, count: 6, tread: 72 },
-    moskvich: { kind: 1, radius: 0.32985, rimRadius: 0.229, count: 5, tread: 72 },
-    kamaz: { kind: 2, radius: 0.612, rimRadius: 0.321, count: 10, tread: 32 },
-    bus: { kind: 3, radius: 0.51, rimRadius: 0.299, count: 8, tread: 72 },
+  const { kind, radius, rimRadius, count, tread, shoulder, lip, depth } = {
+    poer: {
+      kind: 0,
+      shoulder: 0.092,
+      lip: 0.242,
+      depth: 0.114,
+      radius: 0.386,
+      rimRadius: 0.243,
+      count: 6,
+      tread: 72,
+    },
+    moskvich: {
+      kind: 1,
+      shoulder: 0.081,
+      lip: 0.232,
+      depth: 0.107,
+      radius: 0.32985,
+      rimRadius: 0.229,
+      count: 5,
+      tread: 72,
+    },
+    kamaz: {
+      kind: 2,
+      shoulder: 0.074,
+      lip: 0.321,
+      depth: 0.144,
+      radius: 0.612,
+      rimRadius: 0.321,
+      count: 10,
+      tread: 32,
+    },
+    bus: {
+      kind: 3,
+      shoulder: 0.092,
+      lip: 0.305,
+      depth: 0.149,
+      radius: 0.51,
+      rimRadius: 0.299,
+      count: 8,
+      tread: 72,
+    },
   }[id]
-  const rim = rimRadius / radius
+  // Номинальный радиус из профиля и внешний кант различаются. Для рисунка
+  // берём вершины канта и вынос от центра по +X в поставочном GLB.
+  const distance = 4.2
+  const rim = ((lip / radius) * distance) / (distance + shoulder - depth)
   const extent = 1.055
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   const canvas = document.createElement('canvas')
@@ -21,7 +60,7 @@ function mountWheel(host, id) {
     paused: null,
     reduced: motion.matches,
   }
-  let painter
+  let painter, rolling
 
   // Координаты в CSS-пикселях области просмотра. Фаза и скорость по часовой
   // стрелке в радианах и рад/с. Читаем раскладку только по запросу и при resize.
@@ -33,10 +72,13 @@ function mountWheel(host, id) {
       radius,
       rimRadius,
       diameter,
-      rimDiameter: diameter * rim,
+      rimDiameter: (diameter * rimRadius) / radius,
+      lipDiameter: diameter * rim,
+      shoulder,
+      distance,
       x: left + width / 2,
       y: top + width / 2,
-      ...wheelPose(clock, now()),
+      ...(rolling ?? wheelPose(clock, now())),
       fast: clock.fast,
     }
   }
@@ -173,6 +215,16 @@ function mountWheel(host, id) {
 
   return {
     sample,
+    // Рабочий поток отдаёт последний собранный рисунок. Дальше угол
+    // обоих слоёв задаёт один и тот же кадр основной сцены.
+    lock(pose) {
+      rolling = clock.pose = { assembly: 1, phase: pose.phase, omega: pose.omega }
+      painter.update(clock)
+    },
+    roll(phase, omega) {
+      rolling = { assembly: 1, phase, omega }
+      host.firstElementChild.style.transform = 'rotate(' + (phase - clock.pose.phase) + 'rad)'
+    },
     progress(percent) {
       // Сокращаем только оставшуюся часть сборки, не меняя уже показанную фазу.
       if (percent < 60 || clock.reduced || (clock.fast && percent < 100)) return
