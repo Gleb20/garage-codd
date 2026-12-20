@@ -10,7 +10,7 @@ const columns = {
   moto: [1, Math.tan((28 * Math.PI) / 180), 4592, 64745],
   poer: [0.359, 1, 722, 79074],
   moskvich: [0.505, 1, 3088, 68997],
-  bus: [1, 0.48, 1452, 78032],
+  bus: [1, 0.48, 1452, 77514],
   kamaz: [1, 0.325, 1348, 79576],
 }
 for (const definition of fleet.filter((v) => v.route === 'road')) {

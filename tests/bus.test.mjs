@@ -278,6 +278,57 @@ test('MAN · пять секций мачты поднимают и развор
   assert.ok(car.closed())
 })
 
+test('MAN · светлый щиток с нижним круглым прибором доступен из прохода', async () => {
+  const [, car] = await geometry(bus)
+  const panel = car.group.getObjectByName(bus.points.network.node)
+  panel.updateWorldMatrix(true, true)
+  const ray = new Raycaster(new Vector3(), new Vector3(-1, 0, 0))
+  function sample(y, z) {
+    ray.ray.origin.set(0, y, z)
+    const [hit] = ray.intersectObject(panel)
+    assert.equal(pointAtHit(bus, hit.object, hit.point), 'network')
+    return hit
+  }
+  const base = sample(2.943, 1.314)
+  near(base.point.x, -0.4)
+  const color = base.object.geometry.attributes.color
+  for (const channel of ['getX', 'getY', 'getZ']) assert.ok(color[channel](base.face.a) > 0.4)
+  // Лучи в круге попадают в прибор, на диагоналях за его ободком — в щиток.
+  for (const side of [-1, 1]) {
+    const z = 1.242 + side * 0.04
+    assert.ok(sample(2.873, z).point.x > base.point.x + 0.01)
+    assert.ok(sample(2.873 + side * 0.04, 1.242).point.x > base.point.x + 0.01)
+    near(sample(2.913, z).point.x, base.point.x)
+  }
+  assert.ok(new Box3().setFromObject(panel, true).max.x < -0.36)
+})
+
+test('MAN · чайник и поддон стоят на столешнице, обе чашки стоят на поддоне', async () => {
+  const [, car] = await geometry(bus)
+  const office = car.group.getObjectByName('Office')
+  office.updateWorldMatrix(true, true)
+  office.traverse((part) => {
+    if (part.isMesh) part.material.side = DoubleSide
+  })
+  // Изнутри столешницы вверх. В месте опоры совпадают верх и дно следующей детали.
+  const ray = new Raycaster(new Vector3(), new Vector3(0, 1, 0))
+  for (const [x, z, hasCup] of [
+    [-0.835, 1.1, false],
+    [-0.967, 0.664, false],
+    [-0.728, 0.594, true],
+    [-0.728, 0.715, true],
+  ]) {
+    ray.ray.origin.set(x, 2.19, z)
+    const [top, base, tray, cup] = ray.intersectObject(office).map((hit) => hit.point.y)
+    near(top, 2.213)
+    near(base, top)
+    if (hasCup) {
+      near(tray, top + 0.023)
+      near(cup, tray)
+    }
+  }
+})
+
 test('MAN · точки на модели, входы, переходы и показ в двух частотах кадров', async () => {
   const [, car] = await geometry(bus)
   const { cues, wait } = bus.tour
@@ -407,7 +458,11 @@ test('MAN · гладкость входа, независимая длина д
           near(road.elapsed, duration)
           near(road.x, entering ? 46 : -3.75)
           near(road.s, entering ? stop : stop + 149)
-          near(road.travel - start, 166.96943 + (entering ? distance - 149 - road.staging : 0), 0.00001)
+          near(
+            road.travel - start,
+            166.96943 + (entering ? distance - 149 - road.staging : 0),
+            0.00001,
+          )
         }
       }
   }

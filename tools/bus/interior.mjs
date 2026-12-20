@@ -146,6 +146,74 @@ function consoleTable(w, n, x, y, z, angle) {
       add(box([-0.164 + i * 0.03, 0.044, -0.074 + j * 0.028], [0.026, 0.006, 0.024]), 0x636771)
   add(box([0, 0.045, 0.086], [0.129, 0.003, 0.065]), 0x494d56)
 }
+
+// Лицевая сторона щитка в открытом шкафу. В плоскости панели +X вправо, +Y вверх.
+// Положение приборов по панораме, без подписей и показаний на экранах.
+function instrumentPanel(w, node) {
+  const put = (shape, color, material = w.trim) =>
+    w.paint(node, material, color, shape.rotateY(half).translate(-0.4, 2.991, 1.314))
+  const housing = (x, y, width, height, depth = 0.012) =>
+    put(box([x, y, depth / 2], [width, height, depth]), 0x191b21, w.frame)
+  const face = (x, y, z, width, height, color) =>
+    put(new T.PlaneGeometry(width, height).translate(x, y, z), color)
+  const disc = (x, y, z, r, color, segments = 10) =>
+    put(new T.CircleGeometry(r, segments).translate(x, y, z), color)
+  const dark = 0x10131a
+  put(box([0, 0, -0.024], [0.564, 0.418, 0.048]), 0xc3c6c5)
+
+  // Слева один высокий корпус с цветными полями над круглой ручкой.
+  put(panel([-0.163, 0.08, 0.009], [0.208, 0.206, 0.018], 0.011, 0), black, w.frame)
+  face(-0.171, 0.126, 0.019, 0.152, 0.085, 0xd1d3cb)
+  for (const [i, color] of [0xb9604b, 0x547584, 0x47827e, 0x5f888f, 0x848682].entries())
+    face(
+      -0.219 + (i % 3) * 0.048,
+      i < 3 ? 0.145 : 0.105,
+      0.0196,
+      0.04,
+      i < 3 ? 0.033 : 0.024,
+      color,
+    )
+  put(rod([-0.18, 0.033, 0.018], [-0.18, 0.033, 0.029], 0.028, 16, 0.024), 0x343842)
+  for (const x of [-0.223, -0.137]) disc(x, 0.063, 0.019, 0.01, 0x42454a)
+
+  // Два одинаковых блока по центру. Правый край частично перекрыт на панораме.
+  for (const y of [0.132, 0.021]) {
+    housing(0.071, y, 0.198, 0.1)
+    for (const x of [-0.007, 0.149])
+      for (const s of sides) {
+        disc(x, y + s * 0.024, 0.013, 0.01, 0x969da4)
+        disc(x, y + s * 0.024, 0.0136, 0.005, black, 8)
+      }
+  }
+  face(0.071, 0.145, 0.013, 0.104, 0.056, 0x93abb7)
+  face(0.071, 0.034, 0.013, 0.104, 0.056, dark)
+  housing(0.225, 0.077, 0.091, 0.21, 0.02)
+  disc(0.222, 0.136, 0.021, 0.032, 0x404750, 16)
+  for (const [i, c] of [0xc2944d, 0xb84b3c, 0x59689e].entries())
+    put(new T.RingGeometry(0.019, 0.029, 5, 1, i * 1.31, 1.31).translate(0.222, 0.136, 0.022), c)
+  for (const y of [0.048, 0.018])
+    for (const x of [0.2, 0.223, 0.246]) disc(x, y, 0.021, 0.005, grey, 8)
+
+  // Нижний ряд с красной клавишей и круглым прибором в ободке.
+  housing(-0.15, -0.122, 0.2, 0.084)
+  face(-0.15, -0.122, 0.013, 0.184, 0.068, 0x434752)
+  face(-0.15, -0.122, 0.0136, 0.177, 0.061, dark)
+  for (let i = 0; i < 4; i++)
+    put(
+      box([-0.201 + i * 0.038, -0.132, 0.018], [0.027, 0.023, 0.012]),
+      i === 1 ? 0xd34d37 : 0x34383e,
+    )
+  const x = 0.072,
+    y = -0.118
+  put(rod([x, y, 0], [x, y, 0.015], 0.05, 24, 0.047), black, w.frame)
+  disc(x, y, 0.016, 0.043, 0x434c53, 24)
+  face(x, y + 0.005, 0.017, 0.055, 0.022, dark)
+  for (const s of [-1, 0, 1]) disc(x + s * 0.014, y - 0.022, 0.017, 0.005, 0x91989f)
+  face(x, -0.188, 0.001, 0.204, 0.033, 0x93989b)
+  housing(0.251, -0.12, 0.046, 0.114)
+  face(0.251, -0.107, 0.013, 0.025, 0.023, grey)
+}
+
 export async function interior(w) {
   await salonMaps(w)
   cockpit(w)
@@ -245,24 +313,44 @@ export async function interior(w) {
       )
     }
   }
-  add(box([-0.811, 2.17, 0.624], [0.828, 0.086, 2.087]), black, w.frame, galley)
+  const counterHeight = 0.086
+  const counterTop = 2.213
+  const trayHeight = 0.023
+  const cupBase = counterTop + trayHeight
   add(
-    panel([-0.955, 2.443, 0.677], [0.43, 0.459, 0.311], 0.047, 0.004, 0, half),
+    box([-0.811, counterTop - counterHeight / 2, 0.624], [0.828, counterHeight, 2.087]),
+    black,
+    w.frame,
+    galley,
+  )
+  add(
+    panel([-0.955, counterTop + 0.459 / 2, 0.677], [0.43, 0.459, 0.311], 0.047, 0.004, 0, half),
     black,
     w.shell,
     galley,
   )
   add(box([-0.773, 2.506, 0.666], [0.068, 0.097, 0.288]), silver, w.metal, galley)
+  add(
+    box([-0.687, counterTop + trayHeight / 2, 0.666], [0.183, trayHeight, 0.274]),
+    0x43464e,
+    w.metal,
+    galley,
+  )
   for (const z of [0.6, 0.712])
-    add(rod([-0.727, 2.222, z], [-0.727, 2.323, z], 0.046, 16), liner, w.trim, galley)
-  add(rod([-0.834, 2.221, 1.12], [-0.834, 2.474, 1.12], 0.086, 16, 0.061), silver, w.metal, galley)
+    add(rod([-0.727, cupBase, z], [-0.727, cupBase + 0.101, z], 0.046, 16), liner, w.trim, galley)
+  add(
+    rod([-0.834, counterTop, 1.12], [-0.834, counterTop + 0.253, 1.12], 0.086, 16, 0.061),
+    silver,
+    w.metal,
+    galley,
+  )
   add(
     pipe(
       [
-        [-0.823, 2.413, 1.181],
-        [-0.814, 2.418, 1.249],
-        [-0.814, 2.283, 1.252],
-        [-0.816, 2.284, 1.181],
+        [-0.823, counterTop + 0.192, 1.181],
+        [-0.814, counterTop + 0.197, 1.249],
+        [-0.814, counterTop + 0.062, 1.252],
+        [-0.816, counterTop + 0.063, 1.181],
       ],
       0.013,
     ),
@@ -270,40 +358,13 @@ export async function interior(w) {
     w.frame,
     galley,
   )
-  add(rod([-0.834, 2.474, 1.12], [-0.834, 2.489, 1.12], 0.059, 16), black, w.frame, galley)
-  add(box([-0.424, 2.991, 1.314], [0.048, 0.418, 0.564]), black, w.frame, network)
-  for (let i = 0; i < 4; i++) {
-    add(box([-0.39, 2.845 + 0.098 * i, 1.314], [0.024, 0.084, 0.524]), 0x474957, w.metal, network)
-    for (let j = 0; j < 8; j++) {
-      add(
-        box([-0.373, 2.849 + 0.098 * i, 1.149 + 0.047 * j], [0.014, 0.031, 0.038]),
-        black,
-        w.frame,
-        network,
-      )
-      add(
-        box([-0.371, 2.821 + 0.098 * i, 1.149 + 0.047 * j], [0.004, 0.008, 0.009]),
-        0x55dfbf,
-        w.strip,
-        network,
-      )
-    }
-  }
-  for (let i = 0; i < 4; i++)
-    add(
-      pipe(
-        [
-          [-0.368, 2.851, 1.15 + 0.046 * i],
-          [-0.313, 2.865, 1.15 + 0.046 * i],
-          [-0.29, 3.05, 1.23 + 0.046 * i],
-          [-0.363, 3.14, 1.23 + 0.046 * i],
-        ],
-        0.006,
-      ),
-      i % 2 ? 0x77bcc9 : 0xe9b243,
-      w.trim,
-      network,
-    )
+  add(
+    rod([-0.834, counterTop + 0.253, 1.12], [-0.834, counterTop + 0.268, 1.12], 0.059, 16),
+    black,
+    w.frame,
+    galley,
+  )
+  instrumentPanel(w, network)
   add(box([0.801, 1.821, -0.068], [0.76, 0.7, 0.62]), wood, w.trim, galley)
   add(box([0.801, 2.193, -0.068], [0.783, 0.053, 0.648]), grey, w.shell, galley)
   // В нише у второго входа стоит принтер с верхней подачей бумаги.
@@ -325,7 +386,6 @@ export async function interior(w) {
     add(box([0.416, 3.014, -0.161 + 0.154 * i], [0.018, 0.022, 0.094]), black, w.frame, galley)
   add(box([-0.736, 2.432, 0.667], [0.042, 0.157, 0.211]), 0x24272f, w.frame, galley)
   add(rod([-0.741, 2.401, 0.672], [-0.741, 2.35, 0.672], 0.028, 12), 0xbbbdc4, w.metal, galley)
-  add(box([-0.687, 2.231, 0.666], [0.183, 0.023, 0.274]), 0x43464e, w.metal, galley)
   add(panel([0, 2.187, 4.193], [0.768, 0.072, 3.822], 0.033, 0.007), 0x333743, w.shell, board)
   add(panel([0, 2.229, 4.193], [0.719, 0.014, 3.764], 0.052, 0), 0x454954, w.trim, board)
   for (const s of sides) {
