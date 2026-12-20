@@ -13,7 +13,8 @@
       const { garageRetry, ...rest } = history.state
       history.replaceState(rest, '')
     }
-    document.documentElement.dataset.start = ids.includes(fixed)
+    const boat = fixed === 'kater' && !params.has('river') && !params.has('cycle') && !params.has('prism')
+    document.documentElement.dataset.start = ids.includes(fixed) || boat
       ? fixed
       : params.has('qa') ? 'poer' : ids[Math.floor(Math.random() * ids.length)]
   }
@@ -47,6 +48,14 @@
   #startup[data-recovering] { opacity: 1 !important; mask-image: none !important }
   #startup[data-recovering] [role=progressbar] { opacity: 1 !important }
   #startup-wheel:empty { display: none }
+  #startup[data-car=kater] #startup-wheel:empty {
+    display: block; width: min(42vw, 29vh, 214px);
+    background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-50 -50 100 100' fill='none' stroke='%23adf677' stroke-width='3' stroke-linecap='round'%3E%3Ccircle r='32'/%3E%3Ccircle r='37'/%3E%3Ccircle r='9'/%3E%3Cpath d='M9 0H45M-9 0H-45M0 9V45M0-9V-45M6.4 6.4L32 32M-6.4-6.4L-32-32M6.4-6.4L32-32M-6.4 6.4L-32 32'/%3E%3C/svg%3E");
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #startup[data-car=kater] #startup-wheel { animation: helm 12s linear infinite }
+    @keyframes helm { to { transform: rotate(360deg) } }
+  }
   #startup-wheel :is(canvas,svg) { display: block; width: 100%; height: 100%; stroke-width: 1 }
   #startup [role=progressbar] {
     position: relative; width: min(45vw, 36vh, 300px); margin: 0 auto;
@@ -109,7 +118,7 @@
       const start = () => {
         indicator = mountMeter(meter)
         indicator.update(Number(meter.getAttribute('aria-valuenow')))
-        window.garageStart.wheel = mountWheel(loading.firstElementChild, id)
+        if (id !== 'kater') window.garageStart.wheel = mountWheel(loading.firstElementChild, id)
       }
       const stop = () => {
         indicator?.dispose()

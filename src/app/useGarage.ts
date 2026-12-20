@@ -6,7 +6,7 @@ import { vehicleById, type VehicleId } from '../vehicles/registry.ts'
 
 type Intent = Request & { point?: string }
 
-export function useGarage(initialId: VehicleId) {
+export function useGarage(initialId: VehicleId, params: URLSearchParams) {
   const [panel, setPanel] = useState<'catalog' | 'options' | 'equipment' | null>(null)
   const [active, toggle] = useState<EquipmentState>({})
   const [hover, setHover] = useState<string | null>(null)
@@ -19,8 +19,8 @@ export function useGarage(initialId: VehicleId) {
   const [failed, setFailed] = useState<Partial<Record<VehicleId, boolean>>>({})
   const selectRef = useRef<((id?: VehicleId) => void) | null>(null)
   const [ok, ready] = useState(false)
-  const [rain, setRain] = useState(false)
-  const [night, setNight] = useState(false)
+  const [rain, setRain] = useState(() => params.get('rain') === '1')
+  const [night, setNight] = useState(() => params.get('night') === '1')
   const [full, setFull] = useState(false)
   const [tour, play] = useState(false)
   const [startWait, setWait] = useState(0)

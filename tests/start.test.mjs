@@ -36,7 +36,9 @@ test('Старт до React — четыре равных интервала и 
     assert.equal(start('?start=' + id), id)
     assert.equal(start('?qa&movie&start=' + id), id)
   }
-  for (const key of ['moto', 'velo', 'kater', 'constructor', '']) {
+  assert.equal(start('?start=kater&night=1'), 'kater')
+  assert.equal(start('?qa&river&start=kater'), 'poer')
+  for (const key of ['moto', 'velo', 'constructor', '']) {
     assert.equal(start('?start=' + key, 0.51), 'kamaz')
     assert.equal(start('?qa&start=' + key), 'poer')
   }

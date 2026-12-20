@@ -45,7 +45,7 @@ class Boundary extends React.Component {
   }
 }
 export default function App({ splash }) {
-  const controls = useGarage(splash.id)
+  const controls = useGarage(splash.id, params)
   const [cap, limitDpr] = React.useState(fullDpr)
   useLayoutEffect(() => {
     if (controls.ok) splash.open()

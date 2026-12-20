@@ -53,6 +53,7 @@ export default function Studio({
 }) {
   const initialId = splash.id
   const definition = vehicleById[initialId]
+  const byWater = definition.route === 'water'
   const movie = debug && new URLSearchParams(location.search).has('movie')
   const { scene, camera, gl, size, invalidate, get } = useThree()
   const group = useRef(),
@@ -66,10 +67,18 @@ export default function Studio({
       console.warn('Не удалось подготовить сцену', error)
       splash.fail(false, retry)
     }
-    return startup(definition, tour === 'wake' || tour === 'pier', start, splash.report, fail)
+    return startup(
+      definition,
+      byWater || tour === 'wake' || tour === 'pier',
+      start,
+      splash.report,
+      fail,
+    )
   }, [scene, gl, camera, definition, tour, splash])
 
   function start(initial, sky, maps, atlas, waterMaps, stages) {
+    // В поездке следом владеет катер. Только в просмотре реки он принадлежит сцене.
+    if (byWater) initial.wakeMap = waterMaps.pop()
     const roadScene = route(maps, atlas, waterMaps, tour === 'pier' ? patrol.beam : undefined)
     stages.road()
     scene.add(roadScene.world)
@@ -126,7 +135,7 @@ export default function Studio({
       selected,
     })
     const { vehicles } = fleet
-    const sim = traffic(vehicles, initialId, ctrl, notify)
+    let sim
     const resolution =
       limitDpr &&
       driveResolution(matchMedia('(pointer: coarse)').matches, (cap) => {
@@ -286,12 +295,20 @@ export default function Studio({
     }
     try {
       fleet.install(initialId, initial)
+      // Водный маршрут выставляет положение судна уже в конструкторе.
+      sim = traffic(vehicles, initialId, ctrl, notify)
+      if (byWater) {
+        const { length, height } = definition.dimensions
+        ctrl.vehicle(length, height, definition.views, false, sim.road.yaw, true)
+        ctrl.focus('drive', true)
+      }
       vehicles[initialId].root.visible = !tour
       stages.mounted()
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
       const preview = tour ? routePreview(camera, roadScene, movie, tour) : undefined
       if (preview) orbit.enabled = false
       light.apply(environment.sample)
+      vehicles[initialId].illuminate(environment.sample)
       busy()
       mirror.update(false, true, reflective(vehicles))
       const projects = projectView(
@@ -308,7 +325,7 @@ export default function Studio({
       const params = new URLSearchParams(location.search)
       const openBoard = debug && !tour && params.has('prism')
       let intro =
-        !tour && !openBoard && !ctrl.reducedMotion && (!movie || params.has('intro'))
+        !byWater && !tour && !openBoard && !ctrl.reducedMotion && (!movie || params.has('intro'))
           ? wheelIntro(splash, vehicles[initialId], sim.road.speed)
           : undefined
       state.current = {
