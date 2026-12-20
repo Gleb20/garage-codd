@@ -394,7 +394,7 @@ export default function Studio({
     mirror.update(
       sim.road.mode === 'park' && !environment.moving,
       (movie && (!environment.moving || dt > 0.15)) ||
-        (daylightMoving && changed && !environment.moving),
+        ((daylightMoving || ctrl.reducedMotion) && changed && !environment.moving),
       reflective(fleet.vehicles),
       changed && !daylightMoving,
     )
@@ -407,9 +407,10 @@ export default function Studio({
     if (intro) {
       if (intro.paint(ctrl) || (intro.duration && ctrl.reducedMotion)) state.current.finishIntro()
       invalidate()
-    } else if (ctrl.frame(dt, sim.road) || moving || (daylightMoving && environment.moving))
-      invalidate()
-    else if (environment.moving || environment.weather.rain) state.current.scheduleRain()
+    } else if (ctrl.frame(dt, sim.road) || moving) invalidate()
+    else if (environment.weather.rain || (!daylightMoving && environment.moving))
+      state.current.scheduleRain()
+    else if (environment.moving || (sim.boat && !ctrl.reducedMotion)) invalidate()
     clearBoard(camera.position, sim.origin ?? sim.road)
     state.current.rainFrame(dt)
     roadScene.billboard.update(camera, sim.prism)

@@ -58,6 +58,46 @@ async function open(width, query) {
   return { page, by, hit, rain }
 }
 
+async function instant() {
+  const { page, hit, by, rain } = await open(1366, '?qa')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await hit(by('trip'))
+  await page.locator('main[data-mode=park]').waitFor()
+  await page.evaluate(() => {
+    const { gl, scene } = inspectPoer
+    const render = gl.render
+    const mesh = scene.getObjectByName('Дождь')
+    window.faces = []
+    window.offscreen = 0
+    mesh.onBeforeRender = () => {
+      if (gl.getRenderTarget()) window.offscreen++
+    }
+    gl.render = function (world, camera, ...args) {
+      if (world === scene && this.getRenderTarget()?.width === 192)
+        window.faces.push([this.getActiveCubeFace(), inspectPoer.roadScene.light.wet])
+      return render.call(this, world, camera, ...args)
+    }
+  })
+  for (const on of [true, false]) {
+    await page.evaluate(() => {
+      window.faces = []
+    })
+    await rain(on)
+    await page.waitForFunction((on) => inspectPoer.roadScene.light.wet === +on, on)
+    const result = await page.evaluate(async () => {
+      for (let i = 0; i < 30; i++) await new Promise(requestAnimationFrame)
+      return { faces: window.faces, offscreen: window.offscreen }
+    })
+    samples.push({ on, ...result })
+    assert.deepEqual(
+      result.faces,
+      [0, 1, 2, 3, 4, 5].map((i) => [i, +on]),
+    )
+    assert.equal(result.offscreen, 0)
+  }
+  await page.close()
+}
+
 async function parked() {
   const { page, hit, by, rain } = await open(320, '?start=poer')
   await hit(by('trip'))
@@ -114,6 +154,29 @@ async function parked() {
   const dry = await sleep()
   samples.push({ width: 320, times, hidden, reduced, dry })
   console.log(320, 'стоянка', times.length, 'за 2,5 с, пауза, сокращённое движение, сон')
+  // Обычная сессия у пирса. Смена транспорта и причаливание идут
+  // при сокращении движения, затем возвращаем качку на мокрой стоянке.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await hit(by('catalog'))
+  await hit(page.locator('button[data-car=kater]'))
+  await page.locator('main[data-car=kater][data-mode=park]').waitFor()
+  await page.waitForTimeout(5400)
+  const pierDry = await sleep()
+  await rain(true)
+  const pierWet = await sleep()
+  assert.ok(pierWet > pierDry)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const afloat = await page.evaluate(async () => {
+    window.drops = []
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    return window.drops
+  })
+  assert.ok(afloat.length > 0 && afloat.length <= 77, 'Дождь у пирса за 2,5 с: ' + afloat.length)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await rain(false)
+  const pierAgain = await sleep()
+  samples.push({ width: 320, pierDry, pierWet, pierAgain, afloat })
+  console.log(320, 'пирс', afloat.length, 'за 2,5 с, сон в обоих состояниях')
   await page.close()
 }
 
@@ -378,6 +441,7 @@ async function matrix(width) {
 }
 
 try {
+  await instant()
   await matrix(1366)
   await matrix(390)
   await parked()

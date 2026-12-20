@@ -270,7 +270,9 @@ export function traffic(
     // Обе лампы мигают по времени манёвра, включая прямые и контрруление.
     car.indicate?.(Math.floor(road.elapsed / 0.36) % 2 === 0 ? road.indicator : null)
     if ((!swap || crossing) && car === cars[current] && delta > 0) car.roll(delta)
-    return water(current) || animating || phase !== 'park' || boarding > 0
+    // След затухает и при сокращении движения. После него частоту
+    // фоновой качки и осадков на стоянке выбирает Studio.
+    return !!car.wake?.mesh.visible || animating || phase !== 'park' || boarding > 0
   }
   return {
     prism,

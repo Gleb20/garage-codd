@@ -179,3 +179,18 @@ test('Ходовые огни на воде не подсвечивают МКА
   update({ boat })
   assert.deepEqual(beams(), [0, 0])
 })
+
+test('На пирсе при сокращении движения после исчезновения следа кадры нужны только механизмам', async () => {
+  const car = await mount()
+  const motion = { ...camera, reducedMotion: true }
+  const sim = traffic({ kater: car }, 'kater', motion, () => {})
+  for (let i = 0; i < 180; i++) sim.frame(0.1, stop, {})
+  assert.equal(sim.mode, 'park')
+  assert.equal(sim.frame(0.1, stop, {}), false)
+  assert.equal(sim.frame(0.1, stop, { search: true }), true)
+  motion.reducedMotion = false
+  const y = car.root.position.y
+  assert.ok(sim.frame(0.2, stop, {}))
+  assert.notEqual(car.root.position.y, y)
+  car.dispose()
+})
