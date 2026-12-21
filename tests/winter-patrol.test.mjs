@@ -43,6 +43,16 @@ test('Зимний Poer · штатный скелет, отдельные бю�
     pack.frame(0.1)
     const lights = car.root.getObjectByName('WinterLights')
     const rack = car.root.getObjectByName('WinterRack')
+    const trim = car.root.getObjectsByProperty('name', 'WinterTinsel')
+    assert.equal(trim.length, 5)
+    assert.equal(new Set(trim.map((item) => item.material)).size, 1)
+    assert.equal(trim[0].material.uniforms, lights.material.uniforms)
+    const points = trim.reduce((n, item) => n + item.geometry.attributes.position.count, 0)
+    assert.ok(points <= 1600)
+    const body = trim.find((item) => item.parent === car.root)
+    const edges = new Box3().setFromObject(body, true)
+    assert.ok(edges.min.z < -2.29 && edges.max.y > 1.7)
+    assert.ok(edges.min.x < -0.84 && edges.max.x > 0.84)
     const greeting = car.root.getObjectByName('WinterGreeting')
     assert.ok(
       rack.geometry.attributes.position.count / 3 + greeting.geometry.index.count / 3 <= 4000,
@@ -63,6 +73,8 @@ test('Зимний Poer · штатный скелет, отдельные бю�
     assert.equal(lights.material.uniforms.time.value, 0)
     const disposed = []
     const items = [
+      ...trim.map((item) => item.geometry),
+      trim[0].material,
       lights.geometry,
       lights.material,
       rack.geometry,
@@ -88,6 +100,7 @@ test('Зимний Poer · штатный скелет, отдельные бю�
     assert.equal(disposed.length, items.length)
     assert.equal(new Set(disposed).size, items.length)
     assert.ok(!lights.parent && !rack.parent && !greeting.parent)
+    assert.ok(trim.every((item) => !item.parent))
   }
   car.dispose()
 })
@@ -112,6 +125,17 @@ test('Зимний Poer · подарки не входят в объём пов
     'SideLeftHinge',
     'BeaconLenses',
   ].map((name) => car.group.getObjectByName(name))
+  const garlands = ['SideLeftHinge', 'SideRightHinge', 'HatchHinge', 'TailgateHinge'].map(
+    (name) => {
+      const hinge = car.group.getObjectByName(name)
+      const strip = hinge.getObjectByName('WinterTinsel')
+      assert.equal(strip.parent, hinge)
+      return strip
+    },
+  )
+  const centers = garlands.map((item) =>
+    new Box3().setFromObject(item, true).getCenter(new Vector3()),
+  )
   const triangle = new Triangle()
   let shown = false,
     warning = false
@@ -123,6 +147,13 @@ test('Зимний Poer · подарки не входят в объём пов
     )
     car.root.updateMatrixWorld(true)
     pack.frame(dt)
+    if (frame === 159 || frame === 269) {
+      for (const [i, strip] of garlands.entries()) {
+        const center = new Box3().setFromObject(strip, true).getCenter(new Vector3())
+        const travel = center.distanceTo(centers[i])
+        assert.ok(frame === 159 ? travel > 0.2 : travel < 1e-6, strip.parent.name + ' · ' + travel)
+      }
+    }
     if (greeting.visible) {
       shown = true
       assert.equal(car.clips.Display.t, car.clips.Display.d)

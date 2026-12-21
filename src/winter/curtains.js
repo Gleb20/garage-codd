@@ -1,3 +1,4 @@
+import { tinsel } from './tinsel.js'
 import { greeting } from './screens.js'
 
 // Размеры сняты с развёрток в tools/bus/finish и tools/kamaz/body.
@@ -95,7 +96,8 @@ function mount(car, id, uniforms) {
   })
   if (!skin) return
   const strip = monitor(bus)
-  group.add(strip)
+  const trim = tinsel(bus, uniforms)
+  group.add(strip, trim)
   const { onBeforeCompile, customProgramCacheKey } = skin
   const key = skin.customProgramCacheKey()
   skin.customProgramCacheKey = () => key + '-winter-curtains-' + id
@@ -105,11 +107,16 @@ function mount(car, id, uniforms) {
   }
   skin.onBeforeCompile = decorate
   skin.needsUpdate = true
-  const detach = () => strip.removeFromParent()
+  const detach = () => {
+    strip.removeFromParent()
+    trim.removeFromParent()
+  }
   group.addEventListener('removed', detach)
   return () => {
     group.removeEventListener('removed', detach)
     detach()
+    trim.geometry.dispose()
+    trim.material.dispose()
     strip.material.map.dispose()
     strip.material.dispose()
     strip.geometry.dispose()

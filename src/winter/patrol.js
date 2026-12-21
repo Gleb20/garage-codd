@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { parcels } from './parcels.js'
+import { parcels, tinsel } from './parcels.js'
 
 // Отдельный кадр в паузе между полными циклами штатного предупреждения.
 // Светодиодный шрифт 5 × 7 сохраняет читаемость с общего плана.
@@ -67,9 +67,13 @@ function mount(car) {
   const { luggage, lamps } = parcels(id)
   const message = id === 'poer' && greeting(car.group.getObjectByName('DisplayHinge'))
   car.root.add(luggage, lamps)
+  const trim = tinsel(car, lamps.material.uniforms)
   // Сессия сначала снимает модель и освобождает все ресурсы GLB. Сразу
   // отсоединяем экран, чтобы сессия не забрала и временную карту надписи.
-  const detach = () => message && message.removeFromParent()
+  const detach = () => {
+    trim.detach()
+    if (message) message.removeFromParent()
+  }
   car.group.addEventListener('removed', detach)
   let previous = car.clips.Warning?.t
   return {
@@ -87,6 +91,8 @@ function mount(car) {
     },
     dispose() {
       car.group.removeEventListener('removed', detach)
+      detach()
+      trim.dispose()
       for (const item of [message, lamps, luggage]) {
         if (!item) continue
         item.removeFromParent()

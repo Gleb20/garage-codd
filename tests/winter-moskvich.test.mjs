@@ -4,6 +4,7 @@ import { Box3, Vector3, Group } from 'three'
 import { geometry } from './vehicle.mjs'
 import { moskvich } from '../src/vehicles/moskvich/index.ts'
 import { parcels } from '../src/winter/parcels.js'
+import { patrol } from '../src/winter/patrol.js'
 import { screens } from '../src/winter/screens.js'
 
 test('Москвич · багажник на рейлингах не заслоняет камеры и не входит в ход двери', async () => {
@@ -56,4 +57,37 @@ test('Праздничные полосы оставляют проекты на
   for (const { root } of boards) assert.equal(root.children.length, 0)
   assert.equal(vehicles.kater.group.children.length, 0)
   assert.equal(disposed, 1)
+})
+
+test('Москвич · огни на кузове остаются на месте, задняя секция следует за дверью', async () => {
+  const [, car] = await geometry(moskvich)
+  const vehicles = { moskvich: car }
+  const decor = patrol({
+    vehicles,
+    environment: { sample: { dusk: 1 } },
+    gl: { domElement: { height: 844 } },
+    ctrl: { reducedMotion: true },
+  })
+  decor.frame(1)
+  const body = car.root.children.find((o) => o.name === 'WinterTinsel')
+  const lift = car.group.getObjectByName('Lift')
+  const back = lift.getObjectByName('WinterTinsel')
+  assert.equal(back.parent, lift)
+  assert.equal(body.material, back.material)
+  assert.equal(body.material.uniforms.time.value, 0)
+  assert.equal(body.material.uniforms.night.value, 1)
+  assert.ok(
+    body.geometry.attributes.position.count + back.geometry.attributes.position.count <= 1400,
+  )
+  const edges = new Box3().setFromObject(body, true)
+  assert.ok(edges.min.x < -0.86 && edges.max.x > 0.86 && edges.min.z < -2)
+  assert.ok(edges.max.y > 1.57 && edges.max.y < 1.65)
+  const closed = new Box3().setFromObject(back, true)
+  for (let i = 0; i < 50; i++) car.step(0.025, { cargo: true })
+  car.root.updateMatrixWorld(true)
+  assert.ok(new Box3().setFromObject(body, true).equals(edges))
+  assert.ok(new Box3().setFromObject(back, true).max.y > closed.max.y + 0.4)
+  car.group.removeFromParent()
+  assert.ok(!body.parent && !back.parent)
+  decor.dispose()
 })
