@@ -21,7 +21,21 @@ export const hullPaint = 'Водный патруль'
 export const hullMask =
   'gl_FrontFacing && vMapUv.y<.36 && dot(nonPerturbedNormal,viewMatrix[1].xyz)>-.42'
 
+// В одном примитиве Poer находятся окрашенные стойки, зеркала и хром.
+// Альбедо уже в линейном пространстве, до влияния неба и фонарей.
+export const poerTrim = 'Trim • graphite & chrome'
+export function trimMask(shader) {
+  const marker = '#include <map_fragment>'
+  if (!shader.fragmentShader.includes('bool coatedTrim='))
+    shader.fragmentShader = shader.fragmentShader.replace(
+      marker,
+      marker +
+        '\nbool coatedTrim=diffuseColor.g>.10 && diffuseColor.g>2.*max(diffuseColor.r,diffuseColor.b);',
+    )
+}
+
 export function paintProfile(name) {
+  if (name === poerTrim) return 'vinylTrim'
   if (name === hullPaint) return 'hull'
   if (name === satinPaint) return 'satin'
   return panels.has(name) ? 'rain' : ''
@@ -60,6 +74,8 @@ export function beads() {
 // Координаты в метрах детали. Капли остаются на месте при поворотах
 // кузова и движении дверей, независимо от раскладки графики в атласе.
 export function paintRain(shader, { wet, lampsPower, nearest, shore }, map, profile = 'rain') {
+  const trim = profile === 'vinylTrim'
+  if (trim) trimMask(shader)
   const hull = profile === 'hull'
   shader.uniforms.paintWet = wet
   if (hull) {
@@ -123,7 +139,7 @@ export function paintRain(shader, { wet, lampsPower, nearest, shore }, map, prof
         `
       #include <normal_fragment_maps>
       float film=0.;
-      if(paintWet>0.${hull ? ' && ' + hullMask : ''}) {
+      if(paintWet>0.${hull ? ' && ' + hullMask : trim ? ' && coatedTrim' : ''}) {
         ${local}
         float up=(vec4(nonPerturbedNormal,0.)*viewMatrix).y;
         vec3 n=abs(vPanelNormal);
@@ -147,7 +163,7 @@ export function paintRain(shader, { wet, lampsPower, nearest, shore }, map, prof
       .replace(
         '#include <opaque_fragment>',
         /* glsl */ `
-      if(film>0.${hull ? ' || (shorePower>0. && gl_FrontFacing && dot(nonPerturbedNormal,viewMatrix[1].xyz)>-.42)' : ' || paintPower>0.'}) {
+      if(film>0.${hull ? ' || (shorePower>0. && gl_FrontFacing && dot(nonPerturbedNormal,viewMatrix[1].xyz)>-.42)' : trim ? ' || (paintPower>0. && coatedTrim)' : ' || paintPower>0.'}) {
         vec3 toEye=(vec4(vViewPosition,0.)*viewMatrix).xyz;
         vec3 eye=normalize(toEye);
         vec3 panel=inverseTransformDirection(normal,viewMatrix);

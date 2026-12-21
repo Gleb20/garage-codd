@@ -11,7 +11,12 @@ import { pavementLights, streetLights } from '../src/world/night.js'
 test('Лак только на окрашенных деталях семи моделей', async () => {
   const io = new NodeIO()
   const expected = {
-    poer: ['Patrol • gloss vinyl', 'Canopy / green alloy', 'Bumper • patrol wrap'],
+    poer: [
+      'Patrol • gloss vinyl',
+      'Canopy / green alloy',
+      'Bumper • patrol wrap',
+      'Trim • graphite & chrome',
+    ],
     moskvich: ['Zelenka.001'],
     kamaz: ['Zelenka_CODD', 'Enamel'],
     bus: ['MAN • #51BC33'],

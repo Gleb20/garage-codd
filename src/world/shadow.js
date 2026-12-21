@@ -1,5 +1,5 @@
 import { mask, parkBounds } from './masks.ts'
-import { hullMask, hullPaint, panels } from '../rendering/paintRain.js'
+import { hullMask, hullPaint, panels, poerTrim, trimMask } from '../rendering/paintRain.js'
 import { materialHooks } from '../rendering/materialHooks.ts'
 import * as T from 'three'
 
@@ -131,6 +131,7 @@ const detailLight = /* glsl */ `
 // Границы берём из локальных координат GLB до перемещения машины.
 function surface(car, name) {
   if (panels.has(name)) return 'panel'
+  if (name === poerTrim) return 'vinylTrim'
   if (name === hullPaint) return 'hull'
   if (name === 'Graphite' && car.getObjectByName('Ladders')) return 'trim'
   if (name === 'Insulated walls') return 'roof'
@@ -176,6 +177,7 @@ export function underpass(
         mat.onBeforeCompile = function (shader, gl) {
           before.call(this, shader, gl)
           if (mixed) exteriorMask(shader, kind)
+          if (kind === 'vinylTrim') trimMask(shader)
           Object.assign(shader.uniforms, {
             crossing,
             bridgeMap: lightMap,
@@ -191,7 +193,13 @@ export function underpass(
             hit,
             hit + '\n directLight.color*=skyVisibility;',
           )
-          const mask = mixed ? 'vExterior>.5' : hull ? 'paintedHull' : ''
+          const mask = mixed
+            ? 'vExterior>.5'
+            : hull
+              ? 'paintedHull'
+              : kind === 'vinylTrim'
+                ? 'coatedTrim'
+                : ''
           const direct = exterior
             ? `
             float shade=mix(.82*cloudCover,1.,dusk);

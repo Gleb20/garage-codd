@@ -145,3 +145,22 @@ test('КамАЗ · маска лестницы не захватывает ка
   assert.deepEqual(green, new Set(['Ladders', 'Mast', 'Spiral']))
   assert.deepEqual(exterior, new Set(['Interior']))
 })
+
+test('Poer · винил в отделке использует свет дверей, хром и зеркало исключены из маски', (t) => {
+  const { light, compile, dispose } = fixture()
+  t.after(dispose)
+  const trim = compile('Trim • graphite & chrome')
+  assert.equal(trim.uniforms.bodyLamps, light.nearest)
+  assert.equal(trim.uniforms.paintLamps, light.nearest)
+  assert.match(trim.fragmentShader, /bool coatedTrim=diffuseColor.g>/)
+  assert.match(trim.fragmentShader, /if\(paintWet>0\. && coatedTrim\)/)
+  assert.match(trim.fragmentShader, /if\(coatedTrim\) skyVisibility/)
+  assert.match(trim.fragmentShader, /paintPower>0\. && coatedTrim/)
+  assert.ok(trim.uniforms.street)
+  for (const name of ['Mirror silver', 'Grille • bright chrome', 'Solar glass']) {
+    const other = compile(name)
+    assert.notEqual(other.key, trim.key)
+    assert.equal(other.uniforms.paintLamps, undefined)
+    assert.equal(other.uniforms.bodyLamps, undefined)
+  }
+})

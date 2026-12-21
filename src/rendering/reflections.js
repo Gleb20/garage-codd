@@ -1,3 +1,4 @@
+import { poerTrim, trimMask } from './paintRain.js'
 import { materialHooks } from './materialHooks.ts'
 import * as T from 'three'
 
@@ -82,12 +83,18 @@ export function reflections(gl, scene, models) {
             profile = 'coach'
         } else if (/^Patrol|^Bumper/.test(mat.name)) profile = 'vinyl'
         else if (mat.name === 'Solar glass') profile = 'tinted'
+        else if (mat.name === poerTrim) profile = 'vinylTrim'
         else if (/^Grille • bright|^Mirror silver|^Reflector|^Trim •/.test(mat.name))
           profile = 'plating'
         if (!profile || !capture(mat)) continue
-        const [lod, coat, scale] = coatings[profile]
+        const trim = profile === 'vinylTrim'
+        // Одна выборка той же кубической карты. Раздельные LOD и доли отражения.
+        const [lod, coat, scale] = trim
+          ? coatings.vinyl.map((v, i) => ' (coatedTrim ? ' + v + ' : ' + coatings.plating[i] + ')')
+          : coatings[profile]
         mat.customProgramCacheKey = () => profile
         mat.onBeforeCompile = (shader) => {
+          if (trim) trimMask(shader)
           shader.uniforms.streetReflection = fixed ? environment : uniform
           shader.fragmentShader =
             'uniform samplerCube streetReflection;\n' +
