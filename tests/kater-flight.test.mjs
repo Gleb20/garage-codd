@@ -53,7 +53,7 @@ function rig(width, boat) {
     const { s, x } = sim.origin ?? sim.road
     return new Vector3(x, 0, relativeZ(bridge.s, s)).add(camera.position)
   }
-  return { sim, cars, camera, frame, reach, eye, style: orbit.domElement.style }
+  return { sim, cars, camera, frame, reach, eye, orbit, style: orbit.domElement.style }
 }
 
 function check(width, from, id, time) {
@@ -374,4 +374,42 @@ test('Катер ↔ велосипед · один пролёт паралле�
     assert.equal(sim.current, to)
     if (to === 'kater') assert.ok(sim.boat.x < bridge.minX && camera.position.y < 5)
   }
+})
+
+test('Велосипед → катер · подъём с текущего азимута и постоянный объектив до снижения', (t) => {
+  normalMotion(t)
+  for (const width of [390, 1366])
+    for (const park of [false, true])
+      for (const zoom of [1, 0.55, 1.4]) {
+        const { frame, reach, camera, sim, orbit } = rig(width)
+        const source = target('velo', park)
+        if (park) reach(target('velo'))
+        reach(source)
+        frame(source, 2)
+        if (zoom !== 1) {
+          orbit.dispatchEvent({ type: 'start' })
+          camera.position.sub(orbit.target).multiplyScalar(zoom).add(orbit.target)
+          orbit.update()
+          orbit.dispatchEvent({ type: 'end' })
+          frame(source)
+        }
+        const direction = () =>
+          Math.atan2(camera.position.x - orbit.target.x, camera.position.z - orbit.target.z)
+        const start = direction()
+        const to = target('kater', park)
+        let field
+        for (let i = 1; i <= 660 && sim.current !== 'kater'; i++) {
+          const before = camera.quaternion.clone()
+          frame(to)
+          if (i <= 76) assert.ok(Math.cos(direction() - start) > 0.99999)
+          if (i >= 78 && i <= 370) {
+            field ??= camera.fov
+            assert.ok(field <= (width === 390 ? 54 : 45))
+            assert.ok(Math.abs(camera.fov - field) < 1e-7)
+            assert.ok(camera.quaternion.angleTo(before) < 0.04)
+          }
+        }
+        assert.equal(sim.current, 'kater')
+        assert.equal(sim.mode, park ? 'park' : 'drive')
+      }
 })

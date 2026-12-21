@@ -14,6 +14,7 @@ export type Request = { id: VehicleId; park: boolean; name: string; reset?: bool
 export interface Camera {
   readonly reducedMotion: boolean
   readonly inRoom?: boolean
+  readonly azimuth?: number
   exchange(active: boolean): void
   focus(name: string, instant?: boolean, seconds?: number): void
   vehicle(

@@ -112,8 +112,9 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     joining = undefined
     manual = false
     idle = 0
+    const lifting = name === 'lift' || name === 'riverLift'
     const unobstructed =
-      name === 'lift' ||
+      lifting ||
       name === 'exchange' ||
       name === 'overtake' ||
       name === 'cabin' ||
@@ -151,8 +152,8 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       if (arrival) return cycleArrival(size.width / size.height)
       return afloat
         ? boatView(name, cameras, size, heading, opening, riverX)
-        : name === 'lift'
-          ? liftView(size, length, cycle)
+        : lifting
+          ? liftView(size, length, cycle, name === 'riverLift' ? from.theta : undefined)
           : cycle && (name === 'drive' || name === 'home' || name === 'boarding')
             ? ridingView(size, cameras, name)
             : pairSight(
@@ -305,6 +306,27 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
           camera.position.z -= 0.23 * seat * Math.exp(-((Math.max(0, x - 0.39) / 0.4) ** 2))
         }
         if (leaving) camera.quaternion.slerp(gaze, Math.max(0, 1 - t * 3.1))
+      } else if (name === 'riverLift') {
+        // Уходим вверх с показанного ракурса без облёта в сторону опор.
+        const lateral = MathUtils.lerp(
+          from.radius * Math.sin(from.phi),
+          radius * Math.cos(to.elevation),
+          t,
+        )
+        const height = MathUtils.lerp(
+          from.radius * Math.cos(from.phi),
+          radius * Math.sin(to.elevation),
+          t,
+        )
+        place(
+          from.theta,
+          Math.atan2(lateral, height),
+          Math.hypot(lateral, height),
+          start.clone().lerp(end, t),
+          field,
+          shift,
+          horizontal * (1 - t),
+        )
       } else
         place(
           from.theta + (az + (tangent ? heading - initialHeading : 0)) * t,
@@ -607,6 +629,9 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     },
     cover(opacity) {
       if (canvas.style) canvas.style.opacity = String(1 - opacity)
+    },
+    get azimuth() {
+      return orient().theta
     },
     get reducedMotion() {
       return motion.matches

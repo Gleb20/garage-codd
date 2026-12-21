@@ -29,7 +29,8 @@ export function riverTransfer(
   const pass = toWater && !bike && !parked ? bridgeFlight(land, motion.road.s) : undefined
   const departing = !toWater && !parked && !camera.reducedMotion && 'bridgeShot' in motion
   const lead = departing ? motion.bridgeShot() : (pass?.lead ?? 1.28)
-  const park = bike && !parked ? parkFlight(toWater, boat, land.length) : undefined
+  const startAngle = bike && toWater ? (camera.azimuth ?? motion.road.yaw + Math.PI) : undefined
+  const park = bike && !parked ? parkFlight(toWater, boat, land.length, startAngle) : undefined
   const distance = Math.abs(relativeZ(motion.road.s, bridge.s))
   const span =
     pass?.span ?? (park ? parkTime : departing ? spanTime : bike ? 7.55 : 5.1 + distance / 232)
@@ -57,7 +58,8 @@ export function riverTransfer(
   let turn = 0,
     time = 0,
     landing = false
-  if (duration && !departing) camera.focus(toWater ? 'lift' : view, false, lead)
+  if (duration && !departing)
+    camera.focus(toWater ? (bike ? 'riverLift' : 'lift') : view, false, lead)
   next.showCrew?.(parked ? 0 : 1)
   next.support?.(parked ? 0 : 1)
   function step(dt: number) {
@@ -114,7 +116,7 @@ export function riverTransfer(
     else if (time >= lead && deck) camera.flyover?.(deck.frame)
     else if (time >= lead)
       camera.flyover?.((size) => {
-        const a = liftView(size, land.length, bike)
+        const a = liftView(size, land.length, bike, startAngle)
         const b = boatView(view, boat.views, size, water.yaw, undefined, water.x)
         const rise = smooth(u, 0, 0.235)
         const lower = smooth(u, 0.59, 0.79)
@@ -123,7 +125,7 @@ export function riverTransfer(
           .clone()
           .lerp(new Vector3(0, 0, 0), rise)
           .lerp(b.target, lower)
-        const angle = a.azimuth + (bike ? ground.yaw : 0)
+        const angle = startAngle ?? a.azimuth + (bike ? ground.yaw : 0)
         const deltaYaw = b.azimuth - angle - turn
         turn += Math.atan2(Math.sin(deltaYaw), Math.cos(deltaYaw))
         const az = angle + turn * smooth(u, 0.18, 0.79)
@@ -144,7 +146,10 @@ export function riverTransfer(
         return {
           eye,
           aim,
-          fov: lerp(lerp(a.fov, 54, rise), b.fov, lower),
+          fov:
+            bike && toWater
+              ? lerp(a.fov, b.fov, descent)
+              : lerp(lerp(a.fov, 54, rise), b.fov, lower),
           shift: lerp(a.offset, b.offset, lower),
         }
       })

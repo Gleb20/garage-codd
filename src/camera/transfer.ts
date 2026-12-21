@@ -70,7 +70,7 @@ export function stationFlight(t: number, car: Road, bike: Road, length: number) 
 
 // Выходим на ось велодорожки до подъёма выше консольных светильников.
 const cycleAngle = Math.PI
-export function liftView(size: Size, length: number, cycle: boolean) {
+export function liftView(size: Size, length: number, cycle: boolean, riverAngle?: number) {
   const moto = !cycle && length < 3
   const bus = length > 12
   const shot = cycle
@@ -79,6 +79,15 @@ export function liftView(size: Size, length: number, cycle: boolean) {
       ? cue([0, 1, 0], -2.98, 0.17, 7.5, 2.85)
       : cue([0, 1.4, 0], bus ? -3.08 : -2.98, 0.17, Math.max(12, length + 4), 7.3)
   const view = frameView('lift', { lift: shot }, size, 1, 0)
+  if (riverAngle !== undefined) {
+    // Вертикально над велосипедом оставляем запас до консолей фонарей.
+    const fov = MathUtils.clamp(
+      MathUtils.radToDeg(2 * Math.atan((0.64 * size.height) / size.width)),
+      45,
+      54,
+    )
+    return { ...view, fov, radius: 4.25, azimuth: riverAngle, elevation: 1.37 }
+  }
   if (cycle) return closer(view, 3.55)
   // У длинного кузова при взгляде вдоль дороги ближние зеркала
   // заметно шире проекции на плоскости цели.
