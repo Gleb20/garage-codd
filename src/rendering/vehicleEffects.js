@@ -1,3 +1,4 @@
+import { roadEquipment } from './roadEquipment.ts'
 import { daylight } from '../simulation/conditions.ts'
 import { bindHotspots } from './hotspots.ts'
 import { createCrew } from '../crew/crew.ts'
@@ -181,6 +182,8 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
     const running =
       definition.runningLights && runningLights(movingFrame, definition.runningLights, !!headlamps)
     if (running) undo.push(running.dispose)
+    const equipment = roadEquipment(movingFrame, group, definition.id)
+    if (equipment) undo.push(equipment.dispose)
     const seat = definition.seats.driver
     const wheel = group.getObjectByName('SteeringWheel')
     const driver = seat && createCrew(seat, wheel?.userData.gripTilt, movingFrame)
@@ -222,6 +225,7 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
     })
     function illuminate({ headlights, instruments, dusk, cover = 0 }) {
       running?.setNight(headlights)
+      equipment?.setNight(headlights)
       car.setNight?.(headlights, instruments)
       for (const [m, power] of panels) m.emissiveIntensity = power * (0.52 + 0.48 * instruments)
       for (const [m, opacity] of halos) m.opacity = opacity * headlights
@@ -243,6 +247,7 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
       ...car,
       root: floor.root,
       project: bindHotspots(group, definition.points),
+      wipe: equipment?.wipe,
       indicate: lamps?.indicate,
       signalLamps: lamps?.lenses,
       illuminate,

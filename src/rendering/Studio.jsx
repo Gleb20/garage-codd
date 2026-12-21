@@ -190,6 +190,15 @@ export default function Studio({
       drops.frame(dt, sim, vehicles, environment.sample, ctrl.reducedMotion)
       spray.frame(dt, sim, vehicles, environment.sample, ctrl.reducedMotion)
     }
+    function wipeFrame(dt) {
+      let sweeping = false
+      for (const id in vehicles) {
+        const car = vehicles[id]
+        if (car.root.visible && car.wipe?.(dt, environment.weather.rain, ctrl.reducedMotion))
+          sweeping = true
+      }
+      return sweeping
+    }
     function setConditions(target) {
       environment.request(target)
       busy()
@@ -211,6 +220,7 @@ export default function Studio({
       if (document.hidden || state.current.recovering || state.current.projects.paused) return
       const changed = updateLight(dt)
       rainFrame(dt)
+      wipeFrame(dt)
       if (!changed) return
       roadScene.lightCars(vehicles)
       mirror.update(false, dt > 0.15 || !environment.moving, reflective(vehicles))
@@ -366,6 +376,7 @@ export default function Studio({
         roadScene,
         setConditions,
         rainFrame,
+        wipeFrame,
         scheduleRain,
         cancelRain,
         environment,
@@ -501,11 +512,12 @@ export default function Studio({
       const meter = speedRef.current
       if (meter) meter.textContent = kmh
     }
+    const sweeping = state.current.wipeFrame(dt)
     if (intro) {
       if (intro.paint(ctrl) || (intro.duration && ctrl.reducedMotion)) state.current.finishIntro()
       invalidate()
     } else if (ctrl.frame(dt, sim.road) || moving) invalidate()
-    else if (environment.weather.rain || (!daylightMoving && environment.moving))
+    else if (sweeping || environment.weather.rain || (!daylightMoving && environment.moving))
       state.current.scheduleRain()
     else if (environment.moving || (sim.boat && !ctrl.reducedMotion)) invalidate()
     clearBoard(camera.position, sim.origin ?? sim.road)

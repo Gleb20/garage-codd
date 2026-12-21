@@ -25,7 +25,22 @@ export function runningLights(root: Group, anchors: LampLayout, separateHeadligh
   }
 }
 
-function lenses(root: Group, anchors: LampLayout, blink: boolean) {
+export function fogLights(root: Group, front: LampLayout['front']) {
+  const lamps = lenses(root, { front }, false)
+  return {
+    setNight(headlights: number) {
+      lamps.indicate(headlights < 1 ? 'both' : null, 1 - headlights)
+    },
+    dispose: lamps.dispose,
+  }
+}
+
+function lenses(
+  root: Group,
+  anchors: LampLayout | { front: LampLayout['front']; rear?: never },
+  blink: boolean,
+) {
+  const fog = !anchors.rear
   const geometry = new PlaneGeometry(3, 5)
   const material = new ShaderMaterial({
     transparent: true,
@@ -37,15 +52,20 @@ function lenses(root: Group, anchors: LampLayout, blink: boolean) {
         offset = position.xy * 2.;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
-    uniforms: { power: { value: 1 }, rear: { value: 0 } },
+    uniforms: {
+      power: { value: 1 },
+      rear: { value: 0 },
+      roundLens: { value: Number(fog && anchors.front.height > anchors.front.width * 0.8) },
+    },
     fragmentShader: `
-      uniform float rear,power;
+      uniform float rear,power,roundLens;
       varying vec2 offset;
       void main() {
         vec2 p = abs(offset);
         float edge = length(max(p - vec2(.78, .54), 0.) * vec2(2., 1.));
-        float lens = 1. - smoothstep(.28, .54, edge);
-        float halo = .73 * exp(-dot(p * vec2(.8, .49), p * vec2(.8, .49)));
+        float lens = 1. - smoothstep(.28, .54, mix(edge, length(p) - .46, roundLens));
+        vec2 glow = p * mix(vec2(.8, .49), vec2(.78), roundLens);
+        float halo = .73 * exp(-dot(glow, glow));
         ${
           blink
             ? 'vec3 light = mix(vec3(1., .16, .002), vec3(1., .49, .014), lens);'
@@ -57,15 +77,16 @@ function lenses(root: Group, anchors: LampLayout, blink: boolean) {
         #include <colorspace_fragment>
       }`,
   })
-  const tail = blink ? material : material.clone()
-  if (!blink) tail.uniforms.rear.value = 1
+  const tail = blink || fog ? material : material.clone()
+  if (tail !== material) tail.uniforms.rear.value = 1
   const lamps: { lamp: Mesh; side: Indicator; end: keyof LampLayout }[] = []
   for (const end of ['front', 'rear'] as const) {
     const pair = anchors[end]
+    if (!pair) continue
     for (const side of ['left', 'right'] as const) {
       const lamp = new Mesh(geometry, end === 'rear' ? tail : material)
       const yaw = end === 'front' ? Math.PI - pair.outward : pair.outward
-      lamp.name = (blink ? 'Indicator_' : 'Running_') + end + '_' + side
+      lamp.name = (blink ? 'Indicator_' : fog ? 'Fog_' : 'Running_') + end + '_' + side
       lamp.position.fromArray(pair[side])
       lamp.rotation.set(-pair.tilt, side === 'right' ? yaw : -yaw, 0, 'YXZ')
       lamp.scale.set(pair.width, pair.height, 1)
