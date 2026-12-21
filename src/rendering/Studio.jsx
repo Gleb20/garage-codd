@@ -409,15 +409,16 @@ export default function Studio({
       scene.visible = false
       await nextFrame()
       scene.visible = true
+      // Подготовка программ и сбор списка карт тоже занимают время кадра.
+      let batch = performance.now()
       const programs = light.prepare(camera)
       scene.visible = false
-      let batch = performance.now()
       for (const map of vehicleMaps(scene)) {
-        gl.initTexture(map)
         if (performance.now() - batch > 5) {
           await nextFrame()
           batch = performance.now()
         }
+        gl.initTexture(map)
       }
       stages.uploaded()
       await programs
@@ -427,6 +428,10 @@ export default function Studio({
       vehicles[initialId].illuminate(environment.sample)
       busy()
       stages.lit()
+      // Дать заставке кадр между захватом куба и компиляцией для экрана.
+      scene.visible = false
+      await nextFrame()
+      scene.visible = true
       const screen = compileVisible(gl, camera, scene, scene)
       scene.visible = false
       await screen

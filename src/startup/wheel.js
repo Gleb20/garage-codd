@@ -207,6 +207,8 @@ function mountWheel(host, id) {
     }
     if (clock.reduced !== motion.matches) {
       clock.reduced = motion.matches
+      // После неподвижного рисунка разгоняемся с нулевой фазы без новой сборки.
+      clock.overlap = 0
       clock.start = (clock.paused ?? time) - clock.finish
     }
     clock.size = Math.min(960, Math.ceil(host.clientWidth * Math.max(1.5, devicePixelRatio)))

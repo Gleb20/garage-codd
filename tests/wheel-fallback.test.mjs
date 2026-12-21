@@ -6,7 +6,7 @@ import { runInNewContext } from 'node:vm'
 const draw = readFileSync(new URL('../src/startup/draw.js', import.meta.url), 'utf8')
 
 test('Запасное колесо передаёт равномерный ход композитору до стыка с моделью', () => {
-  let now = 1000,
+  let now = 800,
     tick,
     painted,
     spin
@@ -30,7 +30,7 @@ test('Запасное колесо передаёт равномерный хо
   wheel.update(clock)
   assert.ok(painted.omega < clock.speed)
   assert.equal(spin, undefined)
-  now = 1100
+  now = 900
   const callback = tick
   tick = undefined
   callback()

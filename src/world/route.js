@@ -110,6 +110,9 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
     bend: printed(marker('bend')),
     reverse: printed(marker('reverse')),
   }
+  // Разносим генерацию карт и геометрию по кадрам. На границах цикла
+  // даём время заставке, не засчитывая готовность дороги раньше монтажа.
+  if (checkpoint) await checkpoint(0, sectors.length)
   m.estates = estateMaterials(m.solid, owned)
   m.rail = m.solid.clone()
   const bed = roadbed(m, diff, normal, arm, owned)
@@ -186,6 +189,7 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
       enabled: !!sector.station,
     })
   }
+  if (checkpoint) await checkpoint(sections.length, sectors.length)
   m.lights.finish()
   const river = sections.find((v) => v.sector.bridge)
   const scroll = waterfront(river.part, river.template, m.lights)

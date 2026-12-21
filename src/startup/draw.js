@@ -1,9 +1,11 @@
 // Одинаковая шкала времени для основного потока и OffscreenCanvas.
 // performance.timeOrigin у страницы и рабочего потока различается.
-function wheelPose({ start, finish, speed, paused, reduced }, now) {
+function wheelPose({ start, finish, speed, paused, reduced, overlap = 240 }, now) {
   if (reduced) return { assembly: 1, phase: 0, omega: 0 }
   const elapsed = Math.max(0, (paused ?? now) - start)
-  const rolling = Math.max(0, elapsed - finish) / 1000
+  // Спицы уже видны, пока ещё проступает протектор. Перекрываем эти
+  // фазы, чтобы готовый рисунок не замирал перед первым поворотом.
+  const rolling = Math.max(0, elapsed - finish + overlap) / 1000
   // Интеграл плавного разгона до линейных 1,6 м/с за 320 мс.
   const t = Math.min(rolling / 0.32, 1)
   return {
@@ -137,7 +139,9 @@ function mountMeter(element) {
   function draw(time) {
     const dt = Math.max(0, Math.min(32, time - last))
     last = time
-    const rate = 0.1 + (target - value) / 220
+    // Раскладываем малые шаги подготовки сцены на несколько кадров.
+    // После первого кадра сцены сразу догоняем последние проценты.
+    const rate = (target === 100 ? 0.1 : 0.01) + (target - value) / 168
     paint(Math.min(target, value + dt * rate))
     frame = value < target ? requestAnimationFrame(draw) : undefined
   }

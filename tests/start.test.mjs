@@ -55,10 +55,12 @@ test('Сборка, разгон и равномерное вращение ид
   const finish = clock.finish
   assert.equal(sample(finish / 2).assembly, 0.5)
   assert.equal(sample(finish).assembly, 1)
-  assert.equal(sample(finish).omega, 0)
-  assert.equal(sample(finish + 160).omega, 2)
-  assert.equal(sample(finish + 320).omega, 4)
-  for (const ms of [finish, finish + 160, finish + 320, finish + 500]) {
+  const roll = finish - 240
+  assert.equal(sample(roll).omega, 0)
+  assert.equal(sample(roll + 160).omega, 2)
+  assert.ok(sample(finish).omega > clock.speed * 0.8)
+  assert.equal(sample(roll + 320).omega, 4)
+  for (const ms of [roll, roll + 160, finish, roll + 320, finish + 500]) {
     const speed = (sample(ms + 0.01).phase - sample(ms - 0.01).phase) / 0.00002
     assert.ok(Math.abs(speed - sample(ms).omega) < 1e-6)
   }
@@ -67,6 +69,53 @@ test('Сборка, разгон и равномерное вращение ид
   assert.deepEqual(sample(5000), moving)
   clock.reduced = true
   assert.deepEqual({ ...sample(5000) }, { assembly: 1, phase: 0, omega: 0 })
+})
+
+test('После статичного колеса разгон начинается с нуля, сборка не повторяется', () => {
+  const script = readFileSync(new URL('../src/startup/wheel.js', import.meta.url), 'utf8')
+  let now = 0,
+    sync
+  const motion = {
+    matches: true,
+    addEventListener: (_, fn) => (sync = fn),
+    removeEventListener() {},
+  }
+  const mount = runInNewContext(
+    draw + '\nwheelShader = () => ({ draw(){}, dispose(){} })\n' + script + '\nmountWheel',
+    {
+      document: { createElement: () => ({}), addEventListener() {}, removeEventListener() {} },
+      window: { addEventListener() {}, removeEventListener() {} },
+      matchMedia: () => motion,
+      performance: { now: () => now, timeOrigin: 100 },
+      devicePixelRatio: 1,
+      requestAnimationFrame: () => 1,
+      cancelAnimationFrame() {},
+    },
+  )
+  const wheel = mount(
+    {
+      clientWidth: 100,
+      getBoundingClientRect: () => ({ width: 100, left: 0, top: 0 }),
+      append() {},
+      replaceChildren() {},
+    },
+    'poer',
+  )
+  now = 2100
+  const still = wheel.sample()
+  assert.equal(still.assembly, 1)
+  assert.equal(still.omega, 0)
+  motion.matches = false
+  sync()
+  assert.deepEqual(wheel.sample(), still)
+  now += 160
+  const turning = wheel.sample()
+  assert.equal(turning.assembly, 1)
+  assert.ok(Math.abs(turning.omega * turning.radius - 0.8) < 1e-8)
+  motion.matches = true
+  sync()
+  assert.deepEqual(wheel.sample(), still)
+  wheel.dispose()
 })
 
 test('Полоса и число догоняют подтверждённый процент, останавливаются и не прыгают после сна', () => {
@@ -115,7 +164,7 @@ test('Полоса и число догоняют подтверждённый �
   document.hidden = true
   sync()
   const frozen = width
-  meter.update(97)
+  meter.update(96)
   assert.equal(tick, undefined)
   step(5000)
   assert.equal(width, frozen)
@@ -125,8 +174,14 @@ test('Полоса и число догоняют подтверждённый �
   assert.ok(width > frozen && width < frozen + 10)
   for (let i = 0; i < 80; i++) {
     step()
-    assert.ok(width <= 97)
+    assert.ok(width <= 96)
   }
+  assert.equal(width, 96)
+  assert.equal(tick, undefined)
+  meter.update(97)
+  step(32)
+  assert.ok(width > 96 && width < 97)
+  for (let i = 0; i < 10; i++) step()
   assert.equal(width, 97)
   assert.equal(tick, undefined)
   meter.update(100)

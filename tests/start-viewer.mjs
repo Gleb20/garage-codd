@@ -220,6 +220,7 @@ async function fixed(id, mobile) {
       all: Object.keys(vehicles),
       visible: rig.root.visible,
       mirror: mirror.bindings,
+      s: sim.road.s,
       eye: camera.position.toArray(),
     }
   })
@@ -235,7 +236,9 @@ async function fixed(id, mobile) {
     .setFromSphericalCoords(pose.radius, Math.PI / 2 - pose.elevation, pose.azimuth)
     .add(pose.target)
   // Конечная точка отлёта учитывает обочину и опоры, как и первый кадр сопровождения.
-  roadEye(eye, roadState(0, false), d.length, d.height)
+  // На нулевой отметке портал. Поездка начинается на прямой за ним.
+  assert.equal(info.s, 47)
+  roadEye(eye, roadState(info.s, false), d.length, d.height)
   assert.ok(eye.distanceTo(new Vector3(...info.eye)) < 1e-5, JSON.stringify({ eye, info }))
   assert.deepEqual(
     [info.all, info.visible, info.current, info.mirror],
