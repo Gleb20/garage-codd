@@ -200,3 +200,75 @@ test('скрытие после готовности не добавляет п�
   frame(5010)
   assert.equal(perf.summary().actions[0].raf.maxMs, 15)
 })
+
+test('Счётчик программ отделяет подъезд от первого показа и повтора', () => {
+  const { perf, frame, sim, change } = session()
+  const programs = [1]
+  const stop = perf.watch(
+    () => () => {},
+    () => () => {},
+    { info: { programs } },
+  )
+  const select = (ms, on) =>
+    change(ms, { active: { display: on }, request: { id: 'poer', point: 'display' } })
+  select(10, true)
+  programs.push(2)
+  frame(20, { Display: { active: false } })
+  sim.mode = 'park'
+  const display = (ms, active, t, warning) =>
+    frame(ms, { Display: { active, t, d: 1 }, Warning: { active: warning } })
+  display(30, true, 0.1, false)
+  programs.push(3)
+  display(40, true, 0.6, true)
+  display(50, true, 1, true)
+  select(60, false)
+  display(70, false, 0, false)
+  select(80, true)
+  display(90, true, 1, true)
+  const [first, , repeat] = perf.summary().actions
+  assert.deepEqual(
+    [first.programsAtClick, first.programsBefore, first.programsAtWarning, first.programsAfter],
+    [1, 2, 3, 3],
+  )
+  assert.deepEqual([repeat.programsBefore, repeat.programsAfter], [3, 3])
+  stop()
+})
+
+test('Замер карты различает сеть, декодирование, ожидание очереди и интервал до следующего кадра', () => {
+  const { perf, frame } = session()
+  const controller = new AbortController()
+  frame(10)
+  const map = perf.inspectionMap('drive/display.png', controller.signal)
+  frame(14)
+  map.fetched()
+  frame(37)
+  map.decoded()
+  frame(70)
+  map.uploading()
+  frame(102)
+  map.uploaded(68)
+  controller.abort()
+  frame(118)
+  assert.deepEqual(perf.summary().inspectionMaps, [
+    {
+      path: 'drive/display.png',
+      startMs: 10,
+      fetchMs: 4,
+      decodeMs: 23,
+      initStartMs: 70,
+      initTextureMs: 32,
+      nextRafMs: 50,
+      initToNextRafMs: 48,
+      status: 'done',
+    },
+  ])
+  const hidden = perf.inspectionMap('drive/cab.png', new AbortController().signal)
+  hidden.fetched()
+  hidden.decoded()
+  hidden.uploading()
+  hidden.uploaded(118)
+  perf.visibility(true)
+  perf.visibility(false)
+  frame(5000)
+  assert.equal(perf.summary().inspectionMaps[1].nextRafMs, undefined)
+})

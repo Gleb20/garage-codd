@@ -9,7 +9,7 @@ mkdirSync(out, { recursive: true })
 const server = await preview({
   configFile: false,
   base: '/garage-codd/',
-  preview: { host: '127.0.0.1', port: 0 },
+  preview: { host: '127.0.0.1', port: Number(process.env.GARAGE_QA_PORT || 0), strictPort: true },
 })
 let browser
 try {
@@ -100,6 +100,24 @@ try {
   assert.equal(report.renderDpr, 1)
   assert.ok(report.raf.p95Ms > 0 && report.raf.maxMs >= report.raf.p95Ms)
   assert.ok(report.firstWarningMs > 0)
+  assert.deepEqual(
+    report.inspectionMaps.map((m) => m.path).sort(),
+    ['drive/cab.png', 'drive/controls.png', 'drive/display.png'],
+  )
+  for (const map of report.inspectionMaps) {
+    assert.equal(map.status, 'done')
+    assert.ok(map.fetchMs >= 0 && map.decodeMs >= 0 && map.initTextureMs >= 0)
+    assert.ok(map.initStartMs >= map.startMs && map.nextRafMs > 0)
+    assert.ok(map.initToNextRafMs >= map.initTextureMs)
+  }
+  const display = report.actions.find((a) => a.kind === 'display')
+  for (const count of [
+    display.programsAtClick,
+    display.programsBefore,
+    display.programsAtWarning,
+    display.programsAfter,
+  ])
+    assert.ok(Number.isInteger(count) && count > 0)
   assert.deepEqual(
     report.actions.map((a) => a.kind),
     ['rain', 'night', 'trip', 'display', 'swap'],

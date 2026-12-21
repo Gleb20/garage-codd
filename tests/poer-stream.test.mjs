@@ -1,4 +1,5 @@
 import { Group, Mesh, MeshStandardMaterial, Texture } from 'three'
+import { createPerf } from '../src/app/perf.ts'
 import { inspectionMaps } from '../src/rendering/inspectionMaps.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -49,7 +50,7 @@ test('В дорожной копии Poer изменены только три �
   assert.ok(files[drivePoer].length < source.length - 2000000)
 })
 
-function session(t) {
+function session(t, perf) {
   function replace(key, value) {
     const before = globalThis[key]
     globalThis[key] = value
@@ -88,7 +89,7 @@ function session(t) {
       uploads.push([frames, map.image.width])
     },
   }
-  const request = inspectionMaps(group, details, gl, () => draws++)
+  const request = inspectionMaps(group, details, gl, () => draws++, perf?.inspectionMap)
   replace('createImageBitmap', async (size) => {
     const bitmap = image(size)
     images.push(bitmap)
@@ -103,6 +104,7 @@ function session(t) {
   })
   return {
     request,
+    gl,
     small,
     maps,
     images,
@@ -175,4 +177,53 @@ test('Уход во время декодирования и поздний от
   assert.ok(x.small.every((i) => i.count === 0))
   assert.equal(x.images.length, 3)
   assert.ok(x.images.every((i) => i.count === 1))
+})
+
+test('Отказ второй передачи возвращает её превью, сохраняет первую и освобождает остальные', async (t) => {
+  const perf = createPerf()
+  const x = session(t, perf)
+  const init = x.gl.initTexture
+  x.gl.initTexture = (map) => {
+    init(map)
+    if (x.uploads.length === 2) throw Error('initTexture')
+  }
+  const warn = t.mock.method(console, 'warn', () => {})
+  await x.request(true)
+  assert.equal(warn.mock.callCount(), 1)
+  assert.deepEqual(
+    perf.summary().inspectionMaps.map((m) => m.status),
+    ['done', 'failed', 'cancelled'],
+  )
+  assert.ok(perf.summary().inspectionMaps[1].initTextureMs >= 0)
+  assert.equal(x.draws, 1)
+  assert.deepEqual(
+    x.maps.map((m) => m.image),
+    [x.images[0], x.small[1], x.small[2]],
+  )
+  assert.deepEqual(
+    x.small.map((i) => i.count),
+    [1, 0, 0],
+  )
+  assert.deepEqual(
+    x.images.map((i) => i.count),
+    [0, 1, 1],
+  )
+  await x.request(true)
+  assert.equal(x.requests.length, 3)
+  x.request(false)
+  await x.request(true)
+  assert.equal(x.requests.length, 5)
+  assert.deepEqual(
+    x.uploads.map(([, width]) => width),
+    [1024, 512, 512, 2048],
+  )
+  assert.deepEqual(
+    x.small.map((i) => i.count),
+    [1, 1, 1],
+  )
+  assert.deepEqual(
+    x.images.map((i) => i.count),
+    [0, 1, 1, 0, 0],
+  )
+  assert.equal(x.draws, 3)
 })

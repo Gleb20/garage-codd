@@ -112,7 +112,13 @@ export default function Studio({
       mount: (car) => {
         const rig = mountVehicle(car, parent, roadScene, mirror, shadow, light)
         if (car.definition.inspectionMaps) {
-          const inspect = inspectionMaps(car.group, car.definition.inspectionMaps, gl, invalidate)
+          const inspect = inspectionMaps(
+            car.group,
+            car.definition.inspectionMaps,
+            gl,
+            invalidate,
+            perf?.inspectionMap,
+          )
           return {
             ...rig,
             inspect,

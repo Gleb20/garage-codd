@@ -57,10 +57,26 @@ type Action = {
   commitMs: number
   responseMs: number | null
   warningMs?: number
+  programsAtClick?: number
+  programsBefore?: number
+  programsAtWarning?: number
+  programsAfter?: number
   sceneMs: number | null
   doneMs: number | null
   status: 'pending' | 'done' | 'failed' | 'cancelled' | 'hidden'
   raf: ReturnType<typeof intervals>
+}
+
+type MapSample = {
+  path: string
+  startMs: number
+  fetchMs?: number
+  decodeMs?: number
+  initStartMs?: number
+  initTextureMs?: number
+  nextRafMs?: number
+  initToNextRafMs?: number
+  status: 'pending' | 'done' | 'failed' | 'cancelled' | 'hidden'
 }
 
 const browser = {
@@ -72,6 +88,8 @@ const browser = {
 export function createPerf(clock = browser) {
   const raf = intervals()
   const actions: Action[] = []
+  const inspectionMaps: MapSample[] = []
+  const programs = () => renderer?.info.programs?.length
   const pending = new Map<Kind, Action>()
   const submitted = new Map<Action, number>()
   const pauses: { start: number; end?: number }[] = []
@@ -137,6 +155,7 @@ export function createPerf(clock = browser) {
         status: 'pending',
         raf: intervals(),
       }
+      if (kind === 'display') item.programsAtClick = item.programsBefore = programs()
       actions.push(item)
       if (actions.length > 100) actions.shift()
       pending.set(kind, item)
@@ -180,9 +199,18 @@ export function createPerf(clock = browser) {
         if (!done && sim.mode !== (to === 'park' ? 'enter' : 'leave')) continue
       } else if (kind === 'display') {
         const clip = clips?.Display
-        if (!clip || sim.current !== 'poer' || clip.active !== to) continue
-        if (to && clips?.Warning?.active) item.warningMs ??= round(clock.now() - item.clickMs)
+        if (!clip || sim.current !== 'poer') continue
+        if (clip.active !== to) {
+          // Пока едем к стоянке, программы окружения тоже могут измениться.
+          item.programsBefore = programs()
+          continue
+        }
+        if (to && clips?.Warning?.active && item.warningMs === undefined) {
+          item.warningMs = round(clock.now() - item.clickMs)
+          item.programsAtWarning = programs()
+        }
         done = clip.t === (to ? clip.d : 0)
+        if (done) item.programsAfter = programs()
       } else {
         if (env.target[kind] !== to) continue
         const { clouds, rain, wet } = env.weather
@@ -219,10 +247,59 @@ export function createPerf(clock = browser) {
       timer = undefined
     } else pauses.at(-1)!.end = clock.now()
   }
+  function inspectionMap(path: string, signal: AbortSignal) {
+    let start = clock.now()
+    const sample: MapSample = { path, startMs: round(start), status: 'pending' }
+    inspectionMaps.push(sample)
+    if (inspectionMaps.length > 300) inspectionMaps.shift()
+    const epoch = hidden ? -1 : pauses.length
+    const interrupted = () => hidden || pauses.length !== epoch
+    const cancel = () => finish('cancelled')
+    function finish(status: MapSample['status']) {
+      signal.removeEventListener('abort', cancel)
+      if (sample.status === 'pending') sample.status = interrupted() ? 'hidden' : status
+    }
+    signal.addEventListener('abort', cancel, { once: true })
+    return {
+      fetched() {
+        const now = clock.now()
+        sample.fetchMs = round(now - start)
+        start = now
+      },
+      decoded() {
+        sample.decodeMs = round(clock.now() - start)
+      },
+      uploading() {
+        start = clock.now()
+        sample.initStartMs = round(start)
+      },
+      uploaded(frame: number) {
+        sample.initTextureMs = round(clock.now() - start)
+        finish('done')
+        // Интервал между тактами браузера, включая работу остальной сцены.
+        if (sample.status === 'done')
+          clock.request((next) => {
+            if (interrupted()) return
+            sample.nextRafMs = round(next - frame)
+            sample.initToNextRafMs = round(clock.now() - start)
+          })
+      },
+      failed() {
+        if (sample.status !== 'pending') return
+        const elapsed = round(clock.now() - start)
+        if (sample.initStartMs !== undefined) sample.initTextureMs = elapsed
+        else if (sample.fetchMs === undefined) sample.fetchMs = elapsed
+        else sample.decodeMs ??= elapsed
+        finish('failed')
+      },
+    }
+  }
+
   function summary() {
     return {
       raf: raf.report(),
       firstWarningMs,
+      inspectionMaps: inspectionMaps.map((sample) => ({ ...sample })),
       actions: actions.map((item) => ({
         ...item,
         clickMs: round(item.clickMs),
@@ -237,6 +314,7 @@ export function createPerf(clock = browser) {
       clicked = event.timeStamp > 0 && event.timeStamp <= now ? event.timeStamp : now
     },
     commit,
+    inspectionMap,
     frame,
     sleep,
     visibility,

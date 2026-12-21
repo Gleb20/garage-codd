@@ -1,4 +1,5 @@
 import type { Group, Mesh, MeshStandardMaterial, Texture, WebGLRenderer } from 'three'
+import type { createPerf } from '../app/perf.ts'
 import { asset } from '../shared/assets.ts'
 import type { InspectionMaps } from '../vehicles/types.ts'
 
@@ -15,6 +16,7 @@ async function decode(blob: Blob) {
   }
 }
 
+type Trace = ReturnType<typeof createPerf>['inspectionMap']
 type ImageData = Awaited<ReturnType<typeof decode>>
 function close(image: ImageData) {
   if ('close' in image) image.close()
@@ -27,6 +29,7 @@ export function inspectionMaps(
   details: InspectionMaps,
   gl: Pick<WebGLRenderer, 'initTexture'>,
   invalidate: () => void,
+  trace?: Trace,
 ) {
   const pending = new Set<Texture>()
   group.traverse((node) => {
@@ -38,6 +41,7 @@ export function inspectionMaps(
   let job: AbortController | undefined
   async function load(controller: AbortController) {
     const { signal } = controller
+    const timings = trace && new Map<Texture, ReturnType<Trace>>()
     const decoded = new Map<Texture, ImageData>()
     function release() {
       for (const image of decoded.values()) close(image)
@@ -48,18 +52,28 @@ export function inspectionMaps(
       await Promise.all(
         [...pending].map(async (map) => {
           const { path, size } = details[map.name]
-          const response = await fetch(asset(path), { signal })
-          if (!response.ok) throw Error(path + ' HTTP ' + response.status)
-          const image = await decode(await response.blob())
-          if (signal.aborted) return close(image)
-          decoded.set(map, image)
-          if (image.width !== size || image.height !== size) throw Error('Размер карты ' + path)
+          const timing = trace?.(path, signal)
+          try {
+            const response = await fetch(asset(path), { signal })
+            if (!response.ok) throw Error(path + ' HTTP ' + response.status)
+            const blob = await response.blob()
+            timing?.fetched()
+            const image = await decode(blob)
+            if (signal.aborted) return close(image)
+            timing?.decoded()
+            decoded.set(map, image)
+            if (image.width !== size || image.height !== size) throw Error('Размер карты ' + path)
+            if (timing) timings?.set(map, timing)
+          } catch (error) {
+            timing?.failed()
+            throw error
+          }
         }),
       )
       // По одной передаче в GPU за кадр. Порядок прихода HTTP не влияет на
       // целостность набора при сетевой ошибке и не задерживает сам съезд.
       for (const [map, image] of decoded) {
-        await new Promise(requestAnimationFrame)
+        const frame = await new Promise<number>(requestAnimationFrame)
         if (signal.aborted) return
         const preview = map.image as ImageData
         // Размер изменился. Уничтожаем прежнее хранилище WebGL перед
@@ -67,14 +81,18 @@ export function inspectionMaps(
         map.dispose()
         map.image = image
         map.needsUpdate = true
+        const timing = timings?.get(map)
+        timing?.uploading()
         try {
           gl.initTexture(map)
         } catch (error) {
+          timing?.failed()
           map.dispose()
           map.image = preview
           map.needsUpdate = true
           throw error
         }
+        timing?.uploaded(frame)
         close(preview)
         pending.delete(map)
         decoded.delete(map)
