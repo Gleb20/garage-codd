@@ -97,3 +97,16 @@ test('Телефон на 25 FPS получает помощь, колебани
   frames(25, 4)
   assert.deepEqual(limits, [1.25])
 })
+
+test('Первые 600 мс после снижения не влияют на решение об откате при нагрузке на CPU', () => {
+  const { limits, controller } = run(true)
+  const frame = (ms) => controller.frame(ms, 'drive', 2)
+  // Установка исходного DPR, один пропуск после старта и два окна по 1,6 с.
+  for (let n = 0; n < 82; n++) frame(40)
+  assert.deepEqual(limits, [1.25])
+  for (let n = 0; n < 6; n++) frame(100)
+  for (let n = 0; n < 39; n++) frame(40)
+  assert.deepEqual(limits, [1.25])
+  frame(40)
+  assert.deepEqual(limits, [1.25, 1.6])
+})

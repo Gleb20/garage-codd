@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import * as T from 'three'
 import { driveResolution } from './resolution.ts'
+import { driveViewport } from './driveViewport.ts'
 import { gantry } from './gantry.js'
 import { precipitation } from './rain.js'
 import { reflections } from './reflections'
@@ -29,7 +30,7 @@ import wake from '../../assets/environment/wake.webp'
 
 export default function Studio({
   splash,
-  limitDpr,
+  adaptive,
   steady,
   perf,
   speedRef,
@@ -138,11 +139,12 @@ export default function Studio({
     })
     const { vehicles } = fleet
     let sim
+    const viewport = adaptive ? driveViewport(gl, scene, camera) : undefined
     const resolution =
-      limitDpr &&
+      viewport &&
       driveResolution(matchMedia('(pointer: coarse)').matches, (cap) => {
         mark('dpr-limit-' + cap)
-        limitDpr(cap)
+        viewport.limit(cap)
       })
     const previousRotation = camera.quaternion.clone()
     function quality(ms, driving) {
@@ -279,6 +281,7 @@ export default function Studio({
       motion.removeEventListener('change', resume)
       document.removeEventListener('visibilitychange', resume)
       stopWatching()
+      viewport?.dispose()
       state.current?.intro?.dispose()
       state.current = undefined
       selectRef.current = null

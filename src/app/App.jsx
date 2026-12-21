@@ -12,7 +12,7 @@ import Studio from '../rendering/Studio'
 
 const params = new URLSearchParams(location.search)
 const debug = params.has('qa')
-// Новый размер буфера пока проверяем отдельно. Отчёт perf сам по себе
+// Адаптацию пока проверяем отдельно. Отчёт perf сам по себе
 // должен показывать тот же режим, что и обычный просмотр.
 const adaptive = !debug && params.get('quality') === 'adaptive'
 const perf = !debug && params.get('perf') === '1' ? createPerf() : undefined
@@ -46,7 +46,6 @@ class Boundary extends React.Component {
 }
 export default function App({ splash }) {
   const controls = useGarage(splash.id, params)
-  const [cap, limitDpr] = React.useState(fullDpr)
   useLayoutEffect(() => {
     if (controls.ok) splash.open()
   }, [controls.ok, splash])
@@ -106,7 +105,7 @@ export default function App({ splash }) {
           <Canvas
             frameloop={debug ? 'always' : 'demand'}
             shadows={{ type: PCFShadowMap }}
-            dpr={[1, cap]}
+            dpr={[1, fullDpr]}
             camera={{ fov: 35.8, near: 0.045, far: 420, position: [-6, 3, -7] }}
             gl={{
               alpha: true,
@@ -120,7 +119,7 @@ export default function App({ splash }) {
               <Studio
                 {...{
                   splash,
-                  limitDpr: adaptive ? limitDpr : undefined,
+                  adaptive,
                   steady:
                     ok &&
                     !controls.pending &&

@@ -31,11 +31,11 @@ export function driveResolution(phone: boolean, limit: (cap: number) => void) {
   }
   function change(lower: boolean) {
     reduced = lower
-    // При тяжёлом перегрузе сразу выбираем меньший буфер, без второго
-    // перераспределения. При DPR 1,6 это 1,1 против обычных 1,25.
+    // При тяжёлом перегрузе сразу выбираем меньшую область за один шаг.
+    // При DPR 1,6 это 1,1 против обычных 1,25.
     const scale = before > budget * 1.45 ? 0.68 : 0.78
     limit(lower ? Math.max(1, Math.round(dpr * scale * 20) / 20) : fullDpr)
-    // Изменение буфера и первые кадры на новом размере не входят в сравнение.
+    // Смена разрешения и первые кадры на новом размере не входят в сравнение.
     skip = 600
     pause()
   }
