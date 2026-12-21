@@ -4,7 +4,7 @@ import * as T from 'three'
 import { bridge, bankLimit } from '../src/world/river.ts'
 import { halfBlock } from '../src/world/ring.ts'
 import { verge, depotDrifts } from '../src/winter/drifts.js'
-import { lightsGeometry } from '../src/winter/station.js'
+import { lightsGeometry, welcome } from '../src/winter/station.js'
 import { fireworks } from '../src/winter/fireworks.js'
 
 test('Сугробы за отбойником обрываются перед съездом и рекой', () => {
@@ -69,4 +69,50 @@ test('Залпы следуют за местностью, гаснут при �
   assert.equal(stars.visible, false)
   display.dispose()
   assert.equal(scene.children.length, 0)
+})
+
+test('Одна вечерняя волна идёт по фасаду к ели. Сокращение движения оставляет ровный свет', () => {
+  const sim = {
+    mode: 'enter',
+    current: 'poer',
+    road: { mode: 'enter', station: 324, remaining: 5 },
+  }
+  const lights = welcome()
+  const idle = lights.centre.value
+  lights.frame(sim, 0, false)
+  assert.equal(lights.centre.value, idle)
+  for (const id of ['velo', 'kater']) {
+    sim.current = id
+    lights.frame(sim, 1, false)
+    assert.equal(lights.centre.value, idle)
+  }
+  sim.current = 'bus'
+  sim.mode = 'swap'
+  lights.frame(sim, 1, false)
+  assert.equal(lights.centre.value, idle)
+  sim.mode = 'enter'
+  for (const [remaining, z] of [
+    [7, -20],
+    [6, -10],
+    [5, 0],
+    [4, 10],
+    [3.1, 19],
+  ]) {
+    sim.road.remaining = remaining
+    lights.frame(sim, 1, false)
+    assert.equal(lights.centre.value, z)
+  }
+  sim.mode = sim.road.mode = 'park'
+  lights.frame(sim, 1, false)
+  sim.mode = sim.road.mode = 'enter'
+  sim.road.remaining = 5
+  lights.frame(sim, 1, false)
+  assert.equal(lights.centre.value, idle)
+  const fixed = welcome()
+  fixed.frame(sim, 1, true)
+  assert.equal(fixed.centre.value, idle)
+  const interrupted = welcome()
+  interrupted.frame(sim, 1, false)
+  interrupted.frame(sim, 1, true)
+  assert.equal(interrupted.centre.value, idle)
 })

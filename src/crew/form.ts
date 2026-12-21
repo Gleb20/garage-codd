@@ -321,7 +321,7 @@ function cyclingGlove(loft: Loft, hand: Bone, side: number) {
   )
 }
 
-function headwear(loft: Loft, head: Bone, hat: Headwear) {
+export function headwear(loft: Loft, head: Bone, hat: Headwear) {
   switch (hat) {
     case 'cap':
       // Околыш, кант, наклонная тулья, гнутый козырёк и кокарда.

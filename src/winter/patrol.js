@@ -1,5 +1,4 @@
 import * as T from 'three'
-import { coat } from './coat.js'
 import { parcels } from './parcels.js'
 
 // Отдельный кадр в паузе между полными циклами штатного предупреждения.
@@ -64,15 +63,15 @@ function greeting(panel) {
 }
 
 function mount(car) {
-  const { luggage, lamps } = parcels()
-  const message = greeting(car.group.getObjectByName('DisplayHinge'))
-  const reset = coat(car.root.getObjectByName('Driver'))
+  const id = car.definition.id
+  const { luggage, lamps } = parcels(id)
+  const message = id === 'poer' && greeting(car.group.getObjectByName('DisplayHinge'))
   car.root.add(luggage, lamps)
   // Сессия сначала снимает модель и освобождает все ресурсы GLB. Сразу
   // отсоединяем экран, чтобы сессия не забрала и временную карту надписи.
-  const detach = () => message.removeFromParent()
+  const detach = () => message && message.removeFromParent()
   car.group.addEventListener('removed', detach)
-  let previous = car.clips.Warning.t
+  let previous = car.clips.Warning?.t
   return {
     frame(dt, { environment, gl, ctrl }) {
       const uniforms = lamps.material.uniforms
@@ -80,6 +79,7 @@ function mount(car) {
       uniforms.night.value = environment.sample.dusk
       luggage.material.color.setScalar(1 - uniforms.night.value * 0.41)
       uniforms.time.value = ctrl.reducedMotion ? 0 : uniforms.time.value + dt
+      if (!message) return
       const { Display, Warning } = car.clips
       if (Display.t !== Display.d) message.visible = false
       else if (Warning.t < previous) message.visible = !message.visible
@@ -87,8 +87,8 @@ function mount(car) {
     },
     dispose() {
       car.group.removeEventListener('removed', detach)
-      reset()
       for (const item of [message, lamps, luggage]) {
+        if (!item) continue
         item.removeFromParent()
         item.geometry.dispose()
         item.material.map?.dispose()
@@ -99,19 +99,22 @@ function mount(car) {
 }
 
 export function patrol(ctx) {
-  let car, decoration
+  const racks = ['poer', 'moskvich'].map((id) => ({ id }))
   return {
     frame(dt) {
-      if (car !== ctx.vehicles.poer) {
-        decoration?.dispose()
-        car = ctx.vehicles.poer
-        decoration = car && mount(car)
+      for (const binding of racks) {
+        const car = ctx.vehicles[binding.id]
+        if (car !== binding.car) {
+          binding.decoration?.dispose()
+          binding.car = car
+          binding.decoration = car && mount(car)
+        }
+        binding.decoration?.frame(dt, ctx)
       }
-      decoration?.frame(dt, ctx)
     },
     dispose() {
-      decoration?.dispose()
-      decoration = car = undefined
+      for (const binding of racks) binding.decoration?.dispose()
+      racks.length = 0
     },
   }
 }

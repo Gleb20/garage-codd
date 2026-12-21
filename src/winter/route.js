@@ -1,5 +1,9 @@
 import { landscape } from './landscape.js'
 import { patrol } from './patrol.js'
+import { crews } from './coat.js'
+import { curtains } from './curtains.js'
+import { screens } from './screens.js'
+import { garlands } from './garlands.js'
 import { snow } from './snow.js'
 
 // Сезон владеет только своими объектами. Главная сцена, камера и симуляция
@@ -13,6 +17,10 @@ export function newYear(context) {
     parts.push(landscape(context))
     parts.push(snow(context))
     parts.push(patrol(context))
+    parts.push(crews(context))
+    parts.push(garlands(context))
+    parts.push(curtains(context))
+    parts.push(screens(context))
   } catch (error) {
     dispose()
     throw error

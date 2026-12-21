@@ -84,9 +84,34 @@ export function ribbon() {
   return map
 }
 
+// Привязываем пробег света к торможению, без отдельного таймера и
+// дополнительных кадров на стоянке. На любом фасаде ель у отметки +19 м.
+export function welcome() {
+  let started = false,
+    done = false
+  const centre = { value: -24 }
+  function frame(sim, lamps, reduced) {
+    if (done) return
+    const { road } = sim
+    const arriving =
+      road.mode === 'enter' &&
+      sim.mode === 'enter' &&
+      road.station != null &&
+      sim.current !== 'velo' &&
+      sim.current !== 'kater'
+    if (!started && arriving && road.remaining <= 7 && lamps >= 0.5) started = true
+    if (!started) return
+    if (!arriving || reduced || !lamps) {
+      done = true
+      centre.value = -24
+    } else centre.value = Math.min(20, 50 - 10 * road.remaining)
+  }
+  return { centre, frame }
+}
+
 // Отделяем лёд на стекле от ламп выборкой по координате в атласе.
 // Отражение штатных окон видно в середине панели.
-export function windowDress(map, lamps, seconds) {
+export function windowDress(map, lamps, seconds, centre) {
   const mat = new T.MeshBasicMaterial({
     map,
     transparent: true,
@@ -97,15 +122,33 @@ export function windowDress(map, lamps, seconds) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.lamps = lamps
     shader.uniforms.seconds = seconds
+    shader.uniforms.centre = centre
+    // Координаты местные, без зеркального разворота в нечётном секторе.
+    // Мост, велостанция и дальние станции остаются в штатном режиме.
+    shader.vertexShader =
+      'varying float stationZ;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+        #include <begin_vertex>
+        stationZ=position.x>12. && position.x<15. ? (abs(modelMatrix[3].z)<64. ? position.z : 40.) : 100.;
+      `,
+      )
     shader.fragmentShader =
-      'uniform float lamps, seconds;\n' +
+      'uniform float lamps, seconds, centre; varying float stationZ;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
       if(vMapUv.y>.5){
-        float t=fract(vMapUv.x-.22*seconds);
-        float wave=1.-smoothstep(.0,.13,abs(t-.5));
-        outgoingLight*=vec3(1.,.84,.52)*(.69+(2.5+wave*1.35)*lamps);
+        if (vMapUv.y>.75 && stationZ<50.) {
+          float wave=(1.-smoothstep(.4,5.6,abs(stationZ-centre)))*lamps;
+          outgoingLight*=vec3(1.,.84,.52)*(.69+2.5*lamps)+vec3(19.,5.,.04)*wave;
+          diffuseColor.a=min(1.,diffuseColor.a*(1.+wave*4.4));
+        } else {
+          float t=fract(vMapUv.x-.22*seconds);
+          float wave=1.-smoothstep(.0,.13,abs(t-.5));
+          outgoingLight*=vec3(1.,.84,.52)*(.69+(2.5+wave*1.35)*lamps);
+        }
         if(vMapUv.y>.75) diffuseColor.a*=.54+.46*lamps;
       }
       else outgoingLight*=1.-.77*lamps;

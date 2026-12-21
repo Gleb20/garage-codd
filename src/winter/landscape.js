@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { firs } from './firs.js'
 import { cycleDrifts, depotDrifts, verge } from './drifts.js'
-import { lightsGeometry, ribbon, windowDress } from './station.js'
+import { lightsGeometry, ribbon, welcome, windowDress } from './station.js'
 import { fireworks } from './fireworks.js'
 
 // Секции дороги переносятся и меняют видимость в route.update.
@@ -13,7 +13,8 @@ export function landscape(ctx) {
   const { meadow } = park
   const map = ribbon()
   const seconds = { value: 0 }
-  const lights = windowDress(map, road.paintLight.lampsPower, seconds)
+  const arrival = welcome()
+  const lights = windowDress(map, road.paintLight.lampsPower, seconds, arrival.centre)
   const snow = new T.MeshLambertMaterial({ vertexColors: true })
   const drifts = depotDrifts()
   const plain = verge(false),
@@ -66,6 +67,7 @@ export function landscape(ctx) {
       previous = sample
     }
     if (!ctx.ctrl.reducedMotion) seconds.value += dt
+    arrival.frame(ctx.sim, sample.lamps, ctx.ctrl.reducedMotion)
     bursts.frame(dt, sample.dusk)
   }
   return {

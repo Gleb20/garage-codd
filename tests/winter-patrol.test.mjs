@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { Box3, Group, Triangle, Vector3 } from 'three'
 import { mountVehicle } from '../src/rendering/vehicleEffects.js'
 import { poer } from '../src/vehicles/poer/index.ts'
+import { crews } from '../src/winter/coat.js'
 import { patrol } from '../src/winter/patrol.js'
 import { geometry } from './vehicle.mjs'
 
@@ -17,7 +18,18 @@ async function winter() {
     gl: { domElement: { height: 844 } },
     ctrl: { reducedMotion: false },
   }
-  const pack = patrol(ctx)
+  const decor = patrol(ctx)
+  const drivers = crews(ctx)
+  const pack = {
+    frame(dt) {
+      decor.frame(dt)
+      drivers.frame(dt)
+    },
+    dispose() {
+      drivers.dispose()
+      decor.dispose()
+    },
+  }
   return { car, driver, ctx, pack }
 }
 
