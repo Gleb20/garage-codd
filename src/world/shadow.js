@@ -1,4 +1,5 @@
 import { mask, parkBounds } from './masks.ts'
+import { panels } from '../rendering/paintRain.js'
 import { materialHooks } from '../rendering/materialHooks.ts'
 import * as T from 'three'
 
@@ -80,9 +81,76 @@ export function sideLight(group, m) {
   return intensity(g)
 }
 
-// Project each shaded point on the moving model to the same position in
-// the bridge shadow as its sun ray on the pavement, including roof equipment.
-export function underpass({ dusk, lampsPower, shadowFade } = {}, street = { value: 0 }) {
+// Свет неба и фонарей на наружных панелях. Отражения лака добавляются отдельно.
+const bodyLight = /* glsl */ `
+  if(dusk>0. || cloudCover>0.) {
+    // Под пролётом остаётся рассеянный рефлекс. Облачность ослабляет
+    // дневную полусферу даже до первых капель и не зависит от высыхания.
+    float shelter=mix(1.,.72+.28*openSky,shade);
+    irradiance *= (1.-mix(.60*cloudCover,.12,dusk))*shelter;
+    iblIrradiance *= (1.-mix(.50*cloudCover,.18,dusk))*shelter;
+    radiance *= (1.-.22*shade)*shelter;
+  }
+  #ifdef BODY_PRINT
+    // От светлой печати возвращается больше рассеянного света неба.
+    // Это не эмиссия. Прямой свет фонаря ниже учитывается один раз.
+    float ink=smoothstep(.18,.75,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)));
+    irradiance*=1.+ink*dusk*dusk*3.1;
+  #endif
+  if(lampsPower>0.) {
+    vec3 n=inverseTransformDirection(normal,viewMatrix);
+    float pool=0.;
+    for(int i=0;i<6;i++) {
+      vec4 lamp=bodyLamps[i];
+      vec3 delta=lamp.xyz-worldPos;
+      float d2=max(dot(delta,delta),.01);
+      vec3 l=delta*inversesqrt(d2);
+      float facing=max(dot(n,l),0.);
+      pool+=lamp.w*facing*max(l.y,0.)*148./(36.+d2);
+    }
+    irradiance+=lampsPower*vec3(1.,.76,.49)*pool*mix(.18,1.,openSky);
+  }
+`
+
+// Для салона, оптики и прочих материалов сохраняем прежний свет.
+const detailLight = /* glsl */ `
+  if(dusk>0.) {
+    vec3 n = inverseTransformDirection(normal, viewMatrix);
+    float overhead = .67 + .33*n.y;
+    irradiance += overhead * (dusk * vec3(.43,.50,.62) + lampsPower * street * vec3(.69,.50,.31));
+    iblIrradiance *= 1.+.65*dusk;
+    radiance *= 1.+.45*dusk;
+  }
+`
+
+// На КамАЗе зелёные ступени и мачта делят Graphite с отделкой.
+// Наружный белый кожух и обивка кунга тоже объединены в одном материале.
+// Границы берём из локальных координат GLB до перемещения машины.
+function surface(car, name) {
+  if (panels.has(name)) return 'panel'
+  if (name === 'Graphite' && car.getObjectByName('Ladders')) return 'trim'
+  if (name === 'Insulated walls') return 'roof'
+  return 'detail'
+}
+
+function exteriorMask(shader, kind) {
+  const varying = 'varying float vExterior;\n'
+  const test = kind === 'roof' ? 'position.y>3.42' : 'color.g>2.*max(color.r,color.b)'
+  shader.vertexShader =
+    varying +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+     vExterior=${test} ? 1. : 0.;`,
+    )
+  shader.fragmentShader = varying + shader.fragmentShader
+}
+
+// Одна проекция в карту плиты для прямого света и тени пролёта.
+export function underpass(
+  { dusk, lampsPower, shadowFade, cloudCover, nearest } = {},
+  street = { value: 0 },
+) {
   const crossing = { value: new T.Vector3() },
     lightMap = { value: null }
   const hooks = materialHooks()
@@ -94,46 +162,61 @@ export function underpass({ dusk, lampsPower, shadowFade } = {}, street = { valu
         mat.needsUpdate = true
         const key = mat.customProgramCacheKey(),
           before = mat.onBeforeCompile
-        mat.customProgramCacheKey = () => key + '-underpass'
+        const kind = surface(car, mat.name)
+        const mixed = kind === 'roof' || kind === 'trim'
+        const body = kind === 'panel'
+        const exterior = kind !== 'detail'
+        mat.customProgramCacheKey = () => key + '-underpass-' + kind
         mat.onBeforeCompile = function (shader, gl) {
           before.call(this, shader, gl)
+          if (mixed) exteriorMask(shader, kind)
           Object.assign(shader.uniforms, {
             crossing,
             bridgeMap: lightMap,
             dusk,
             lampsPower,
             shadowFade,
-            street,
+            ...(!body && { street }),
+            ...(exterior && { cloudCover, bodyLamps: nearest }),
           })
           const hit = 'getDirectionalLightInfo( directionalLight, directLight );'
           const lighting = T.ShaderChunk.lights_fragment_begin.replace(
             hit,
             hit + '\n directLight.color*=skyVisibility;',
           )
+          const direct = exterior
+            ? `
+            float shade=mix(.82*cloudCover,1.,dusk);
+            ${mixed ? 'if(vExterior>.5)' : ''} skyVisibility*=1.-.48*shade;
+          `
+            : ''
+          let indirect = body ? bodyLight : detailLight
+          if (mixed)
+            indirect = `
+            if(vExterior>.5) {
+              ${kind === 'roof' ? 'totalEmissiveRadiance*=1.-shade;' : ''}
+              ${bodyLight}
+            } else { ${detailLight} }
+          `
           shader.fragmentShader =
-            'uniform sampler2D bridgeMap;uniform vec3 crossing;uniform float dusk,lampsPower,shadowFade,street;\n' +
+            (body ? '#define BODY_PRINT\n' : '') +
+            'uniform sampler2D bridgeMap;uniform vec3 crossing;uniform float dusk,lampsPower,shadowFade;\n' +
+            (exterior ? 'uniform float cloudCover; uniform vec4 bodyLamps[6];\n' : '') +
+            (body ? '' : 'uniform float street;\n') +
             shader.fragmentShader
               .replace(
                 '#include <lights_fragment_begin>',
                 `
             vec3 worldPos=cameraPosition-vec3(vec4(vViewPosition,0.)*viewMatrix);
             vec2 spot=worldPos.xz+worldPos.y*vec2(-.746,.505)+crossing.xy;
-            float skyVisibility=smoothstep(.48,.92,texture2D(bridgeMap,spot/vec2(crossing.z,216.)).r);
-            skyVisibility=mix(skyVisibility,1.,.88*shadowFade);
+            float openSky=smoothstep(.48,.92,texture2D(bridgeMap,spot/vec2(crossing.z,216.)).r);
+            float skyVisibility=mix(openSky,1.,.88*shadowFade);
+            ${direct}
             ` + lighting,
               )
               .replace(
                 '#include <lights_fragment_end>',
-                `
-              if(dusk>0.) {
-                vec3 n = inverseTransformDirection(normal, viewMatrix);
-                float overhead = .67 + .33*n.y;
-                irradiance += overhead * (dusk * vec3(.43,.50,.62) + lampsPower * street * vec3(.69,.50,.31));
-                iblIrradiance *= 1.+.65*dusk;
-                radiance *= 1.+.45*dusk;
-              }
-              #include <lights_fragment_end>
-            `,
+                indirect + '\n#include <lights_fragment_end>',
               )
         }
       })

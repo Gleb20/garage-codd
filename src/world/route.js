@@ -113,7 +113,11 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   const { lampsPower } = light
   const projectors = { value: 0 }
   const dusk = { value: 0 }
-  const sun = underpass({ ...light, dusk }, m.lights.irradiance)
+  const cloudCover = { value: 0 }
+  const sun = underpass(
+    { ...light, dusk, cloudCover, nearest: m.lights.nearest },
+    m.lights.irradiance,
+  )
   const billboard = prismatrons(projectors, owned)
   let water, wake
   const sections = sectors.map((sector) => {
@@ -212,6 +216,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     current = sample
     m.estates.illuminate(sample)
     const cover = sample.cover ?? 0
+    cloudCover.value = cover
     light.wet.value = sample.wet ?? 0
     water.clouds.value = sample.clouds ?? 0
     water.rain.value = sample.rain ?? 0
