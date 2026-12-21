@@ -1,4 +1,5 @@
 import sharp from 'sharp'
+import { hash } from 'node:crypto'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { driveFiles } from '../tools/drive-poer.mjs'
@@ -29,12 +30,27 @@ assert.deepEqual(
 )
 for (const [name, data] of Object.entries(drive))
   assert.ok(readFileSync('dist/' + name).equals(data), name)
-const thumbnails = fleet.map(({ id }) => 'thumbnails/' + id + '.webp').sort()
+const thumbnails = fleet
+  .flatMap(({ id }) => ['thumbnails/' + id + '.webp', 'thumbnails/' + id + '-winter.webp'])
+  .sort()
 assert.deepEqual(files.filter((file) => file.startsWith('thumbnails/')).sort(), thumbnails)
+const bundle = readFileSync(
+  'dist/' + files.find((path) => /^assets\/index-[\w-]+\.js$/.test(path)),
+  'utf8',
+)
+const hashes = new Set()
+const payload = [0, 0]
 for (const path of thumbnails) {
-  const { width, height, format } = await sharp('dist/' + path).metadata()
-  assert.deepEqual([width, height, format], [640, 384, 'webp'], path)
+  const bytes = readFileSync('dist/' + path)
+  const { width, height, format } = await sharp(bytes).metadata()
+  assert.deepEqual([width, height, format], [480, 288, 'webp'], path)
+  const digest = hash('sha256', bytes).slice(0, 16)
+  assert.ok(bundle.includes(digest), 'Нет версии для ' + path)
+  hashes.add(digest)
+  payload[Number(path.endsWith('-winter.webp'))] += bytes.length
 }
+assert.equal(hashes.size, thumbnails.length, 'В каталоге повторяются изображения')
+for (const size of payload) assert.ok(size <= 120 * 1024, 'Сезонный набор превышает 120 КиБ')
 for (const path of [...thumbnails, ...fleet.map((v) => v.model), 'fleet/provenance.json'])
   assert.ok(readFileSync('dist/' + path).equals(readFileSync('public/' + path)), path)
 for (const name of ['sky.hdr', 'asphalt_arm.jpg', 'asphalt_diff.jpg', 'asphalt_nor_gl.jpg'])

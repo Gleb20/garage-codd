@@ -23,8 +23,11 @@ export default defineConfig(async ({ command }) => {
   if (command === 'build') {
     sizes[drivePoer] = drive[drivePoer].length
     // Хешируем отгружаемые байты, включая дорожную версию Poer.
-    for (const name of Object.keys(sizes).sort()) {
-      if (!name.endsWith('.glb')) continue
+    const models = Object.keys(sizes).filter((name) => name.endsWith('.glb'))
+    const previews = globSync('*.webp', { cwd: 'public/thumbnails' }).map(
+      (file) => 'thumbnails/' + file,
+    )
+    for (const name of [...models, ...previews].sort()) {
       const bytes = drive[name] ?? readFileSync('public/' + name)
       versions[name] = hash('sha256', bytes).slice(0, 16)
     }

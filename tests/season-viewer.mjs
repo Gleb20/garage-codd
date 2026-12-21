@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { fleet } from '../src/vehicles/registry.ts'
 import { chromium } from 'playwright'
 
 const base = new URL(process.env.GARAGE_URL)
@@ -65,6 +66,25 @@ try {
   const pose = await camera()
   const check = async (season) => {
     await ready(season, 'park')
+    await by('catalog').press('Enter')
+    const cards = page.locator('.fleet img')
+    assert.equal(await cards.count(), fleet.length)
+    const images = await cards.evaluateAll((items) =>
+      Promise.all(
+        items.map(async (img) => {
+          await img.decode()
+          return [
+            img.naturalWidth,
+            img.naturalHeight,
+            new URL(img.src).pathname.endsWith('-winter.webp'),
+          ]
+        }),
+      ),
+    )
+    for (const item of images) assert.deepEqual(item, [480, 288, season === 'newYear'])
+    await page.keyboard.press('Escape')
+    await page.locator('dialog.catalog').waitFor({ state: 'detached' })
+    assert.ok(await by('catalog').evaluate((button) => button === document.activeElement))
     await by('options').click()
     assert.equal(await by('rain').getAttribute('aria-checked'), 'true')
     assert.match(await by('rain').innerText(), season === 'newYear' ? /снег/i : /дождь/i)

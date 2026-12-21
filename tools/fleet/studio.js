@@ -2,9 +2,13 @@ import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { vehicleById } from '../../src/vehicles/registry.ts'
 import { loadFleet } from '../../src/vehicles/loadFleet.ts'
+import { patrol } from '../../src/winter/patrol.js'
+import { garlands } from '../../src/winter/garlands.js'
+import { curtains } from '../../src/winter/curtains.js'
 
 export async function render(id) {
-  const { group, length, height, width, mount } = await loadFleet(vehicleById[id])
+  const car = await loadFleet(vehicleById[id])
+  const { group, length, height, width, mount } = car
   mount?.(group)
   const scene = new T.Scene()
   scene.environment = await new HDRLoader().loadAsync('/studio.hdr')
@@ -42,8 +46,31 @@ export async function render(id) {
   camera.position.set(-1.75, 0.67, -1.41).multiplyScalar(length)
   if (id === 'moto' || id === 'velo') camera.position.multiplyScalar(1.19)
   camera.lookAt(0, height * (id === 'moto' ? 0.482 : 0.43), 0)
-  gl.render(scene, camera)
-  return gl.domElement.toDataURL()
+  function capture() {
+    gl.render(scene, camera)
+    return gl.domElement.toDataURL()
+  }
+
+  // Два сезона снимаем одной камерой. Приглушаем заполняющий свет,
+  // сохраняя контровой блик и тёплые огни штатного декора.
+  const standard = capture()
+  scene.environmentIntensity = 0.34
+  light.intensity = 0.68
+  rim.intensity = id === 'velo' || id === 'moto' ? 5 : 2.8
+  scene.background.set('#26394e')
+  const ctx = {
+    gl,
+    vehicles: { [id]: { ...car, root } },
+    environment: { sample: { dusk: 1 } },
+    ctrl: { reducedMotion: true },
+  }
+  const decorations = [patrol(ctx), garlands(ctx), curtains(ctx)]
+  for (const layer of decorations) layer.frame(0)
+  if (!root.getObjectByName('WinterTinsel') && !root.getObjectByName('WinterBulbs'))
+    throw new Error('В зимней миниатюре нет гирлянд на модели ' + id)
+  const winter = capture()
+  for (const layer of decorations) layer.dispose()
+  return { standard, winter }
 }
 
 // У статичных миниатюр нет асфальта, принимающего динамическую тень.

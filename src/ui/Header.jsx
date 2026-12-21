@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react'
 import { fleet, vehicleById } from '../vehicles/registry.ts'
 import { Panel } from './Panel.tsx'
-import { Catalog } from './Catalog.tsx'
+import { Catalog, useCatalogPreviews } from './Catalog.tsx'
 import {
   Copy,
   Maximize,
@@ -113,6 +113,7 @@ export function Header({ controls, perf, season }) {
   const { current, pending, failed, failure, change, switching, model, tour, ok, handle, night } =
     controls
   const { panel, setPanel } = controls
+  useCatalogPreviews(fleet, season.winter, ok && !season.stage)
   const trigger = useRef(null)
   const close = () => setPanel(null)
   const choose = (id) => {
@@ -204,7 +205,11 @@ export function Header({ controls, perf, season }) {
         </div>
       )}
       {panel === 'catalog' && (
-        <Catalog models={fleet} {...{ current, pending, failed, select: choose, close }} />
+        <Catalog
+          models={fleet}
+          winter={season.winter}
+          {...{ current, pending, failed, select: choose, close }}
+        />
       )}
       {panel === 'options' && (
         <Options controls={controls} close={close} perf={perf} season={season} />
