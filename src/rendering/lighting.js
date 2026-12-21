@@ -175,7 +175,13 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
     // Ниже горизонта прямой свет гаснет. Холодный ночной источник
     // поднимается только после затухания, в исходном азимуте.
     const moon = T.MathUtils.smoothstep(phase, 0.61, 0.8)
-    key.position.set(sun[0], Math.max(0.5, sun[1]) * (1 - moon) + 7.44 * moon, sun[2])
+    // В пасмурную погоду и под ночными фонарями тень ближе к днищу.
+    const overhead = cover + moon * (1 - cover)
+    const side = 1 - 0.84 * overhead
+    key.position
+      .set(sun[0] * side, Math.max(0.5, sun[1]) * (1 - overhead) + 7.44 * overhead, sun[2] * side)
+      .setLength(key.shadow.camera.top + 2)
+      .add(key.target.position)
     key.color.set('#fff1d9').lerp(tint.set('#ff9a4d'), gold).lerp(tint.set('#cedeff'), moon)
     key.intensity = 2.68 * (1 - T.MathUtils.smoothstep(phase, 0.32, 0.61)) + 0.54 * moon
     key.shadow.intensity = (1 - 0.65 * shadowFade) * (1 - 0.55 * cover)

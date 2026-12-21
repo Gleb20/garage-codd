@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Euler, Group, Texture, Vector3 } from 'three'
+import { Box3, Euler, Group, Vector3 } from 'three'
 import { NodeIO } from '@gltf-transform/core'
 import { pavementLights } from '../src/world/night.js'
 import { geometry } from './vehicle.mjs'
@@ -15,7 +15,7 @@ const stop = { id: kater.id, name: 'search', park: true }
 const camera = { focus() {}, vehicle() {}, exchange() {} }
 async function mount() {
   const hooks = { apply: () => () => {} }
-  return mountVehicle((await geometry(kater))[1], new Group(), hooks, hooks, new Texture())
+  return mountVehicle((await geometry(kater))[1], new Group(), hooks, hooks)
 }
 
 test('Водный патруль · комплект карт, UV, осадка и ширина на сечении поставки', async () => {

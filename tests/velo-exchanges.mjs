@@ -47,6 +47,7 @@ export async function exchanges(page, models, records, shot) {
       }
       const result = await page.evaluate(() => window.finishExchange())
       await mode(id, phase)
+      await page.evaluate(checkVehicleShadow)
       assert.equal(result.road, 1)
       assert.equal(result.mirror, Number(id === 'poer' || id === 'bus'))
       if (cross) assert.ok(result.height > 10, 'Камера не поднялась над станцией')
@@ -63,6 +64,43 @@ export async function exchanges(page, models, records, shot) {
     assert.equal(seen.size, models.length * (models.length - 1))
     console.log(phase, seen.size, 'направленных обменов')
   }
+}
+
+// Передаём в page.evaluate после настоящего кадра, когда WebGL уже
+// обновил карту и матрицы её камеры для видимых частей модели.
+export function checkVehicleShadow() {
+  const { rig, gl, scene, camera } = inspectPoer
+  const { id, route } = rig.definition
+  if (route === 'water') return
+  if (
+    rig.root.children.some(
+      (o) => o.geometry?.type === 'PlaneGeometry' && o.material?.isMeshBasicMaterial,
+    )
+  )
+    throw Error('Лишняя подложка под ' + id)
+  const lights = []
+  scene.traverseVisible((o) => {
+    if (o.isLight && o.castShadow) lights.push(o)
+  })
+  const [sun] = lights
+  if (!gl.shadowMap.enabled || lights.length !== 1 || !sun.isDirectionalLight || !sun.shadow.map)
+    throw Error('Ожидалась одна динамическая карта тени для ' + id)
+  const point = camera.position.clone()
+  let vertices = 0
+  rig.group.traverseVisible((mesh) => {
+    if (!mesh.isMesh || !mesh.castShadow) return
+    const positions = mesh.geometry.attributes.position
+    vertices += positions.count
+    for (let i = 0; i < positions.count; i++) {
+      point
+        .fromBufferAttribute(positions, i)
+        .applyMatrix4(mesh.matrixWorld)
+        .project(sun.shadow.camera)
+      const extent = Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z))
+      if (!(extent <= 1)) throw Error('Вне карты тени ' + id + ' · ' + mesh.name)
+    }
+  })
+  if (!vertices) throw Error('Модель не отбрасывает тень ' + id)
 }
 
 // Вызывается в Chrome. Проверяем dispose именно ресурсов исходной машины:
@@ -85,9 +123,7 @@ function start({ from, id, park }) {
     if (mesh.customDepthMaterial) pending.add(mesh.customDepthMaterial)
     for (const material of [mesh.material].flat()) {
       pending.add(material)
-      // Плоскость под машинами использует общую карту на всю сессию.
-      if (mesh.parent !== old.root || old.riderFrame)
-        for (const texture of Object.values(material)) if (texture?.isTexture) pending.add(texture)
+      for (const texture of Object.values(material)) if (texture?.isTexture) pending.add(texture)
     }
   })
   if (old.wake) {
@@ -153,24 +189,6 @@ function start({ from, id, park }) {
       const wheels = next.definition.chassis.pivots
       if (wheels.length !== 2 || !wheels.every((name) => next.group.getObjectByName(name)))
         throw Error('Колёса велосипеда')
-      // Центры тёмных пятен должны совпадать с осями, без автомобильной колеи.
-      const planes = next.root.children.filter((o) => o.material?.map?.isCanvasTexture)
-      if (planes.length !== 1) throw Error('Дублирование контактной тени')
-      const plane = planes[0]
-      const canvas = plane.material.map.image
-      const { width, height } = canvas
-      const alpha = canvas.getContext('2d').getImageData(0, 0, width, height).data
-      const span = plane.geometry.parameters
-      const zones = new Set()
-      for (let i = 3; i < alpha.length; i += 4) {
-        if (alpha[i] < 235) continue
-        const x = (((i >> 2) % width) / width - 0.5) * span.width
-        const z = (Math.floor(i / 4 / width) / height - 0.5) * span.height
-        if (Math.hypot(x, Math.abs(z) - next.wheelbase / 2) > 0.045)
-          throw Error('Пятно вне контакта шин')
-        zones.add(Math.sign(z))
-      }
-      if (zones.size !== 2) throw Error('Проверить пятна контакта')
       const stray = []
       next.root.traverse((o) => {
         if (o.isLight || /^(Running_|Indicator_)/.test(o.name)) stray.push(o.name)

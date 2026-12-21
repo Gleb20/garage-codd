@@ -1,10 +1,38 @@
+import { ShaderChunk } from 'three'
 import { trackShader } from '../rendering/tyreWater.js'
+
+// Один отсчёт PCF для прямого света и засветки асфальта. Ночью фонари
+// и мокрые блики иначе видны сквозь силуэт прямо под колёсами.
+const pavementLights = ShaderChunk.lights_fragment_begin.replace(
+  /directLight\.color \*= ([^\n]*getShadow\( directionalShadowMap[^\n]*);/,
+  (_, sample) => `
+    pavementShade = 1. - (${sample
+      .replace('directionalLightShadow.shadowIntensity', '1.')
+      .replace(
+        'directionalLightShadow.shadowRadius',
+        'directionalLightShadow.shadowRadius*(1.+2.*max(lampsPower,wet))',
+      )});
+    directLight.color *= 1. - pavementShade * directionalLightShadow.shadowIntensity;
+  `,
+)
 
 // Карты нормалей и шероховатости асфальта задают рельеф водяной плёнки.
 // Один отражённый луч на фрагмент для опор, фар и габаритов.
 export function wetSurface(shader, lamps, mask, vehicles, tracks) {
   Object.assign(shader.uniforms, tracks)
   shader.uniforms.nearest = lamps
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <lights_fragment_begin>', 'float pavementShade=0.;\n' + pavementLights)
+    .replace(
+      '#include <aomap_fragment>',
+      `
+      #include <aomap_fragment>
+      float occlusion=pavementShade*mix(.18,1.,max(lampsPower,wet));
+      reflectedLight.indirectDiffuse*=1.-.55*occlusion;
+      reflectedLight.indirectSpecular*=1.-.68*occlusion;
+      totalEmissiveRadiance*=1.-.87*occlusion;
+      `,
+    )
   shader.fragmentShader =
     /* glsl */ `
     ${trackShader}

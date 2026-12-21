@@ -2,7 +2,6 @@ import * as T from 'three'
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js'
 import { vehicleById } from '../../src/vehicles/registry.ts'
 import { loadFleet } from '../../src/vehicles/loadFleet.ts'
-import { prepare, shadeFloor } from '../../src/rendering/vehicleEffects.js'
 
 export async function render(id) {
   const { group, length, height, width, mount } = await loadFleet(vehicleById[id])
@@ -20,11 +19,19 @@ export async function render(id) {
   light.shadow.normalBias = 0.008
   const rim = new T.DirectionalLight(0xd3eaff, 2)
   rim.position.set(1, 3, 5)
-  scene.add(
-    light,
-    rim,
-    prepare(group, length, height, width, shadeFloor(id === 'moto', id === 'velo')).root,
+  const root = new T.Group()
+  const floor = new T.Mesh(
+    new T.PlaneGeometry((4 * width) / 2.05, (8 * length) / 5.31),
+    new T.MeshBasicMaterial({
+      transparent: true,
+      map: shadeFloor(id === 'moto', id === 'velo'),
+      depthWrite: false,
+      toneMapped: false,
+    }),
   )
+  floor.rotation.x = -Math.PI / 2
+  floor.position.y = -0.001
+  scene.add(light, rim, root.add(group, floor))
 
   const gl = new T.WebGLRenderer({ antialias: true })
   gl.toneMapping = T.NeutralToneMapping
@@ -37,4 +44,50 @@ export async function render(id) {
   camera.lookAt(0, height * (id === 'moto' ? 0.482 : 0.43), 0)
   gl.render(scene, camera)
   return gl.domElement.toDataURL()
+}
+
+// У статичных миниатюр нет асфальта, принимающего динамическую тень.
+// Мягкая подложка для однотонного фона остаётся только в этой студии.
+function shadeFloor(twoWheels = false, bicycle = false) {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 1024
+  const ctx = c.getContext('2d')
+  function oval(x, y, w, h, opacity) {
+    ctx.save()
+    ctx.translate((x / 4) * 512 + 256, (y / 8) * 1024 + 512)
+    ctx.scale(w * 128, h * 128)
+    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+    gr.addColorStop(0, 'rgba(0,0,0,' + opacity + ')')
+    gr.addColorStop(0.52, 'rgba(0,0,0,' + opacity * 0.69 + ')')
+    gr.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = gr
+    ctx.fillRect(-1, -1, 2, 2)
+    ctx.restore()
+  }
+  if (bicycle) {
+    oval(0, 0.1, 0.64, 3.65, 0.38)
+    for (const z of [-1.65, 1.65]) {
+      oval(0, z, 0.36, 0.69, 0.45)
+      oval(0, z, 0.122, 0.29, 1)
+    }
+    return new T.CanvasTexture(c)
+  }
+  if (twoWheels) {
+    oval(0, 0.16, 1.18, 3.72, 0.74)
+    for (const z of [-1.746, 1.746]) {
+      oval(0, z, 0.65, 0.93, 0.57)
+      oval(0, z, 0.204, 0.366, 1)
+    }
+    return new T.CanvasTexture(c)
+  }
+  oval(0, 0.15, 1.67, 3.85, 0.78)
+  for (const z of [-1.57, 1.57]) {
+    oval(0, z, 1.27, 1.54, 0.46)
+    for (const x of [-0.8, 0.8]) {
+      oval(x, z, 0.45, 0.68, 0.72)
+      oval(x, z, 0.232, 0.235, 1)
+    }
+  }
+  return new T.CanvasTexture(c)
 }

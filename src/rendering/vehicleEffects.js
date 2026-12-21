@@ -4,49 +4,45 @@ import { bindHotspots } from './hotspots.ts'
 import { createCrew } from '../crew/crew.ts'
 import { turnSignals, runningLights } from './turnSignals.ts'
 import * as T from 'three'
-export function shadeFloor(twoWheels = false, bicycle = false) {
-  const c = document.createElement('canvas')
-  c.width = 512
-  c.height = 1024
-  const ctx = c.getContext('2d')
-  function oval(x, y, w, h, opacity) {
-    ctx.save()
-    ctx.translate((x / 4) * 512 + 256, (y / 8) * 1024 + 512)
-    ctx.scale(w * 128, h * 128)
-    const gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-    gr.addColorStop(0, 'rgba(0,0,0,' + opacity + ')')
-    gr.addColorStop(0.52, 'rgba(0,0,0,' + opacity * 0.69 + ')')
-    gr.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = gr
-    ctx.fillRect(-1, -1, 2, 2)
-    ctx.restore()
-  }
-  if (bicycle) {
-    oval(0, 0.1, 0.64, 3.65, 0.38)
-    for (const z of [-1.65, 1.65]) {
-      oval(0, z, 0.36, 0.69, 0.45)
-      oval(0, z, 0.122, 0.29, 1)
-    }
-    return new T.CanvasTexture(c)
-  }
-  if (twoWheels) {
-    oval(0, 0.16, 1.18, 3.72, 0.74)
-    for (const z of [-1.746, 1.746]) {
-      oval(0, z, 0.65, 0.93, 0.57)
-      oval(0, z, 0.204, 0.366, 1)
-    }
-    return new T.CanvasTexture(c)
-  }
-  oval(0, 0.15, 1.67, 3.85, 0.78)
-  for (const z of [-1.57, 1.57]) {
-    oval(0, z, 1.27, 1.54, 0.46)
-    for (const x of [-0.8, 0.8]) {
-      oval(x, z, 0.45, 0.68, 0.72)
-      oval(x, z, 0.232, 0.235, 1)
-    }
-  }
-  return new T.CanvasTexture(c)
+
+// Одной ортографической картой охватываем обе машины при передаче камеры.
+// Радиус ограничивает повёрнутый кузов вместе с выдвинутой мачтой.
+// Запас по длине учитывает смещённый центр кузова и фильтрацию PCF.
+function shadowRadius({ length, width, height, definition }) {
+  const lift = definition.points.mast ? 4 : 0
+  return Math.max(6, Math.ceil(Math.hypot(length / 2 + 0.4, width / 2, height + lift)))
 }
+
+export function fitVehicleShadow(key, vehicles) {
+  let first, second
+  for (const id in vehicles) {
+    const car = vehicles[id]
+    if (!car.root.visible || car.definition.route === 'water') continue
+    if (!first) first = car
+    else second = car
+  }
+  if (!first) return
+  const a = first.root.position
+  const b = second?.root.position ?? a
+  const x = (a.x + b.x) / 2
+  const z = (a.z + b.z) / 2
+  const radius = Math.max(first.shadowRadius, second?.shadowRadius ?? 0) + a.distanceTo(b) / 2
+  const target = key.target.position
+  const camera = key.shadow.camera
+  if (target.x === x && target.z === z && camera.top === radius) return
+  // Переносим источник вместе с целью, сохраняя направление света.
+  key.position.sub(target).setLength(radius + 2)
+  target.set(x, 0, z)
+  key.target.updateMatrixWorld()
+  key.position.add(target)
+  camera.left = camera.bottom = -radius
+  camera.right = camera.top = radius
+  // При перелёте между МКАД и велодорожкой модели расходятся на сотни метров.
+  camera.far = Math.max(500, 2 * radius + 4)
+  camera.updateProjectionMatrix()
+  key.shadow.radius = Math.max(1, (3.5 * 6) / radius)
+}
+
 export function highlight(scene, id, definition) {
   const highlighted = []
   if (!id) return
@@ -99,33 +95,6 @@ export function highlight(scene, id, definition) {
     },
   }
 }
-export function prepare(group, length, height, width, shadow) {
-  const root = new T.Group()
-  const occlusion = new T.Mesh(
-    new T.PlaneGeometry((4 * width) / 2.05, (8 * length) / 5.31),
-    new T.MeshBasicMaterial({
-      transparent: true,
-      map: shadow,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-  )
-  occlusion.rotation.x = -Math.PI / 2
-  occlusion.position.y = -0.001
-  root.add(group, occlusion)
-  return {
-    root,
-    group,
-    length,
-    height,
-    width,
-    dispose() {
-      occlusion.geometry.dispose()
-      occlusion.material.dispose()
-      occlusion.removeFromParent()
-    },
-  }
-}
 
 // Three's shared shadow material can keep the previous opaque map in its
 // uniforms, then upload it again after its ImageBitmap has been closed.
@@ -153,29 +122,25 @@ function localDepth(group) {
   }
 }
 
-// GLB resources belong to the fleet session. Decorations and the shared floor
-// texture have shorter and longer lifetimes respectively.
-export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
-  const { group, length, height, width, definition } = car
+// GLB принадлежит сессии, при демонтаже снимаем только добавленные узлы.
+export function mountVehicle(car, parent, road, mirror, lighting) {
+  const { group, definition } = car
   const bicycle = definition.route === 'cycle'
-  const contact = car.riderFrame && shadow.isCanvasTexture ? shadeFloor(true, bicycle) : shadow
-  const floor = prepare(group, length, height, width, contact)
   const afloat = definition.route === 'water'
-  if (afloat) floor.dispose()
-  const undo = afloat ? [] : [floor.dispose]
-  if (contact !== shadow) undo.push(() => contact.dispose())
+  const root = new T.Group().add(group)
+  const undo = []
   let selection
   function dispose() {
     selection?.dispose()
     selection = undefined
-    floor.root.removeFromParent()
+    root.removeFromParent()
     for (const restore of undo.reverse()) restore()
     undo.length = 0
     group.removeFromParent()
   }
   try {
-    if (car.mount) undo.push(car.mount(floor.root))
-    const movingFrame = car.riderFrame ?? floor.root
+    if (car.mount) undo.push(car.mount(root))
+    const movingFrame = car.riderFrame ?? root
     const lamps = definition.indicators && turnSignals(movingFrame, definition.indicators)
     if (lamps) undo.push(lamps.dispose)
     const headlamps = group.getObjectByName('HeadlightsOn')
@@ -242,11 +207,12 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
       undo.push(mirror.apply(group, definition.reflections, road.paintLight))
     undo.push(road.apply(group, afloat))
     if (lighting) undo.push(lighting.decorate(group, definition.id))
-    floor.root.visible = false
-    parent.add(floor.root)
+    root.visible = false
+    parent.add(root)
     return {
       ...car,
-      root: floor.root,
+      root,
+      shadowRadius: shadowRadius(car),
       project: bindHotspots(group, definition.points),
       wipe: equipment?.wipe,
       indicate: lamps?.indicate,
@@ -259,7 +225,7 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
           if (!bicycle) car.support?.(value)
         }),
       steer(angle, speed, dt) {
-        if (afloat) driver?.balance(floor.root.rotation.z, floor.root.rotation.x)
+        if (afloat) driver?.balance(root.rotation.z, root.rotation.x)
         car.steer?.(angle, speed, dt)
         if (bicycle) {
           velocity = speed ?? 0

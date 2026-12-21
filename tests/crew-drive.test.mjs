@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Line3, Texture, Vector3 } from 'three'
+import { Group, Line3, Vector3 } from 'three'
 import { mountVehicle } from '../src/rendering/vehicleEffects.js'
 import { traffic } from '../src/simulation/traffic.ts'
 import { fleet } from '../src/vehicles/registry.ts'
@@ -10,7 +10,7 @@ import { geometry } from './vehicle.mjs'
 async function mount(definition) {
   const [, car] = await geometry(definition)
   const hooks = { apply: () => () => {} }
-  return mountVehicle({ ...car, mount: undefined }, new Group(), hooks, hooks, new Texture())
+  return mountVehicle({ ...car, mount: undefined }, new Group(), hooks, hooks)
 }
 const frameCamera = { focus() {}, vehicle() {}, exchange() {} }
 const getDriver = (car) => car.root.getObjectByName('Driver')

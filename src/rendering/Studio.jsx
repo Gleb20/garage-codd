@@ -22,7 +22,7 @@ import { compileVisible, prepareVehicle, vehicleMaps } from './prepareVehicle.ts
 import { fleetSession } from '../vehicles/session.ts'
 import { wheelIntro } from '../camera/intro.js'
 import { cameraRig } from '../camera/controller'
-import { mountVehicle, shadeFloor } from './vehicleEffects'
+import { fitVehicleShadow, mountVehicle } from './vehicleEffects'
 import { routePreview } from './routePreview.ts'
 import { startup } from './startup.ts'
 import { firstFrame } from './progress.ts'
@@ -109,7 +109,6 @@ export default function Studio({
     orbit.addEventListener('change', refresh)
     const ctrl = cameraRig(orbit, camera, get().size, definition.views, definition.dimensions)
     const parent = group.current
-    const shadow = shadeFloor()
     const mirror = reflections(gl, scene, parent)
     const portal = gantry(scene, camera)
     const drops = precipitation(scene, camera, roadScene.sections)
@@ -127,7 +126,7 @@ export default function Studio({
       },
       loadWake: () => new T.TextureLoader().loadAsync(wake),
       mount: (car) => {
-        const rig = mountVehicle(car, parent, roadScene, mirror, shadow, light)
+        const rig = mountVehicle(car, parent, roadScene, mirror, light)
         if (car.definition.inspectionMaps) {
           const inspect = inspectionMaps(
             car.group,
@@ -327,7 +326,6 @@ export default function Studio({
       fleet.dispose()
       light.dispose()
       mirror.dispose()
-      shadow.dispose()
       ctrl.dispose()
       orbit.removeEventListener('change', refresh)
       roadScene.world.removeFromParent()
@@ -346,6 +344,7 @@ export default function Studio({
         ctrl.focus('drive', true)
       }
       vehicles[initialId].root.visible = !tour
+      fitVehicleShadow(key.current, vehicles)
       stages.mounted()
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
       const preview = tour ? routePreview(camera, roadScene, movie, tour) : undefined
@@ -526,6 +525,7 @@ export default function Studio({
     if (previous !== request.id) fleet.vehicles[previous]?.inspect?.(false)
     fleet.vehicles[request.id]?.inspect?.(!pending && request.park)
     const moving = sim.frame(dt, request, active)
+    fitVehicleShadow(key.current, fleet.vehicles)
     if (last.current && last.current.mode !== sim.mode) last.current = null
     if (previous !== sim.current) {
       fleet.arrived(sim.current)
@@ -615,8 +615,8 @@ export default function Studio({
         shadow-camera-right={6}
         shadow-camera-top={6}
         shadow-camera-bottom={-6}
-        shadow-normalBias={0.012}
-        shadow-bias={-0.00012}
+        shadow-normalBias={0.005}
+        shadow-bias={-0.00002}
         shadow-radius={3.5}
       />
       <group

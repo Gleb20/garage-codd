@@ -80,7 +80,7 @@ test('CF800-5 · модификация, UV, протектор, плёнка и
 test('CF800-5 · на прямой, в дугах и при торможении оба пятна контакта на дороге', async () => {
   const [, model] = await geometry(moto)
   const hooks = { apply: () => () => {} }
-  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks, new Texture())
+  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks)
   const sim = traffic({ moto: car }, 'moto', { focus() {} }, () => {})
   const get = (name) => car.root.getObjectByName(name)
   const steering = get('SteeringWheel'),
@@ -193,7 +193,7 @@ test('CF800-5 · клип колёс в GLB соответствует двум 
 test('CF800-5 · обе ноги обходят бак и картер между седлом и ботинками', async () => {
   const [, model] = await geometry(moto)
   const hooks = { apply: () => () => {} }
-  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks, new Texture())
+  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks)
   car.showCrew(1)
   car.steer(0, 22, 0)
   car.root.updateMatrixWorld(true)
@@ -290,7 +290,7 @@ test('CF800-5 · замкнутая цепь 520, обе звезды, нака�
 test('CF800-5 · непрерывный крен и частичная компенсация шлема при смене дуги', async () => {
   const [, model] = await geometry(moto)
   const hooks = { apply: () => () => {} }
-  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks, new Texture())
+  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks)
   car.showCrew(1)
   const head = car.riderFrame.getObjectByName('Head')
   const up = new Vector3()

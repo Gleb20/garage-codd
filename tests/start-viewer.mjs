@@ -1,5 +1,6 @@
 import { settleLight } from './settle-light.mjs'
 import { checkWheel } from './start-wheel.mjs'
+import { checkVehicleShadow } from './velo-exchanges.mjs'
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -214,16 +215,12 @@ async function fixed(id, mobile) {
   await ready(label, id, { qa: true })
   const info = await page.evaluate(() => {
     const { rig, sim, camera, vehicles, mirror } = inspectPoer
-    const floor = rig.root.children.find(
-      (n) => n.material?.map?.isCanvasTexture && n.geometry?.type === 'PlaneGeometry',
-    )
     return {
       current: sim.current,
       all: Object.keys(vehicles),
       visible: rig.root.visible,
       mirror: mirror.bindings,
       eye: camera.position.toArray(),
-      floor: [floor.geometry.parameters.width, floor.geometry.parameters.height],
     }
   })
   const { dimensions: d, views, reflections } = vehicleById[id]
@@ -241,9 +238,10 @@ async function fixed(id, mobile) {
   roadEye(eye, roadState(0, false), d.length, d.height)
   assert.ok(eye.distanceTo(new Vector3(...info.eye)) < 1e-5, JSON.stringify({ eye, info }))
   assert.deepEqual(
-    [info.all, info.visible, info.current, info.mirror, info.floor],
-    [[id], true, id, Number(!!reflections), [(4 * d.width) / 2.05, (8 * d.length) / 5.31]],
+    [info.all, info.visible, info.current, info.mirror],
+    [[id], true, id, Number(!!reflections)],
   )
+  await page.evaluate(checkVehicleShadow)
   await shot(label)
   await page.locator('[data-id=night]').click()
   await settleLight(page, true)

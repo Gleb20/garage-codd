@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { Box3, Group, Matrix4, Texture, Vector3 } from 'three'
+import { Box3, Group, Matrix4, Vector3 } from 'three'
 import { mountVehicle } from '../src/rendering/vehicleEffects.js'
 import { traffic } from '../src/simulation/traffic.ts'
 import { velo } from '../src/vehicles/velo/index.ts'
@@ -11,7 +11,7 @@ import { faces, tree, collisions } from './clearance.mjs'
 async function mount() {
   const [, model] = await geometry(velo)
   const hooks = { apply: () => () => {} }
-  return mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks, new Texture())
+  return mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks)
 }
 function inspect(car) {
   const frame = car.riderFrame

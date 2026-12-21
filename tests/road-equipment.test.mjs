@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import { hash } from 'node:crypto'
 import assert from 'node:assert/strict'
-import { DoubleSide, Group, Raycaster, Texture, Vector3 } from 'three'
+import { DoubleSide, Group, Raycaster, Vector3 } from 'three'
 import { daylight } from '../src/simulation/conditions.ts'
 import { mountVehicle } from '../src/rendering/vehicleEffects.js'
 import { vehicleById } from '../src/vehicles/registry.ts'
@@ -36,13 +36,7 @@ for (const [id, [name, removed, windowName, lampName, blades, order]] of Object.
       order,
       'Порядок граней изменился. Проверьте диапазоны неподвижных щёток в roadEquipment.ts',
     )
-    const car = mountVehicle(
-      { ...model, mount: undefined },
-      new Group(),
-      hooks,
-      hooks,
-      new Texture(),
-    )
+    const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks)
     const { root, group } = car
     root.updateMatrixWorld(true)
     const wipers = root.getObjectByName('Wipers')

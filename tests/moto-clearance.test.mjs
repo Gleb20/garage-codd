@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import assert from 'node:assert/strict'
-import { Group, Texture, Vector3 } from 'three'
+import { Group, Vector3 } from 'three'
 import { geometry } from './vehicle.mjs'
 import { moto } from '../src/vehicles/moto/index.ts'
 import { traffic } from '../src/simulation/traffic.ts'
@@ -27,7 +27,7 @@ test('CF800-5 · задняя шина, маятник и цепь на прям
 test('CF800-5 · передняя шина и радиатор на двух участках торможения', async () => {
   const [, model] = await geometry(moto)
   const hooks = { apply: () => () => {} }
-  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks, new Texture())
+  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks)
   const sim = traffic({ moto: car }, 'moto', { focus() {} }, () => {})
   const frame = car.riderFrame
   const rest = frame.getObjectByName('Fork').position.y
@@ -96,7 +96,7 @@ test('CF800-5 · дуга крепления не проходит сквозь 
 test('CF800-5 · внутренние поверхности обоих бёдер не пересекают обтекатель у седла', async () => {
   const [, model] = await geometry(moto)
   const hooks = { apply: () => () => {} }
-  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks, new Texture())
+  const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks)
   car.showCrew(1)
   car.steer(0, 22, 0)
   car.root.updateMatrixWorld(true)

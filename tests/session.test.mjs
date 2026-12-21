@@ -14,8 +14,6 @@ function fixture(prepare) {
   const parent = new Group()
   const road = underpass()
   const mirror = reflections({}, {}, parent)
-  const shadow = new Texture()
-  shadow.addEventListener('dispose', () => assert.fail('Shared shadow freed with a car'))
   function model(id) {
     const group = new Group()
     const texture = new Texture({ close: () => disposed.push(id + '-bitmap') })
@@ -51,7 +49,7 @@ function fixture(prepare) {
   }
   const session = fleetSession({
     prepare,
-    mount: (car) => mountVehicle(car, parent, road, mirror, shadow),
+    mount: (car) => mountVehicle(car, parent, road, mirror),
     selected: (id, success) => events.push([id, success]),
     load: ({ id }) => {
       const job = Promise.withResolvers()
