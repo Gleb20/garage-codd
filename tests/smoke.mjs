@@ -3,7 +3,10 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
 // Preview the real production artifact under the project prefix, with one transient GLB failure.
-const server = await preview({ base: '/garage-codd/', preview: { host: '127.0.0.1', port: 0 } })
+const server = await preview({
+  base: '/garage-codd/',
+  preview: { host: '127.0.0.1', port: Number(process.env.GARAGE_QA_PORT || 0), strictPort: true },
+})
 let browser
 try {
   browser = await chromium.launch({
@@ -19,7 +22,12 @@ try {
   let attempts = 0,
     trucks = 0
   const required = new Set(['sky.hdr', 'asphalt_arm.jpg', 'asphalt_nor_gl.jpg', 'asphalt_diff.jpg'])
-  page.on('request', (req) => required.delete(new URL(req.url()).pathname.split('/').pop()))
+  const fleetRequests = []
+  page.on('request', (req) => {
+    const path = new URL(req.url()).pathname
+    required.delete(path.split('/').pop())
+    if (/\/(fleet\/.*\.glb|assets\/wake-.*\.webp)$/.test(path)) fleetRequests.push(path)
+  })
   // Throttle just the GLB, exposing an accidental Suspense waterfall.
   let blocked
   await page.route('**/Poer.glb', async (route) => {
@@ -49,7 +57,7 @@ try {
     await release.promise
     await route.continue()
   })
-  await page.goto(server.resolvedUrls.local[0] + '?start=poer')
+  await page.goto(server.resolvedUrls.local[0] + '?start=poer&perf=1')
   const selected = (id) => 'main.ready[data-car="' + id + '"][data-mode="drive"]'
   // На CI SwiftShader программно отрисовывает все кадры заставки.
   // В остальном сценарии и на GPU оставляем прежний предел ожидания.
@@ -84,7 +92,7 @@ try {
   await page
     .locator('.fleet img')
     .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())))
-  assert.deepEqual([attempts, trucks], [0, 0], 'Catalog must not request other models')
+  assert.deepEqual(fleetRequests, [], 'Каталог не загружает другие модели и след')
   await car('moskvich').click()
   await page.getByRole('alert').filter({ hasText: 'Москвич' }).waitFor()
   await page.getByRole('button', { name: 'Повторить' }).waitFor()
@@ -117,7 +125,12 @@ try {
   const late = page.waitForResponse('**/kamaz.glb')
   release.resolve()
   await (await late).finished()
-  await page.waitForTimeout(500)
+  await page.waitForFunction(() => performance.getEntriesByName('garage:fetch-end').length === 2)
+  assert.equal(
+    await page.evaluate(() => performance.getEntriesByName('garage:parse-start').length),
+    1,
+    'После повтора разбирается только Москвич, поздний КамАЗ не нужен',
+  )
   assert.equal(await page.locator(selected('moskvich')).count(), 1)
   await catalog()
   assert.equal(await car('moskvich').getAttribute('aria-pressed'), 'true')

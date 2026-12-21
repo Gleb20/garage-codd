@@ -67,9 +67,14 @@ async function run(mobile) {
   }
   let models = 0,
     maps = 0
-  await page.route('**/kater.glb', (r) =>
-    ++models === 1 ? r.fulfill({ status: 503, body: 'retry' }) : r.continue(),
-  )
+  // Сначала отказываем карте. После успеха Chrome может взять её из памяти без запроса.
+  // Во второй попытке удерживаем GLB до получения карты и проверяем движение Poer.
+  const release = Promise.withResolvers()
+  await page.route('**/kater.glb', async (r) => {
+    if (++models !== 2) return r.continue()
+    await release.promise
+    await r.fulfill({ status: 503, body: 'retry' })
+  })
   await page.route('**/wake-*.webp', (r) =>
     ++maps === 1 ? r.fulfill({ status: 503, body: 'retry' }) : r.continue(),
   )
@@ -79,10 +84,10 @@ async function run(mobile) {
   assert.equal(await page.locator('.fleet button').count(), 7)
   assert.deepEqual([models, maps], [0, 0])
   await hit('button[data-car=kater]')
-  for (const [i, name] of ['model', 'map'].entries()) {
+  for (const [i, name] of ['map', 'model'].entries()) {
     await page.getByRole('alert').waitFor()
     await shot('503-' + name)
-    assert.deepEqual([models, maps], [i + 1, i])
+    assert.deepEqual([models, maps], [i + 1, i + 1])
     assert.ok(
       await page.evaluate(
         () =>
@@ -91,11 +96,24 @@ async function run(mobile) {
           !inspectPoer.roadScene.wake,
       ),
     )
-    if (i === 0) await page.getByRole('button', { name: 'Повторить' }).press('Enter')
-    else await choose('kater')
+    if (i === 0) {
+      const wake = page.waitForResponse('**/wake-*.webp')
+      await page.getByRole('button', { name: 'Повторить' }).press('Enter')
+      await (await wake).finished()
+      const position = await page.evaluate(() => inspectPoer.sim.road.s)
+      await page.waitForFunction(
+        (s) =>
+          inspectPoer.sim.current === 'poer' &&
+          inspectPoer.rig.root.visible &&
+          inspectPoer.sim.road.s > s + 3,
+        position,
+      )
+      release.resolve()
+    } else await choose('kater')
   }
   await mode('drive')
-  assert.deepEqual([models, maps], [3, 2])
+  assert.equal(models, 3)
+  assert.ok(maps === 2 || maps === 3)
   await page.waitForFunction(() => inspectPoer.roadScene.wake.mesh.visible)
   assert.ok(await page.evaluate(() => inspectPoer.rig.root.getObjectByName('Driver').visible))
   await shot('on-river')
@@ -222,8 +240,14 @@ async function direct() {
   page.on('pageerror', (e) => errors.push(String(e)))
   const session = await page.context().newCDPSession(page)
   const ready = (id) => page.locator('main.ready[data-car=' + id + '][data-mode=drive]').waitFor()
+  let maps = 0
+  await page.route('**/wake-*.webp', (route) => {
+    maps++
+    return route.continue()
+  })
   await page.goto(url + '?start=kater&qa')
   await ready('kater')
+  assert.equal(maps, 1, 'Единственная карта следа при прямом входе')
   for (const id of ['poer', 'kater', 'poer']) {
     if (id === 'poer') {
       await page.waitForFunction(() => inspectPoer.roadScene.wake.mesh.visible)
@@ -252,6 +276,7 @@ async function direct() {
       )
     }
   }
+  assert.equal(maps, 2, 'Одна дополнительная карта при выборе из каталога')
   console.log('Прямой старт и каталог · карта следа освобождена один раз при каждом обмене')
   await page.close()
 }

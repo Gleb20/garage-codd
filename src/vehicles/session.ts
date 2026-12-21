@@ -1,5 +1,6 @@
 import { disposeModel, loadFleet } from './loadFleet.ts'
 import { vehicleById, type VehicleId } from './registry.ts'
+import type { Texture } from 'three'
 import type { Vehicle } from './types.ts'
 
 type Loaded = Awaited<ReturnType<typeof loadFleet>>
@@ -10,11 +11,19 @@ interface Options {
   prepare?: (car: Mounted, current: () => boolean) => Promise<void>
   mark?: (phase: string) => void
   load?: typeof loadFleet
+  loadWake?: () => Promise<Texture>
 }
 
 // Only the latest intent can stage a vehicle. An in-flight download may be reused
 // if the same model is selected again before its response arrives.
-export function fleetSession({ mount, selected, prepare, mark, load = loadFleet }: Options) {
+export function fleetSession({
+  mount,
+  selected,
+  prepare,
+  mark,
+  loadWake,
+  load = loadFleet,
+}: Options) {
   const vehicles: Partial<Record<VehicleId, Mounted>> = {}
   const pending = new Map<VehicleId, Promise<void>>()
   let preparing: { id: VehicleId; car: Mounted } | undefined
@@ -53,8 +62,9 @@ export function fleetSession({ mount, selected, prepare, mark, load = loadFleet 
 
   async function fetchModel(id: VehicleId) {
     try {
-      const car = await load(vehicleById[id])
-      if (disposed || wanted !== id) {
+      const wantedNow = () => !disposed && wanted === id
+      const car = await load(vehicleById[id], { loadWake, mark, current: wantedNow })
+      if (!wantedNow()) {
         car.wakeMap?.dispose()
         disposeModel(car.group)
         return

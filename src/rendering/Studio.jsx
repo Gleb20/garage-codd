@@ -21,7 +21,6 @@ import { prepareVehicle } from './prepareVehicle.ts'
 import { fleetSession } from '../vehicles/session.ts'
 import { wheelIntro } from '../camera/intro.js'
 import { cameraRig } from '../camera/controller'
-import { loadFleet } from '../vehicles/loadFleet.ts'
 import { mountVehicle, shadeFloor } from './vehicleEffects'
 import { routePreview } from './routePreview.ts'
 import { startup } from './startup.ts'
@@ -109,8 +108,7 @@ export default function Studio({
         await prepareVehicle(gl, camera, scene, car.root, current, mark)
         if (current()) car.illuminate(environment.sample)
       },
-      load: (model) =>
-        loadFleet(model, () => new T.TextureLoader().loadAsync(wake), undefined, mark),
+      loadWake: () => new T.TextureLoader().loadAsync(wake),
       mount: (car) => {
         const rig = mountVehicle(car, parent, roadScene, mirror, shadow, light)
         if (car.definition.inspectionMaps) {

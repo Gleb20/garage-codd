@@ -107,7 +107,7 @@ export function startup(
     return result
   }
   async function model() {
-    const car = await loadFleet(definition, undefined, await download(definition.model))
+    const car = await loadFleet(definition, { bytes: await download(definition.model) })
     if (signal.aborted) disposeModel(car.group)
     else {
       first = car

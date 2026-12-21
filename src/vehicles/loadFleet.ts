@@ -1,4 +1,4 @@
-import { LoadingManager, type Mesh, type Object3D, type SkinnedMesh } from 'three'
+import { LoadingManager, type Mesh, type Object3D, type SkinnedMesh, type Texture } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { asset } from '../shared/assets.ts'
 import type { Model, VehicleDefinition } from './types.ts'
@@ -43,12 +43,40 @@ export function bindModel(definition: VehicleDefinition, model: Model) {
   }
 }
 
-export async function loadFleet(
-  definition: VehicleDefinition,
-  loadWake?: () => Promise<import('three').Texture>,
-  bytes?: ArrayBuffer,
-  mark?: (phase: string) => void,
-) {
+interface LoadOptions {
+  bytes?: ArrayBuffer
+  loadWake?: () => Promise<Texture>
+  mark?: (phase: string) => void
+  current?: () => boolean
+}
+
+export async function loadFleet(definition: VehicleDefinition, options: LoadOptions = {}) {
+  const { loadWake, current } = options
+  if (definition.route !== 'water' || !loadWake)
+    return { ...(await loadModel(definition, options)), wakeMap: undefined }
+
+  // У прямого входа свой загрузчик карт в startup. Здесь только выбор из каталога.
+  let failed = false
+  const glb = loadModel(definition, {
+    ...options,
+    current: () => !failed && (!current || current()),
+  })
+  const wake = Promise.resolve().then(loadWake)
+  try {
+    const [rig, wakeMap] = await Promise.all([glb, wake])
+    return { ...rig, wakeMap }
+  } catch (error) {
+    // Повтор доступен сразу. Даже если сосед ещё в пути, его результат принадлежит этой попытке.
+    failed = true
+    void Promise.allSettled([glb, wake]).then(([model, map]) => {
+      if (model.status === 'fulfilled') disposeModel(model.value.group)
+      if (map.status === 'fulfilled') map.value.dispose()
+    })
+    throw error
+  }
+}
+
+async function loadModel(definition: VehicleDefinition, { bytes, mark, current }: LoadOptions) {
   // GLTFLoader при отказе встроенной карты может вернуть сцену без неё.
   // Отдельный менеджер изолирует параллельные загрузки разных машин.
   const manager = new LoadingManager()
@@ -65,15 +93,14 @@ export async function loadFleet(
     if (!result.ok) throw Error('HTTP ' + result.status)
     bytes = await result.arrayBuffer()
     mark?.('fetch-end')
+    if (current && !current()) throw new DOMException('Выбор отменён', 'AbortError')
   }
   mark?.('parse-start')
   const model = await loader.parseAsync(bytes, '')
   mark?.('parse-end')
   try {
     if (failed) throw Error('Не удалось декодировать текстуру модели ' + definition.id)
-    const rig = bindModel(definition, model)
-    const wakeMap = definition.route === 'water' && loadWake ? await loadWake() : undefined
-    return { ...rig, wakeMap }
+    return bindModel(definition, model)
   } catch (error) {
     disposeModel(model.scene)
     throw error
