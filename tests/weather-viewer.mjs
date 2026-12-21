@@ -357,8 +357,8 @@ async function matrix(width) {
           throw Error('Проход под мостом')
         })
         await four('kater-bridge', true)
-        // Под серединой моста лучи до 4 м никуда не выходят.
-        // Та же камера без отсечения должна увидеть реальные фрагменты.
+        // На широком плане углы кадра даже при глубине 4 м выходят за край моста.
+        // Оставляем позицию и направление, проверяем укрытие всего объёма пробы.
         const pixels = await page.evaluate(() => {
           const { gl, scene, camera } = inspectPoer
           const drops = scene.getObjectByName('Дождь')
@@ -366,10 +366,26 @@ async function matrix(width) {
           const view = camera.clone()
           const layer = drops.layers.mask
           const count = u.count.value
-          view.layers.set(30)
-          drops.layers.set(30)
+          view.clearViewOffset()
+          view.fov = 40
           view.far = 4
           view.updateProjectionMatrix()
+          const points = [view.position]
+          for (const x of [-1, 1])
+            for (const y of [-1, 1]) points.push(view.position.clone().set(x, y, 1).unproject(view))
+          const covered = u.roof.value.slice(0, count).some((r, i) => {
+            const a = u.axes.value[i]
+            return (
+              a.x === 1 &&
+              a.y === 0 &&
+              points.every(
+                (p) => p.y < r.y && Math.abs(p.x - r.x) < a.z && Math.abs(p.z - r.z) < a.w,
+              )
+            )
+          })
+          if (!covered) throw Error('Объём пробы не помещается под мостом')
+          view.layers.set(30)
+          drops.layers.set(30)
           const ctx = gl.getContext()
           const bytes = new Uint8Array(ctx.drawingBufferWidth * ctx.drawingBufferHeight * 4)
           function pixels() {

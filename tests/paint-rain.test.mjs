@@ -64,3 +64,31 @@ test('Шейдер кузова сохраняет привязку к влаж�
   assert.match(shader.fragmentShader, /#include <normal_fragment_maps>/)
   dispose()
 })
+
+test('Капли и блики на эмали и плёнке используют одну выборку без дополнительного света', (t) => {
+  const { nearest, dispose } = streetLights()
+  t.after(dispose)
+  const { wet, lampsPower } = pavementLights().uniforms
+  for (const material of [ShaderLib.standard, ShaderLib.physical]) {
+    const shader = { ...material, uniforms: {} }
+    paintRain(shader, { wet, lampsPower, nearest }, { value: null })
+    const fragment = shader.fragmentShader
+    const film = fragment.slice(
+      fragment.indexOf('#include <normal_fragment_maps>'),
+      fragment.indexOf('#include <lights_physical_fragment>'),
+    )
+    const gloss = fragment.slice(
+      fragment.indexOf('vec3 outgoingLight'),
+      fragment.indexOf('#include <opaque_fragment>'),
+    )
+    assert.match(film, /if\s*\(paintWet\s*>\s*0/)
+    assert.equal(film.match(/texture2D\(paintBeads/g)?.length, 1)
+    assert.equal(fragment.match(/\btexture\w*\s*\(/g)?.length, 1)
+    assert.match(gloss, /if\s*\(film\s*>\s*0\.\s*\|\|\s*paintPower\s*>\s*0\./)
+    assert.match(gloss, /mix\([^()]+,\s*skyMix\)/, 'Ночью дневное небо должно гаснуть')
+    assert.ok(gloss.includes('roughnessFactor'), 'Ширина блика зависит от шероховатости панели')
+    assert.match(gloss, /dot\(panel,\s*eye\)/)
+    assert.match(gloss, /dot\(panel,\s*l\)/)
+    assert.doesNotMatch(gloss, /irradiance|directDiffuse|indirectDiffuse/)
+  }
+})

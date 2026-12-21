@@ -81,17 +81,20 @@ export function paintRain(shader, { wet, lampsPower, nearest }, map) {
       float film=0.;
       if(paintWet>0.) {
         float up=(vec4(nonPerturbedNormal,0.)*viewMatrix).y;
-        film=paintWet*smoothstep(-.42,.09,up);
         // Одна проекция по ведущей оси, чтобы капли не вытягивались вдоль дверей.
         vec3 n=abs(vPanelNormal);
         bool side=n.x>max(n.y,n.z), top=n.y>n.z;
         vec2 uv=side?vPanel.zy:(top?vPanel.xz:vPanel.xy);
         vec2 slope=texture2D(paintBeads,uv).rg*2.-vec2(256./255.);
-        // Пологие волны плёнки в координатах детали оживляют даже плоский лист.
-        slope+=.014*sin(mat2(6.7,1.9,-1.3,4.2)*uv);
+        // Тонкие участки плёнки высыхают раньше выпуклых капель.
+        vec2 waves=sin(mat2(6.7,1.9,-1.3,4.2)*uv);
+        float bead=smoothstep(.002,.28,dot(slope,slope));
+        float thickness=.18*waves.x*waves.y+.55*bead;
+        film=paintWet*smoothstep(-.42,.09,up)*(1.+(1.-paintWet)*(thickness-.18));
+        slope+=.012*waves;
         vec3 bump=side?vec3(0.,slope.yx):(top?vec3(slope.x,0.,slope.y):vec3(slope,0.));
         normal=normalize(normal+film*.82*(normalMatrix*(bump*vPanelScale)));
-        roughnessFactor*=1.-film*(.27+.54*dot(slope,slope));
+        roughnessFactor*=1.-film*(.25+.6*thickness);
       }
       `,
       )
@@ -104,37 +107,51 @@ export function paintRain(shader, { wet, lampsPower, nearest }, map) {
         vec3 eye=normalize(toEye);
         vec3 panel=inverseTransformDirection(normal,viewMatrix);
         float grazing=1.-saturate(dot(panel,eye));
-        float rim=pow4(grazing);
+        // Угловой множитель Френеля по Шлику.
+        float rim=pow4(grazing)*grazing;
         if(film>0.) {
           float sky=reflect(-eye,panel).y;
           float horizon=1./(1.+95.*sky*sky);
-          float edge=(.014+.245*rim)*(.28+.72*smoothstep(-.4,.15,sky))+.052*horizon;
-          outgoingLight=mix(outgoingLight,vec3(.18,.37,.67),film*edge);
+          // Фаза и облачность уже приходят из lighting.js. Ночью заметнее
+          // узкая полоса у горизонта, в зените остаётся тёмное небо.
+          vec3 daylight=mix(vec3(.18,.37,.67),vec3(.36,.44,.55),overcast);
+          daylight=mix(daylight,vec3(.72,.32,.14),amber);
+          vec3 night=vec3(.012,.023,.048)+vec3(.044,.047,.061)*horizon;
+          float edge=(.02+.36*rim)*smoothstep(-.18,.16,sky)+.044*horizon;
+          outgoingLight=mix(outgoingLight,mix(daylight,night,skyMix),film*edge);
         }
         if(paintPower>0.) {
           // Позиции ламп и фрагмента отсчитываются от одного начала движущейся сцены.
           vec3 point=cameraPosition-toEye;
           float gloss=0.;
-          float focus=5.5+54.*pow4(panel.y);
+          float roof=pow4(panel.y);
+          float focus=5.5+54.*roof;
+          // На гладкой плёнке сужаем и усиливаем отражение. На борту
+          // оставляем его вытянутым, на капоте и крыше собираем в пятно.
+          float sharpness=mix(2.,.75,smoothstep(.09,.4,roughnessFactor));
+          // При просыхании пик расширяется и постепенно теряет яркость.
+          float focusWet=sharpness*(1.+4.*film*roof);
+          float strength=film*(2.2+5.*rim)*focusWet;
           for(int i=0;i<6;i++) {
             vec4 source=paintLamps[i];
             vec3 delta=source.xyz-point;
             float d2=max(dot(delta,delta),.001);
             vec3 l=delta*inversesqrt(d2);
-            float face=smoothstep(-.04,.5,dot(panel,l));
-            // На вертикальном борту растягиваем блик по высоте. Поперёк
-            // сохраняем узкое ядро, которое движется при повороте камеры.
+            float face=smoothstep(-.04*(1.-film),.5,dot(panel,l));
             vec3 halfDir=l+eye;
             vec3 h=halfDir*inversesqrt(max(.0001,dot(halfDir,halfDir)));
             float across=panel.x*h.z-panel.z*h.x;
             float radius=focus*(1.-saturate(dot(panel,h)))+64.*across*across;
             float shine=1./(1.+radius);
-            float core=1./(1.+2.45*radius+1152.*across*across);
+            float core=1./(1.+focusWet*radius+880.*sharpness*across*across);
             float falloff=source.w*87./(60.+d2);
-            gloss+=face*falloff*(shine*(.16+.86*shine)+film*3.1*core*core);
+            float lacquer=.21*shine*(.16+.86*shine);
+            float reflection=film*.16*shine*shine+strength*core*core;
+            gloss+=face*falloff*(lacquer+reflection);
           }
-          float warm=paintPower*gloss*(.21+film*(.77+.5*rim));
-          outgoingLight+=vec3(1.,.68,.37)*(warm/(1.+2.15*warm));
+          // Мягко ограничиваем пик до тональной компрессии, сохраняя цвет краски.
+          float warm=paintPower*gloss;
+          outgoingLight+=vec3(1.,.68,.37)*(warm/(1.+mix(2.15,.46,film)*warm));
         }
       }
       #include <opaque_fragment>
