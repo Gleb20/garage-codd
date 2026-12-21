@@ -11,6 +11,57 @@ import { traffic } from '../src/simulation/traffic.ts'
 import { pixels } from '../tools/materials/vinyl.mjs'
 import { faces, intersections } from './clearance.mjs'
 import { geometry } from './vehicle.mjs'
+import sharp from 'sharp'
+
+test('КамАЗ · обе надписи сохраняют пропорции при проекции на лобовое', async () => {
+  const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + kamaz.model)
+  const decal = doc
+    .getRoot()
+    .listMeshes()
+    .flatMap((mesh) => mesh.listPrimitives())
+    .find((p) => p.getMaterial().getName() === 'Transparent_CODD.001')
+  const mat = decal.getMaterial()
+  assert.equal(mat.getAlphaMode(), 'BLEND')
+  const { data, info } = await sharp(mat.getBaseColorTexture().getImage())
+    .extractChannel('alpha')
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const xyz = decal.getAttribute('POSITION')
+  const uv = decal.getAttribute('TEXCOORD_0')
+  const pixels = [[], []]
+  for (let i = 0; i < xyz.getCount(); i++) {
+    const [x, y] = xyz.getElement(i, [])
+    const [u, v] = uv.getElement(i, [])
+    const dx = x * 1000 + u * info.width
+    const dy = y * 1000 + v * info.height
+    const word = pixels[Number(x < 0)]
+    if (word.length) {
+      assert.ok(Math.abs(dx - word[0]) < 0.02)
+      assert.ok(Math.abs(dy - word[1]) < 0.02)
+    } else word.push(dx, dy)
+  }
+  assert.ok(pixels.every((word) => word.length === 2))
+  for (const [left, right, width, height] of [
+    [0, 575, 518, 75], // С учётом дужки Й и выносных элементов Д.
+    [575, info.width, 404, 50],
+  ]) {
+    let top = info.height,
+      bottom = 0,
+      min = right,
+      max = left
+    for (let y = 0; y < info.height; y++)
+      for (let x = left; x < right; x++) {
+        if (data[y * info.width + x] < 128) continue
+        min = Math.min(min, x)
+        max = Math.max(max, x)
+        top = Math.min(y, top)
+        bottom = Math.max(y, bottom)
+      }
+    assert.ok(min > left + 12 && max < right - 12 && top > 2 && bottom < info.height - 2)
+    assert.ok(Math.abs(max - min + 1 - width) < 4)
+    assert.ok(Math.abs(bottom - top + 1 - height) < 3)
+  }
+})
 
 const active = Object.fromEntries(Object.values(drives).map((id) => [id, true]))
 test('КамАЗ · габариты, радиус качения, колея и опора на дорогу', async () => {

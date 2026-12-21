@@ -6,6 +6,7 @@ import { wheels } from './wheels.mjs'
 import { workshopBody } from './body.mjs'
 import { tools } from './equipment.mjs'
 import { badges, signals } from './signals.mjs'
+import { windshieldTexture, windshieldUV } from './windshield.mjs'
 import { behindCab } from './behind-cab.mjs'
 import * as T from 'three'
 
@@ -98,6 +99,7 @@ function donor(w, geom, mat, i) {
     if (i === 0 && x < -0.42 && z > -2.665 && z < -1.96 && y > 1.49 && y < 2.42 && x > -0.972)
       p.setY(j, y - 0.106)
   }
+  if (i === 36) windshieldUV(geom)
   const target =
     i === 35
       ? w.windows
@@ -261,7 +263,11 @@ function cabin(w) {
 export async function truckModel(doc, scene, buffer, emit, items) {
   const w = workshop(doc, scene, buffer, emit)
   w.Body = scene.listChildren()[0]
-  if (items.length !== 38 || items[1][1].getName() !== 'Zelenka_CODD')
+  if (
+    items.length !== 38 ||
+    items[1][1].getName() !== 'Zelenka_CODD' ||
+    items[36][1].getName() !== 'Transparent_CODD.001'
+  )
     throw Error('Раскладка донора КамАЗа изменилась')
   w.vinyl = items[1][1]
   w.center = new V(-0.6234, 2.153, -2.773 - shift)
@@ -274,6 +280,7 @@ export async function truckModel(doc, scene, buffer, emit, items) {
   w.beam = w.mesh('Beam')
   w.hook = w.mesh('TowHook')
   w.hitch = w.mesh('Hitch')
+  items[36][1].getBaseColorTexture().setImage(await windshieldTexture()).setMimeType('image/png')
   items.forEach((item) => donor(w, ...item))
   w.details = await cabinDetails(w)
   cabin(w)

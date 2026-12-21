@@ -4,6 +4,7 @@ import { NodeIO } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { checkFinish } from './finish.mjs'
 import { pixels } from '../tools/materials/vinyl.mjs'
+import { windshieldTexture } from '../tools/kamaz/windshield.mjs'
 
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
 
@@ -70,11 +71,11 @@ for (const [id, name] of [
       for (let y = 112; y < 176; y++)
         for (let x = 160; x < 312; x++) assert.equal(dashboard.readUIntBE(3 * (512 * y + x), 3), 0)
       const label = root.listTextures().find((t) => t.getName() === 'Transparent_png')
-      const data = await pixels(label.getImage(), 1024, 4)
+      // В поставке вместо всего листа с исходным индексом только два слова.
+      assert.deepEqual(label.getImage(), new Uint8Array(await windshieldTexture()))
       for (let y = 840; y < 955; y++)
         for (let x = 416; x < 655; x++) {
           const i = y * 1024 + x
-          assert.equal(data.readUInt32BE(4 * i), 0)
           assert.equal(base.readUIntBE(3 * i, 3), 0x51bc33)
         }
     } else {
