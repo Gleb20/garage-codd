@@ -7,6 +7,7 @@ import { addAfterEffect, addTail, useFrame, useThree } from '@react-three/fiber'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import * as T from 'three'
+import { frameClock } from './frameClock.ts'
 import { driveResolution } from './resolution.ts'
 import { driveViewport } from './driveViewport.ts'
 import { gantry } from './gantry.js'
@@ -55,6 +56,7 @@ export default function Studio({
   selected,
 }) {
   const initialId = splash.id
+  const clock = React.useMemo(frameClock, [])
   const definition = vehicleById[initialId]
   const byWater = definition.route === 'water'
   const movie = debug && new URLSearchParams(location.search).has('movie')
@@ -318,6 +320,7 @@ export default function Studio({
     function lost(event) {
       event.preventDefault()
       recovering = true
+      clock.pause()
       resolution?.pause()
       unwatch?.()
       cancelAnimationFrame(handoff)
@@ -500,6 +503,7 @@ export default function Studio({
         change: changeSeason,
         pause() {
           paused = true
+          clock.pause()
           cancelRain()
         },
         resume() {
@@ -649,17 +653,22 @@ export default function Studio({
     roadScene.billboard.update(camera, sim.prism)
     state.current.projects.project()
   }
+  useLayoutEffect(() => {
+    // Браузер может приостановить rAF сразу при уходе вкладки в фон.
+    document.addEventListener('visibilitychange', clock.pause)
+    return () => document.removeEventListener('visibilitychange', clock.pause)
+  }, [clock])
   useFrame((_, d) => {
-    if (state.current?.recovering || state.current?.paused || document.hidden) return
-    if (state.current?.preview) return state.current.preview.frame(Math.min(0.09, d))
+    const session = state.current
+    if (!session || session.recovering || session.paused || document.hidden) return clock.pause()
+    const dt = clock.step(document.timeline?.currentTime, d, !!session.intro)
+    if (session.preview) return session.preview.frame(dt)
     if (state.current?.openBoard && projectsRef.current) {
       state.current.openBoard = false
       advance((165 - state.current.sim.road.s) / state.current.sim.road.speed, request, active)
       projectsRef.current.open()
     }
-    if (state.current?.intro)
-      advance(movie || document.hidden ? 0 : Math.min(0.05, d), request, active)
-    else if (!movie && !document.hidden) advance(Math.min(0.09, d), request, active)
+    if (!movie || session.intro) advance(movie ? 0 : dt, request, active)
     // d — реальный интервал кадров R3F, до ограничения шага симуляции.
     state.current?.quality?.(d * 1000, steady)
     const place = hotspotRef.current
