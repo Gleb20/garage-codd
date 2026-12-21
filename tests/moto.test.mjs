@@ -14,6 +14,26 @@ test('CF800-5 · модификация, UV, протектор, плёнка и
   const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).read('public/' + moto.model)
   const root = doc.getRoot(),
     materials = root.listMaterials()
+  const vinyl = materials.find((m) => m.getName() === 'CFMOTO • Tank vinyl')
+  const print = materials.find((m) => m.getName() === 'Logos_1')
+  assert.ok(vinyl?.getExtension('KHR_materials_clearcoat'))
+  assert.equal(vinyl.getBaseColorTexture(), print.getBaseColorTexture())
+  for (const name of ['Body', 'LeftBox', 'RightBox']) {
+    const node = root.listNodes().find((n) => n.getName() === name)
+    const decals = node
+      .getMesh()
+      .listPrimitives()
+      .filter((p) => [vinyl, print].includes(p.getMaterial()))
+    assert.equal(decals.length, name === 'Body' ? 1 : 2)
+    for (const p of decals) {
+      assert.equal(p.getMaterial(), name === 'Body' ? vinyl : print)
+      const position = p.getAttribute('POSITION')
+      if (name !== 'Body' && position.getMin([])[1] < 0.68) {
+        assert.equal(p.getIndices().getCount(), 14 * 3)
+        assert.ok(position.getMax([])[2] < 0.966, 'Полоса не должна загибаться на заднюю стенку')
+      }
+    }
+  }
   const marked = materials.find((m) => m.getName() === 'Plate • ЦОДД')
   assert.deepEqual(
     marked.getBaseColorTexture().getImage(),

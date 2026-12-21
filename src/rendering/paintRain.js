@@ -12,6 +12,7 @@ export const panels = new Set([
   'Enamel', // Крыша, торцы и створки кунга между участками плёнки.
   'MAN • #51BC33',
   'Patrol • #51BC33',
+  'CFMOTO • Tank vinyl',
   satinPaint, // Рама Gelbert и корпус батареи. Печать и дисплей на другом материале.
 ])
 

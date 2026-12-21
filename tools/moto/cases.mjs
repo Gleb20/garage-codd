@@ -145,6 +145,14 @@ export function cases(w, all) {
       // Координаты островов уже переведены в метры.
       print(0, s * 0.002)
       const stripe = all[7][s < 0 ? 0 : 1]
+      // Задний загиб исходной наклейки пересекает стенку нового кофра.
+      // Оставляем боковину до начала скоса, вместе с её исходными UV.
+      const sideFaces = []
+      for (let i = 0; i < stripe.index.count; i += 3) {
+        const face = stripe.index.array.subarray(i, i + 3)
+        if (face.some((v) => stripe.attributes.position.getZ(v) < 0.964)) sideFaces.push(...face)
+      }
+      stripe.setIndex(sideFaces)
       stripe.translate(0, -0.644, 0).scale(1, 0.73, 1).translate(0, 0.64, 0)
       print(7, s * 0.002)
     } else {

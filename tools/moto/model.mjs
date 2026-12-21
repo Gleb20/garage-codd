@@ -82,7 +82,7 @@ export async function motoModel(doc, scene, buffer, emit, source, body) {
           )
             keep.push(a, b, c)
         }
-        decal(body, g.setIndex(keep), w.print)
+        decal(body, g.setIndex(keep), w.tank)
       }
       if (i === 19) g.translate(0.024, 0, 0.065)
       if (i === 19) at(beacon, amber, 0xff7610)

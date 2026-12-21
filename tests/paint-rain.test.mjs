@@ -20,7 +20,7 @@ test('Лак только на окрашенных деталях семи мо
     moskvich: ['Zelenka.001'],
     kamaz: ['Zelenka_CODD', 'Enamel'],
     bus: ['MAN • #51BC33'],
-    moto: ['Patrol • #51BC33'],
+    moto: ['Patrol • #51BC33', 'CFMOTO • Tank vinyl'],
     velo: ['Satin powder'],
     kater: ['Водный патруль'],
   }

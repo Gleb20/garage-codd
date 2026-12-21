@@ -58,6 +58,11 @@ export async function maps(w, source) {
       orm,
     )
   }
+  // Один атлас. На баке рисунок под лаком, на алюминиевых кофрах — печать.
+  w.tank = w.print
+    .clone()
+    .setName('CFMOTO • Tank vinyl')
+    .setExtension('KHR_materials_clearcoat', coat)
   w.lime = surface('Patrol • #51BC33', 0.21, 0.04).setExtension('KHR_materials_clearcoat', coat)
   w.head = surface('Reflectors', 0.19, 0.33).setBaseColorTexture(
     texture(
