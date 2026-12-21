@@ -1,6 +1,6 @@
 import { daylight } from '../simulation/conditions.ts'
 import { twilight } from '../world/twilight.js'
-import { beads, panels, paintRain } from './paintRain.js'
+import { beads, paintProfile, paintRain } from './paintRain.js'
 import { materialHooks } from './materialHooks.ts'
 import * as T from 'three'
 import { random } from '../world/surfaces.js'
@@ -117,11 +117,11 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
         if (!mat?.isMeshStandardMaterial || !capture(mat)) return
         const before = mat.onBeforeCompile,
           id = mat.customProgramCacheKey()
-        const painted = panels.has(mat.name)
-        mat.customProgramCacheKey = () => id + (painted ? '-sky-rain' : '-sky')
+        const profile = paintProfile(mat.name)
+        mat.customProgramCacheKey = () => id + (profile ? '-sky-' + profile : '-sky')
         mat.onBeforeCompile = function (shader, renderer) {
           before.call(this, shader, renderer)
-          if (painted) paintRain(shader, paintLight, drops)
+          if (profile) paintRain(shader, paintLight, drops, profile)
           Object.assign(shader.uniforms, blend)
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <envmap_physical_pars_fragment>',

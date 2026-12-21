@@ -2,6 +2,7 @@ import * as T from 'three'
 import { random } from '../world/surfaces.js'
 
 // Только наружная плёнка и эмаль. В салоне и на оптике капель нет.
+const satinPaint = 'Satin powder'
 export const panels = new Set([
   'Patrol • gloss vinyl',
   'Canopy / green alloy',
@@ -11,7 +12,20 @@ export const panels = new Set([
   'Enamel', // Крыша, торцы и створки кунга между участками плёнки.
   'MAN • #51BC33',
   'Patrol • #51BC33',
+  satinPaint, // Рама Gelbert и корпус батареи. Печать и дисплей на другом материале.
 ])
+
+// Обшивка катера не получает блики опор МКАД. Верх атласа — зелёная обшивка,
+// ниже лежат тёмный борт и полосы. У потолка рубки есть и лицевые грани, направленные вниз.
+export const hullPaint = 'Водный патруль'
+export const hullMask =
+  'gl_FrontFacing && vMapUv.y<.36 && dot(nonPerturbedNormal,viewMatrix[1].xyz)>-.42'
+
+export function paintProfile(name) {
+  if (name === hullPaint) return 'hull'
+  if (name === satinPaint) return 'satin'
+  return panels.has(name) ? 'rain' : ''
+}
 
 // Направление уклона капли в RG. Края тайла сшиваются по модулю размера.
 export function beads() {
@@ -45,48 +59,75 @@ export function beads() {
 
 // Координаты в метрах детали. Капли остаются на месте при поворотах
 // кузова и движении дверей, независимо от раскладки графики в атласе.
-export function paintRain(shader, { wet, lampsPower, nearest }, map) {
+export function paintRain(shader, { wet, lampsPower, nearest }, map, profile = 'rain') {
+  const hull = profile === 'hull'
   shader.uniforms.paintWet = wet
-  shader.uniforms.paintPower = lampsPower
-  shader.uniforms.paintLamps = nearest
+  if (hull) {
+    // У обшивки один ORM на UV0. Three уже прочитал его перед вычислением
+    // шероховатости. Берём исходные R и B без двух повторных выборок.
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <metalnessmap_fragment>',
+        'float metalnessFactor=metalness*texelRoughness.b;',
+      )
+      .replace(
+        '#include <aomap_fragment>',
+        T.ShaderChunk.aomap_fragment.replace('texture2D( aoMap, vAoMapUv )', 'texelRoughness'),
+      )
+  } else {
+    shader.uniforms.paintPower = lampsPower
+    shader.uniforms.paintLamps = nearest
+  }
   shader.uniforms.paintBeads = map
+  // У рамы и обшивки единичный масштаб. Обратный поворот возвращает
+  // координаты детали из вида камеры только в дождь, без новых varying.
+  const scaled = profile === 'rain'
   const varyings = 'varying vec3 vPanel, vPanelNormal, vPanelScale;\n'
-  shader.vertexShader =
-    varyings +
-    shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      `
+  const local = scaled
+    ? ''
+    : `
+        vec3 vPanel=(-vViewPosition-modelViewMatrix[3].xyz)*normalMatrix*1.9;
+        vec3 vPanelNormal=nonPerturbedNormal*normalMatrix;
+        const vec3 vPanelScale=vec3(1.);`
+  if (scaled)
+    shader.vertexShader =
+      varyings +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
     #include <begin_vertex>
     vPanelScale=max(vec3(.00001),vec3(
-      length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz)));
+        length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz)));
     vPanel=position*vPanelScale*1.9;
     vPanelNormal=normal/vPanelScale;
-    `,
-    )
+      `,
+      )
   shader.fragmentShader =
-    varyings +
+    (scaled ? varyings : 'uniform mat4 modelViewMatrix;\n') +
     `
-    uniform float paintWet, paintPower;
-    uniform vec4 paintLamps[6];
+    ${profile === 'satin' ? '#define SATIN_POWDER' : ''}
+    uniform float paintWet;
+    ${hull ? '' : 'uniform float paintPower; uniform vec4 paintLamps[6];'}
     uniform sampler2D paintBeads;
     #ifndef USE_NORMALMAP_OBJECTSPACE
       uniform mat3 normalMatrix;
     #endif
     ` +
     shader.fragmentShader
+      // Одна проекция по ведущей оси, чтобы капли не вытягивались вдоль дверей.
+      // Тонкие участки плёнки высыхают раньше выпуклых капель.
       .replace(
         '#include <normal_fragment_maps>',
         `
       #include <normal_fragment_maps>
       float film=0.;
-      if(paintWet>0.) {
+      if(paintWet>0.${hull ? ' && ' + hullMask : ''}) {
+        ${local}
         float up=(vec4(nonPerturbedNormal,0.)*viewMatrix).y;
-        // Одна проекция по ведущей оси, чтобы капли не вытягивались вдоль дверей.
         vec3 n=abs(vPanelNormal);
         bool side=n.x>max(n.y,n.z), top=n.y>n.z;
         vec2 uv=side?vPanel.zy:(top?vPanel.xz:vPanel.xy);
         vec2 slope=texture2D(paintBeads,uv).rg*2.-vec2(256./255.);
-        // Тонкие участки плёнки высыхают раньше выпуклых капель.
         vec2 waves=sin(mat2(6.7,1.9,-1.3,4.2)*uv);
         float bead=smoothstep(.002,.28,dot(slope,slope));
         float thickness=.18*waves.x*waves.y+.55*bead;
@@ -98,40 +139,51 @@ export function paintRain(shader, { wet, lampsPower, nearest }, map) {
       }
       `,
       )
+      // Поверх лака и локального отражения Poer, до тональной компрессии.
+      // Френель по Шлику. Фаза и облачность приходят из lighting.js.
+      // Ночью заметнее полоса у горизонта, в зените остаётся тёмное небо.
       .replace(
         '#include <opaque_fragment>',
         /* glsl */ `
-      // Поверх штатного лака и локального отражения Poer, до тональной компрессии.
-      if(film>0. || paintPower>0.) {
+      if(film>0.${hull ? '' : ' || paintPower>0.'}) {
         vec3 toEye=(vec4(vViewPosition,0.)*viewMatrix).xyz;
         vec3 eye=normalize(toEye);
         vec3 panel=inverseTransformDirection(normal,viewMatrix);
         float grazing=1.-saturate(dot(panel,eye));
-        // Угловой множитель Френеля по Шлику.
         float rim=pow4(grazing)*grazing;
         if(film>0.) {
           float sky=reflect(-eye,panel).y;
           float horizon=1./(1.+95.*sky*sky);
-          // Фаза и облачность уже приходят из lighting.js. Ночью заметнее
-          // узкая полоса у горизонта, в зените остаётся тёмное небо.
           vec3 daylight=mix(vec3(.18,.37,.67),vec3(.36,.44,.55),overcast);
           daylight=mix(daylight,vec3(.72,.32,.14),amber);
           vec3 night=vec3(.012,.023,.048)+vec3(.044,.047,.061)*horizon;
           float edge=(.02+.36*rim)*smoothstep(-.18,.16,sky)+.044*horizon;
           outgoingLight=mix(outgoingLight,mix(daylight,night,skyMix),film*edge);
         }
+        ${hull ? '' : lampGloss}
+      }
+      #include <opaque_fragment>
+      `,
+      )
+}
+
+// Лампы и фрагмент в координатах движущейся сцены. На гладкой плёнке
+// сужаем и усиливаем отражение. На борту оставляем его вытянутым,
+// на капоте и крыше собираем в пятно. При просыхании пик расширяется
+// и теряет яркость. Мягкое ограничение пика сохраняет цвет краски.
+// На круглых трубах вытянутый блик заливал всю раму. Для порошковой
+// окраски оставляем узкий блик по полувектору света и взгляда.
+const lampGloss = /* glsl */ `
         if(paintPower>0.) {
-          // Позиции ламп и фрагмента отсчитываются от одного начала движущейся сцены.
           vec3 point=cameraPosition-toEye;
           float gloss=0.;
+          #ifndef SATIN_POWDER
           float roof=pow4(panel.y);
           float focus=5.5+54.*roof;
-          // На гладкой плёнке сужаем и усиливаем отражение. На борту
-          // оставляем его вытянутым, на капоте и крыше собираем в пятно.
           float sharpness=mix(2.,.75,smoothstep(.09,.4,roughnessFactor));
-          // При просыхании пик расширяется и постепенно теряет яркость.
           float focusWet=sharpness*(1.+4.*film*roof);
           float strength=film*(2.2+5.*rim)*focusWet;
+          #endif
           for(int i=0;i<6;i++) {
             vec4 source=paintLamps[i];
             vec3 delta=source.xyz-point;
@@ -140,21 +192,21 @@ export function paintRain(shader, { wet, lampsPower, nearest }, map) {
             float face=smoothstep(-.04*(1.-film),.5,dot(panel,l));
             vec3 halfDir=l+eye;
             vec3 h=halfDir*inversesqrt(max(.0001,dot(halfDir,halfDir)));
+            float falloff=source.w*87./(60.+d2);
+            #ifdef SATIN_POWDER
+            float spot=pow4(pow4(saturate(dot(panel,h))));
+            gloss+=face*falloff*mix(.018*spot,.21*pow4(spot),film);
+            #else
             float across=panel.x*h.z-panel.z*h.x;
             float radius=focus*(1.-saturate(dot(panel,h)))+64.*across*across;
             float shine=1./(1.+radius);
             float core=1./(1.+focusWet*radius+880.*sharpness*across*across);
-            float falloff=source.w*87./(60.+d2);
             float lacquer=.21*shine*(.16+.86*shine);
             float reflection=film*.16*shine*shine+strength*core*core;
             gloss+=face*falloff*(lacquer+reflection);
+            #endif
           }
-          // Мягко ограничиваем пик до тональной компрессии, сохраняя цвет краски.
           float warm=paintPower*gloss;
           outgoingLight+=vec3(1.,.68,.37)*(warm/(1.+mix(2.15,.46,film)*warm));
         }
-      }
-      #include <opaque_fragment>
-      `,
-      )
-}
+`

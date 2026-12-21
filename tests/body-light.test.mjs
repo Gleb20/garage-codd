@@ -6,7 +6,7 @@ import { kamaz } from '../src/vehicles/kamaz/index.ts'
 import { Mesh, MeshPhysicalMaterial, ShaderLib } from 'three'
 import { streetLights, pavementLights } from '../src/world/night.js'
 import { underpass } from '../src/world/shadow.js'
-import { panels, paintRain } from '../src/rendering/paintRain.js'
+import { panels, paintProfile, paintRain } from '../src/rendering/paintRain.js'
 
 function fixture() {
   const lamps = streetLights()
@@ -23,7 +23,8 @@ function fixture() {
     const restore = shade.apply(mesh)
     const shader = { ...ShaderLib.physical, uniforms: {} }
     mesh.material.onBeforeCompile(shader)
-    if (panels.has(name)) paintRain(shader, light, { value: null })
+    const profile = paintProfile(name)
+    if (profile) paintRain(shader, light, { value: null }, profile)
     const key = mesh.material.customProgramCacheKey()
     restore()
     mesh.geometry.dispose()
@@ -53,17 +54,55 @@ test('Эмаль и винил используют шесть позиций л
   dispose()
 })
 
-test('У оптики, салона, велосипеда и катера остаётся прежняя программа освещения', () => {
+test('У оптики, салона, шин, приборов Gelbert и настила катера нет лака', () => {
   const { compile, dispose } = fixture()
   const painted = compile('Enamel')
-  for (const name of ['Lens', 'Instruments', 'Cabin light', 'Gelbert', 'Водный патруль']) {
+  for (const name of [
+    'Lens',
+    'Instruments',
+    'Cabin light',
+    'Gelbert',
+    'Tread',
+    'Links',
+    'Настил',
+    'Green',
+    'Glass',
+    'Seal',
+    'Starboard',
+    'Port',
+    'Fabric',
+    'Graphite',
+  ]) {
     const { key, uniforms, fragmentShader } = compile(name)
     assert.notEqual(key, painted.key)
     assert.ok(uniforms.street)
     assert.equal(uniforms.bodyLamps, undefined)
-    assert.doesNotMatch(fragmentShader, /bodyLamps/)
+    assert.doesNotMatch(fragmentShader, /bodyLamps|paintBeads|paintWet/)
   }
   dispose()
+})
+
+test('Рама ловит узкий блик, обшивка у реки получает только свет неба без опор', (t) => {
+  const { light, compile, dispose } = fixture()
+  t.after(dispose)
+  const frame = compile('Satin powder')
+  assert.match(frame.fragmentShader, /#define SATIN_POWDER/)
+  assert.doesNotMatch(compile('Enamel').fragmentShader, /#define SATIN_POWDER/)
+  const hull = compile('Водный патруль')
+  assert.notEqual(hull.key, compile('Настил').key)
+  assert.equal(hull.uniforms.cloudCover, light.cloudCover)
+  assert.equal(hull.uniforms.paintWet, light.wet)
+  assert.equal(hull.uniforms.bodyLamps, undefined)
+  assert.doesNotMatch(hull.fragmentShader, /bodyLamps|paintLamps|paintPower/)
+  // Одна область для капель, прямого и рассеянного света. Отсечена изнанка крыши.
+  const mask =
+    /gl_FrontFacing && vMapUv.y<\.36 && dot\(nonPerturbedNormal,viewMatrix\[1\].xyz\)>-\.42/g
+  assert.equal(hull.fragmentShader.match(mask)?.length, 2)
+  assert.equal(hull.fragmentShader.match(/if\(paintedHull\)/g)?.length, 2)
+  for (const shader of [frame, hull]) {
+    assert.equal(shader.vertexShader, ShaderLib.physical.vertexShader)
+    assert.doesNotMatch(shader.fragmentShader, /varying vec3 [^;]*vPanel/)
+  }
 })
 
 test('КамАЗ · маска лестницы не захватывает кабину, кожух отделён от обивки', async () => {

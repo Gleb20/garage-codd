@@ -1,5 +1,5 @@
 import { mask, parkBounds } from './masks.ts'
-import { panels } from '../rendering/paintRain.js'
+import { hullMask, hullPaint, panels } from '../rendering/paintRain.js'
 import { materialHooks } from '../rendering/materialHooks.ts'
 import * as T from 'three'
 
@@ -82,21 +82,24 @@ export function sideLight(group, m) {
 }
 
 // Свет неба и фонарей на наружных панелях. Отражения лака добавляются отдельно.
-const bodyLight = /* glsl */ `
+// Под пролётом остаётся рассеянный рефлекс. Облачность ослабляет
+// дневную полусферу ещё до дождя. Светлая печать возвращает больше
+// рассеянного света неба. Прямой свет фонаря учитывается один раз ниже.
+const skyLight = /* glsl */ `
   if(dusk>0. || cloudCover>0.) {
-    // Под пролётом остаётся рассеянный рефлекс. Облачность ослабляет
-    // дневную полусферу даже до первых капель и не зависит от высыхания.
     float shelter=mix(1.,.72+.28*openSky,shade);
     irradiance *= (1.-mix(.60*cloudCover,.12,dusk))*shelter;
     iblIrradiance *= (1.-mix(.50*cloudCover,.18,dusk))*shelter;
     radiance *= (1.-.22*shade)*shelter;
   }
   #ifdef BODY_PRINT
-    // От светлой печати возвращается больше рассеянного света неба.
-    // Это не эмиссия. Прямой свет фонаря ниже учитывается один раз.
     float ink=smoothstep(.18,.75,min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b)));
     irradiance*=1.+ink*dusk*dusk*3.1;
   #endif
+`
+const bodyLight =
+  skyLight +
+  /* glsl */ `
   if(lampsPower>0.) {
     vec3 n=inverseTransformDirection(normal,viewMatrix);
     float pool=0.;
@@ -128,6 +131,7 @@ const detailLight = /* glsl */ `
 // Границы берём из локальных координат GLB до перемещения машины.
 function surface(car, name) {
   if (panels.has(name)) return 'panel'
+  if (name === hullPaint) return 'hull'
   if (name === 'Graphite' && car.getObjectByName('Ladders')) return 'trim'
   if (name === 'Insulated walls') return 'roof'
   return 'detail'
@@ -165,6 +169,7 @@ export function underpass(
         const kind = surface(car, mat.name)
         const mixed = kind === 'roof' || kind === 'trim'
         const body = kind === 'panel'
+        const hull = kind === 'hull'
         const exterior = kind !== 'detail'
         mat.customProgramCacheKey = () => key + '-underpass-' + kind
         mat.onBeforeCompile = function (shader, gl) {
@@ -177,31 +182,35 @@ export function underpass(
             lampsPower,
             shadowFade,
             ...(!body && { street }),
-            ...(exterior && { cloudCover, bodyLamps: nearest }),
+            ...(exterior && { cloudCover }),
+            ...(exterior && !hull && { bodyLamps: nearest }),
           })
           const hit = 'getDirectionalLightInfo( directionalLight, directLight );'
           const lighting = T.ShaderChunk.lights_fragment_begin.replace(
             hit,
             hit + '\n directLight.color*=skyVisibility;',
           )
+          const mask = mixed ? 'vExterior>.5' : hull ? 'paintedHull' : ''
           const direct = exterior
             ? `
             float shade=mix(.82*cloudCover,1.,dusk);
-            ${mixed ? 'if(vExterior>.5)' : ''} skyVisibility*=1.-.48*shade;
+            ${hull ? 'bool paintedHull=shade>0. && ' + hullMask + ';' : ''}
+            ${mask ? 'if(' + mask + ')' : ''} skyVisibility*=1.-.48*shade;
           `
             : ''
           let indirect = body ? bodyLight : detailLight
-          if (mixed)
+          if (mask)
             indirect = `
-            if(vExterior>.5) {
+            if(${mask}) {
               ${kind === 'roof' ? 'totalEmissiveRadiance*=1.-shade;' : ''}
-              ${bodyLight}
+              ${hull ? skyLight : bodyLight}
             } else { ${detailLight} }
           `
           shader.fragmentShader =
             (body ? '#define BODY_PRINT\n' : '') +
             'uniform sampler2D bridgeMap;uniform vec3 crossing;uniform float dusk,lampsPower,shadowFade;\n' +
-            (exterior ? 'uniform float cloudCover; uniform vec4 bodyLamps[6];\n' : '') +
+            (exterior ? 'uniform float cloudCover;\n' : '') +
+            (exterior && !hull ? 'uniform vec4 bodyLamps[6];\n' : '') +
             (body ? '' : 'uniform float street;\n') +
             shader.fragmentShader
               .replace(
