@@ -390,10 +390,11 @@ export default function Studio({
       roadScene.dispose()
     }
     takeOwnership(dispose)
+    // Не замыкаем первую модель в обработчиках сцены после смены транспорта.
+    fleet.install(initialId, initial)
     return prepare()
 
     async function prepare() {
-      fleet.install(initialId, initial)
       // Водный маршрут выставляет положение судна уже в конструкторе.
       sim = traffic(vehicles, initialId, ctrl, notify)
       if (byWater) {
