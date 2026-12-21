@@ -125,11 +125,13 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
         mat.customProgramCacheKey = () =>
           id +
           (profile ? '-sky-' + profile : '-sky') +
-          (coat ? '-road-' + coat + (side ? '-side' : '') : '')
+          (coat ? '-road-' + coat + (side ? '-side' : '') : '') +
+          (profile === 'rain' && paintLight.snow ? '-snow' : '')
         mat.onBeforeCompile = function (shader, renderer) {
           before.call(this, shader, renderer)
           if (coat) roadReflection(shader, paintLight.mirrors, coat, side)
           if (profile) paintRain(shader, paintLight, drops, profile)
+          if (profile === 'rain') paintLight.snow?.(shader, idVehicle)
           Object.assign(shader.uniforms, blend)
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <envmap_physical_pars_fragment>',
@@ -195,9 +197,8 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
     }
   }
   let dayCube, nightCube, pmrem
-  function capture(night) {
+  function capture(night, cube = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType })) {
     paint(daylight(Number(night)))
-    const cube = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType })
     scene.environment = night ? stars : sky
     scene.environmentRotation.y = 1.19
     scene.environmentIntensity = night ? 0.41 : 0.78
@@ -214,13 +215,15 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
     }
     return cube
   }
-  function apply(sample) {
-    dayCube ??= capture(false)
-    if (sample.phase > 0 && !nightCube) {
-      nightCube = capture(true)
+  function apply(sample, rebuild = false) {
+    // У каждой новой текстуры окружения свой кэш PMREM в WebGLEnvironments.
+    // При смене сезона обновляем прежние цели и их уровни шероховатости.
+    if (!dayCube || rebuild) dayCube = capture(false, dayCube)
+    if ((sample.phase > 0 && !nightCube) || (rebuild && nightCube)) {
+      nightCube = capture(true, nightCube)
       sharp.value = nightCube.texture
       const generator = new T.PMREMGenerator(gl)
-      pmrem = generator.fromCubemap(sharp.value)
+      pmrem = generator.fromCubemap(sharp.value, pmrem)
       generator.dispose()
       filtered.value = pmrem.texture
     }
@@ -245,6 +248,9 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
       }
     },
     decorate,
+    rebuild(sample) {
+      apply(sample, true)
+    },
     restore(sample) {
       // Цели прежнего контекста уже освобождены драйвером.
       dayCube = nightCube = pmrem = undefined

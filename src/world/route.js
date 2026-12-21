@@ -87,6 +87,7 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
   const m = {
     lights: streetLights(),
     tracks: tracks(),
+    pavement: [],
     box: new T.BoxGeometry(),
     pole: new T.CylinderGeometry(0.7, 1, 1, 8),
     plane: new T.PlaneGeometry(),
@@ -172,6 +173,7 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
       roofs,
       template: bank?.template,
       shore: bank?.shore,
+      quay: bank?.quay,
       spans: paths,
       sector,
       part,
@@ -228,14 +230,24 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
   let current = daylight(0)
   const white = new T.Color()
   const signs = [...m.signs, ...m.km, m.nose, m.bend, m.reverse, m.park]
+  const paintLight = {
+    wet: light.wet,
+    lampsPower,
+    nearest: m.lights.nearest,
+    shore: river.shore.lamps,
+    mirrors: { ...mirrors, roadWet: light.wet },
+  }
+  function moisture(sample) {
+    light.wet.value = paintLight.snow ? 0 : (sample.wet ?? 0)
+    water.rain.value = paintLight.snow ? 0 : (sample.rain ?? 0)
+  }
   function illuminate(sample) {
     current = sample
     m.estates.illuminate(sample)
     const cover = sample.cover ?? 0
     cloudCover.value = cover
-    light.wet.value = sample.wet ?? 0
+    moisture(sample)
     water.clouds.value = sample.clouds ?? 0
-    water.rain.value = sample.rain ?? 0
     light.shadowFade.value = sample.shadowFade
     light.headlights.value = sample.headlights
     lampsPower.value = sample.lamps
@@ -259,6 +271,7 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
   }
   return {
     world,
+    vegetation: { trees: m.trees, land: land.mesh, quay: river.quay },
     sections,
     billboard,
     get wake() {
@@ -286,12 +299,11 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
     get night() {
       return current.phase === 1
     },
-    paintLight: {
-      wet: light.wet,
-      lampsPower,
-      nearest: m.lights.nearest,
-      shore: river.shore.lamps,
-      mirrors: { ...mirrors, roadWet: light.wet },
+    paintLight,
+    pavement: m.pavement,
+    setSnow(coat) {
+      paintLight.snow = coat
+      moisture(current)
     },
     tracks: m.tracks,
     lightCars: bed.lights.update,

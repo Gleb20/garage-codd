@@ -179,12 +179,13 @@ export function tyreWater(scene, field) {
   spray.visible = false
   spray.raycast = () => {}
   scene.add(spray)
-  let time = 0
+  let time = 0,
+    powder = false
   function frame(dt, sim, cars, sample, reduced) {
     time += dt
     spray.visible = false
     for (const form of field.tyreForm.value) form.z = 0
-    if (!sample.wet) return
+    if (!powder && !sample.wet) return
     const origin = sim.origin ?? sim.road
     let index = 0,
       slot = 0
@@ -216,12 +217,16 @@ export function tyreWater(scene, field) {
     if (!index) return
     geometry.instanceCount = index * perWheel
     uniforms.clock.value = time % 1024
-    uniforms.amount.value = sample.wet
-    uniforms.tint.value.setRGB(0.63, 0.75, 0.81).multiplyScalar(1 - 0.76 * sample.dusk)
+    uniforms.amount.value = powder ? 1.05 + 0.86 * sample.rain : sample.wet
+    if (powder) uniforms.tint.value.setRGB(0.86, 0.95, 1).multiplyScalar(1 - 0.58 * sample.dusk)
+    else uniforms.tint.value.setRGB(0.63, 0.75, 0.81).multiplyScalar(1 - 0.76 * sample.dusk)
     spray.visible = true
   }
   return {
     frame,
+    powder(on) {
+      powder = on
+    },
     dispose() {
       spray.removeFromParent()
       geometry.dispose()

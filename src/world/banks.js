@@ -25,7 +25,7 @@ export function banks(parent, _diff, m, light, maps) {
   riverWalk(template, m, material, shore.repeat)
   residential(template, material, start, length)
   surface(template, water, start, start + length)
-  return { shade, uniforms: water.uniforms, template, shore }
+  return { shade, uniforms: water.uniforms, template, shore, quay: material }
 }
 
 // Общие буферы и материалы, одна группа у катера и по одной с каждой

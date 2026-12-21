@@ -332,6 +332,7 @@ export function roadbed(m, diff, normal, arm, owned) {
         )
       wetSurface(shader, m.lights.nearest, 'mask.a', true, m.tracks)
     }
+    m.pavement.push([mat, true])
     const mesh = new T.Mesh(border(parent.userData.sector), mat)
     mesh.position.set(-22, ground.roadY, 0)
     mesh.rotation.x = -Math.PI / 2

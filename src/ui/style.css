@@ -991,3 +991,48 @@ dialog.projects {
     gap: 3px;
   }
 }
+
+.season-loading {
+  text-align: center;
+  width: min(340px, 100%);
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+.season-loading::backdrop {
+  background: radial-gradient(ellipse at center, #172f49fa, #050e19fc 80%);
+}
+.season-loading h2 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.025em;
+}
+.season-loading progress {
+  display: block;
+  margin: 22px auto 16px;
+  width: 184px;
+  height: 5px;
+  accent-color: var(--signal);
+}
+.season-loading button {
+  padding: 0 20px;
+  border-radius: 40px;
+}
+.season-loading .retry-season {
+  background: var(--signal);
+  color: var(--ink);
+  margin-right: 8px;
+}
+.crystal {
+  height: min(34dvh, 180px);
+  margin: auto auto 12px;
+}
+.crystal canvas,
+.crystal svg {
+  height: 100%;
+  width: auto;
+  color: #def5ff;
+}
+.crystal canvas:not([hidden]) + svg {
+  display: none;
+}

@@ -7,6 +7,8 @@ import { Hotspots } from '../ui/Hotspots.tsx'
 import { Hud } from '../ui/Hud'
 import { createPerf } from './perf.ts'
 import { useGarage } from './useGarage'
+import { useSeason } from './useSeason'
+import { SeasonLoader } from '../ui/SeasonLoader'
 import { fullDpr } from '../rendering/resolution.ts'
 import Studio from '../rendering/Studio'
 
@@ -46,6 +48,7 @@ class Boundary extends React.Component {
 }
 export default function App({ splash }) {
   const controls = useGarage(splash.id, params)
+  const season = useSeason(controls.ok && !tour, params, controls.pauseTour)
   useLayoutEffect(() => {
     if (controls.ok) splash.open()
   }, [controls.ok, splash])
@@ -75,10 +78,12 @@ export default function App({ splash }) {
       inert={!ok}
       data-mode={mode}
       data-car={current}
+      data-season={season.winter ? 'newYear' : 'standard'}
       className={ok ? 'ready' : ''}
     >
       {perf && <Measurements controls={controls} />}
-      {!tour && <Header controls={controls} perf={perf} />}
+      {!tour && <Header controls={controls} perf={perf} season={season} />}
+      {season.stage && <SeasonLoader season={season} />}
       <div
         className="stage"
         onWheel={() => play(false)}
@@ -119,6 +124,7 @@ export default function App({ splash }) {
               <Studio
                 {...{
                   splash,
+                  seasonRef: season.bridge,
                   adaptive,
                   steady:
                     ok &&

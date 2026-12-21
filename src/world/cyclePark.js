@@ -342,6 +342,7 @@ export function cyclePark(service, m, maps, light, baked, owned) {
   service.add(group)
   return {
     group,
+    meadow,
     shade,
     illuminate(dusk) {
       meadow.color.set('#546586').lerp(white, 1 - dusk)

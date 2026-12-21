@@ -30,6 +30,7 @@ import wake from '../../assets/environment/wake.webp'
 
 export default function Studio({
   splash,
+  seasonRef,
   adaptive,
   steady,
   perf,
@@ -159,6 +160,58 @@ export default function Studio({
     })
     const { vehicles } = fleet
     let sim
+    let winter
+    let paused = false
+    function refreshSeason() {
+      rainFrame(0)
+      light.rebuild(environment.sample)
+      winter?.frame(0)
+      roadScene.lightCars(vehicles)
+      mirror.update(false, true, reflective(vehicles))
+      invalidate()
+    }
+    async function changeSeason(enable, token, progress) {
+      const previous = winter
+      await nextFrame()
+      progress(12)
+      const module = enable ? await import('../winter/route.js') : undefined
+      token.throwIfAborted()
+      progress(50)
+      await nextFrame()
+      token.throwIfAborted()
+      try {
+        previous?.dispose()
+        winter = module?.newYear({
+          scene,
+          sim,
+          vehicles,
+          environment,
+          gl,
+          camera,
+          ctrl,
+          road: roadScene,
+          drops,
+          spray,
+        })
+        refreshSeason()
+        progress(72)
+        await compileVisible(gl, camera, scene, scene)
+        await nextFrame()
+        progress(92)
+        if (gl.getContext().isContextLost()) throw Error('WebGL context lost')
+        gl.render(scene, camera)
+        await nextFrame()
+        progress(100)
+        await nextFrame()
+      } catch (error) {
+        if (!signal.aborted) {
+          winter?.dispose()
+          winter = previous?.restore()
+          refreshSeason()
+        }
+        throw error
+      }
+    }
     const viewport = adaptive ? driveViewport(gl, scene, camera) : undefined
     const resolution =
       viewport &&
@@ -314,6 +367,8 @@ export default function Studio({
       document.removeEventListener('visibilitychange', resume)
       stopWatching()
       viewport?.dispose()
+      seasonRef.current = null
+      winter?.dispose()
       state.current?.intro?.dispose()
       state.current = undefined
       selectRef.current = null
@@ -398,6 +453,12 @@ export default function Studio({
           ? wheelIntro(splash, vehicles[initialId], sim.road.speed)
           : undefined
       state.current = {
+        get paused() {
+          return paused
+        },
+        winterFrame(dt) {
+          if (winter?.frame(dt)) scheduleRain()
+        },
         projects,
         openBoard,
         quality: resolution && quality,
@@ -430,6 +491,17 @@ export default function Studio({
         seconds: 0,
       }
       selectRef.current = fleet.select
+      seasonRef.current = {
+        change: changeSeason,
+        pause() {
+          paused = true
+          cancelRain()
+        },
+        resume() {
+          paused = false
+          invalidate()
+        },
+      }
       if (debug)
         window.inspectPoer = {
           GLTFLoader,
@@ -515,7 +587,8 @@ export default function Studio({
   }, [hover, request.id])
 
   function advance(dt, request, active) {
-    if (!state.current || state.current.recovering || document.hidden) return
+    if (!state.current || state.current.recovering || state.current.paused || document.hidden)
+      return
     const { sim, ctrl, roadScene, mirror, fleet } = state.current
     state.current.cancelRain()
     if (state.current.projects.frame(dt)) return
@@ -541,6 +614,7 @@ export default function Studio({
     const changed = updateLight(dt)
     state.current.portal.frame(sim.cutOffset, environment.sample, sim.mode === 'swap')
     if (roadScene.light.headlights || changed) roadScene.lightCars(fleet.vehicles)
+    state.current.winterFrame(dt)
     mirror.update(
       sim.road.mode === 'park' && !environment.moving,
       // При обмене на стоянке флаг park не меняется, но точка съёмки
@@ -571,7 +645,7 @@ export default function Studio({
     state.current.projects.project()
   }
   useFrame((_, d) => {
-    if (state.current?.recovering || document.hidden) return
+    if (state.current?.recovering || state.current?.paused || document.hidden) return
     if (state.current?.preview) return state.current.preview.frame(Math.min(0.09, d))
     if (state.current?.openBoard && projectsRef.current) {
       state.current.openBoard = false

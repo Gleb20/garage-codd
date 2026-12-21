@@ -223,6 +223,7 @@ export function cycleSurface(group, m, maps, { lampsPower, shadowFade, wet }, ba
       )
     wetSurface(shader, m.lights.nearest, 'vPark.z>=0. ? 1. : 0.', false, m.tracks)
   }
+  m.pavement.push([mat, false])
   const mesh = new T.Mesh(surfaceGeometry(), mat)
   mesh.receiveShadow = true
   mesh.name = 'Велопетля'

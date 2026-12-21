@@ -75,6 +75,7 @@ export function quayMaterial(shade, light, water) {
     uniforms: {
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
       tile: { value: map },
+      winter: { value: false },
       shade,
       shadowFade: light.shadowFade,
       lampsPower: light.lampsPower,
@@ -103,6 +104,7 @@ export function quayMaterial(shade, light, water) {
     fragmentShader: /* glsl */ `
     #include <fog_pars_fragment>
     uniform sampler2D tile,shade;
+    uniform bool winter;
     uniform float shadowFade,lampsPower,dusk,gold,clouds;
     varying float kind;
     varying vec2 st;
@@ -157,6 +159,7 @@ export function quayMaterial(shade, light, water) {
         if(n.y>.6 && h<1.){
           albedo*=.84+.16*cloud;
         }
+        if(winter && n.y>.78 && y>-.4) albedo=mix(albedo,vec3(.59,.7,.84),.45+.35*cloud);
         float arch=exp(-.129*sq(h-(pos.z>0.?4.91:3.25)));
         float low=exp(-sq(h-1.6)*.46);
         float wash=pool*(.07+.55*arch+.13*low);
@@ -171,6 +174,15 @@ export function quayMaterial(shade, light, water) {
         if(coverage<.37)discard;
         albedo*=.76+.84*coverage;
         emission=warm*lampsPower*.045*pool;
+        // Гирлянда закреплена на верхней тяге ограды. С расстоянием
+        // точки сливаются в тонкую линию без мерцания на поворотах.
+        if(winter && lampsPower>0. && y>-1.2) {
+          float gap=min(.5,fwidth(st.x*7.));
+          float knot=abs(fract(st.x*7.)-.5);
+          float lamp=1.-smoothstep(.06,.14+gap,knot);
+          float chain=1.-smoothstep(.012,.065,abs(st.y-.96));
+          emission+=chain*lampsPower*vec3(3.2,1.35,.24)*mix(lamp,.23,2.*gap);
+        }
       }else if(kind<4.5){
         vec2 pane=texture2D(tile,st/8.).gb;
         albedo=mix(vec3(.026,.062,.105),albedo,sq(pane.x));
@@ -196,6 +208,7 @@ export function quayMaterial(shade, light, water) {
         float shadow=texture2D(tile,st*.052).r;
         albedo*=.81+.39*shadow;
         albedo=mix(vec3(.082,.054,.041),albedo,smoothstep(.008,.021,line));
+        if(winter) albedo=vec3(.57,.67,.78)*(.76+.41*grain);
         emission=albedo*lampsPower*.17*pool;
       }else{
         emission=lampsPower*warm*(kind>6.5?vec3(1.9):albedo*(.54+.48*pool));

@@ -14,7 +14,7 @@ type Loft = (
   tint?: (angle: number, row: number, tone: number) => number,
 ) => void
 
-export function mannequin(hat: Headwear) {
+export function mannequin(hat: Headwear, fitHeadwear = headwear) {
   const bicycle = hat === 'bicycle'
   const bones: Bone[] = []
   function joint(name: string, parent?: Bone) {
@@ -152,7 +152,7 @@ export function mannequin(hat: Headwear) {
       [116, 43, 51, 6],
       [123, 19, 23, 5],
     ])
-  headwear(loft, head, hat)
+  fitHeadwear(loft, head, hat)
   const limbs = ([-1, 1] as const).map((side) => {
     const tag = side < 0 ? 'Left' : 'Right'
     const arm = joint(tag + 'Shoulder', chest),

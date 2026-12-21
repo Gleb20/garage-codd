@@ -23,6 +23,7 @@ export function useGarage(initialId: VehicleId, params: URLSearchParams) {
   const [night, setNight] = useState(() => params.get('night') === '1')
   const [full, setFull] = useState(false)
   const [tour, play] = useState(false)
+  const pauseTour = useRef<((paused: boolean) => void) | null>(null)
   const [startWait, setWait] = useState(0)
   const model = vehicleById[current]
   const park = request.park
@@ -74,17 +75,37 @@ export function useGarage(initialId: VehicleId, params: URLSearchParams) {
   useEffect(() => {
     if (!tour || mode !== 'park' || !model.tour) return
     const { cues } = model.tour
-    const ids = cues.map(([ms, name, on], index) =>
-      setTimeout(
+    let started = performance.now()
+    let index = 0
+    let timeout: ReturnType<typeof setTimeout>
+    let paused: number | undefined
+    function schedule() {
+      const [ms, name, on] = cues[index]
+      timeout = setTimeout(
         () => {
           focus({ name, reset: ms === 0 })
           toggle(on)
-          if (index === cues.length - 1) play(false)
+          if (++index === cues.length) play(false)
+          else schedule()
         },
-        ms + (ms ? startWait : 0),
-      ),
-    )
-    return () => ids.forEach(clearTimeout)
+        started + ms + (ms ? startWait : 0) - performance.now(),
+      )
+    }
+    pauseTour.current = (pause) => {
+      if (pause && paused === undefined) {
+        paused = performance.now()
+        clearTimeout(timeout)
+      } else if (!pause && paused !== undefined) {
+        started += performance.now() - paused
+        paused = undefined
+        if (index < cues.length) schedule()
+      }
+    }
+    schedule()
+    return () => {
+      clearTimeout(timeout)
+      pauseTour.current = null
+    }
   }, [tour, startWait, mode, model])
   function closeInspection() {
     cancel()
@@ -166,6 +187,7 @@ export function useGarage(initialId: VehicleId, params: URLSearchParams) {
     failed,
     failure,
     selectRef,
+    pauseTour,
     change,
     drive,
     switching,

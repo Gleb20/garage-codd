@@ -12,6 +12,8 @@ import {
   Play,
   Square,
   CloudRain,
+  Snowflake,
+  TreePine,
   Moon,
   Sun,
   ChevronDown,
@@ -49,7 +51,7 @@ function PerfCopy({ perf }) {
   )
 }
 
-function Options({ controls, close, perf }) {
+function Options({ controls, close, perf, season }) {
   const { model, handle, full, park, rear, request, switching } = controls
   const run = (action) => () => {
     close()
@@ -73,8 +75,19 @@ function Options({ controls, close, perf }) {
         aria-checked={controls.rain}
         onClick={controls.toggleRain}
       >
-        <CloudRain aria-hidden="true" />
-        Дождь
+        {season.winter ? <Snowflake aria-hidden="true" /> : <CloudRain aria-hidden="true" />}
+        {season.winter ? 'Снег' : 'Дождь'}
+        <span aria-hidden="true" />
+      </button>
+      <button
+        data-id="season"
+        role="switch"
+        aria-checked={season.winter}
+        disabled={switching || !!controls.pending}
+        onClick={run(() => season.toggle())}
+      >
+        <TreePine aria-hidden="true" />
+        Новогодний режим
         <span aria-hidden="true" />
       </button>
       <button disabled={switching} onClick={run(() => handle('reset'))}>
@@ -96,7 +109,7 @@ function Options({ controls, close, perf }) {
   )
 }
 
-export function Header({ controls, perf }) {
+export function Header({ controls, perf, season }) {
   const { current, pending, failed, failure, change, switching, model, tour, ok, handle, night } =
     controls
   const { panel, setPanel } = controls
@@ -193,7 +206,9 @@ export function Header({ controls, perf }) {
       {panel === 'catalog' && (
         <Catalog models={fleet} {...{ current, pending, failed, select: choose, close }} />
       )}
-      {panel === 'options' && <Options controls={controls} close={close} perf={perf} />}
+      {panel === 'options' && (
+        <Options controls={controls} close={close} perf={perf} season={season} />
+      )}
     </header>
   )
 }

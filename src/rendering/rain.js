@@ -4,7 +4,7 @@ import { bridge } from '../world/river.ts'
 // Один прямоугольник на каплю, без динамического буфера координат.
 // Объём повторяется через 24 м (целое число периодов на круг).
 const limit = 32
-const vertexShader = /* glsl */ `
+const common = /* glsl */ `
   uniform float seconds, amount, dusk, motion;
   uniform vec2 offset, velocity;
   uniform int count;
@@ -22,11 +22,16 @@ const vertexShader = /* glsl */ `
     }
     return false;
   }
-  void main(){
+  vec4 precipitationSeed(){
     // Целочисленный хеш фиксирует рисунок при повторе ракурса.
     uvec4 h=uint(gl_InstanceID+1)*uvec4(747796405u,2891336453u,277803737u,3266489917u);
     h=(h^(h>>16u))*2246822519u;
-    vec4 seed=vec4(h^(h>>13u))/4294967296.;
+    return vec4(h^(h>>13u))/4294967296.;
+  }
+`
+const streaks = /* glsl */ `
+  void main(){
+    vec4 seed=precipitationSeed();
     vec3 fall=vec3(.85,-8.5-3.5*seed.w,.37);
     vec3 relative=mod(seed.xyz*24.+fall*seconds+vec3(offset.x,0.,offset.y)-cameraPosition+12.,24.)-12.;
     vec3 eye=mat3(viewMatrix)*relative;
@@ -77,7 +82,7 @@ export function precipitation(scene, camera, sections) {
   geo.instanceCount = 9200
   const material = new T.ShaderMaterial({
     uniforms,
-    vertexShader,
+    vertexShader: common + streaks,
     fragmentShader,
     transparent: true,
     depthWrite: false,
@@ -154,6 +159,15 @@ export function precipitation(scene, camera, sections) {
   }
   return {
     frame,
+    // Область и укрытия общие. Сезон меняет падение и силуэт частицы.
+    particles(style) {
+      material.dispose()
+      geo.instanceCount = style?.count ?? 9200
+      mesh.name = style?.name ?? 'Дождь'
+      material.vertexShader = common + (style?.fall ?? streaks)
+      material.fragmentShader = style?.fragment ?? fragmentShader
+      material.needsUpdate = true
+    },
     dispose() {
       if (!wasEnabled) camera.layers.disable(layer)
       mesh.removeFromParent()
