@@ -64,7 +64,7 @@ function markings() {
 
 // Трава и полотно делят граничные вершины. Разметка живёт в UV
 // полотна, в том числе в точке замыкания петли.
-function surfaceGeometry() {
+export function surfaceGeometry() {
   const points = [],
     tex = [],
     indices = []
@@ -107,7 +107,12 @@ function surfaceGeometry() {
   geo.setAttribute('position', new T.Float32BufferAttribute(points, 3))
   geo.setAttribute('uv', new T.Float32BufferAttribute(tex, 2))
   geo.setIndex(indices)
-  geo.computeVertexNormals()
+  // Полотно и газон лежат в одной плоскости. На прямом бордюре после
+  // округления до Float32 есть вырожденные треугольники. Нулевая нормаль
+  // даёт NaN, который при фильтрации портит всю карту отражений.
+  const normals = new Float32Array(points.length)
+  for (let i = 1; i < normals.length; i += 3) normals[i] = 1
+  geo.setAttribute('normal', new T.BufferAttribute(normals, 3))
   return geo
 }
 

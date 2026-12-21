@@ -5,6 +5,7 @@ import { unpack } from '../src/world/masks.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { cyclePoint, cycleLength, cycleStation } from '../src/world/cycle.ts'
+import { surfaceGeometry } from '../src/world/cycleSurface.js'
 import { cycleTrip, tripTime } from '../src/simulation/cycle.ts'
 
 test('Велопетля — свободный подход, непрерывные курс и масштаб пути в метрах', () => {
@@ -23,6 +24,17 @@ test('Велопетля — свободный подход, непрерывн
     prior = p
   }
 })
+test('Велопетля — у полотна и газона нет нулевых нормалей у бордюра', () => {
+  const geo = surfaceGeometry()
+  const { position, normal } = geo.attributes
+  assert.equal(normal.count, position.count)
+  for (let i = 0; i < position.count; i++) {
+    assert.equal(position.getY(i), position.getY(0))
+    assert.deepEqual([normal.getX(i), normal.getY(i), normal.getZ(i)], [0, 1, 0], 'Вершина ' + i)
+  }
+  geo.dispose()
+})
+
 test('Отъезд и торможение сходятся на площадке, счётчик колёс не обнуляется', () => {
   for (const hz of [24, 60, 97]) {
     let prev = cycleTrip(0)
