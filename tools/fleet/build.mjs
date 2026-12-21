@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { Document, NodeIO } from '@gltf-transform/core'
+import { Document, NodeIO, VertexLayout } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { dedup, prune, tangents, unweld, weld } from '@gltf-transform/functions'
 import * as T from 'three'
@@ -29,6 +29,31 @@ function source(id) {
 }
 
 export const converted = ['kamaz', 'moskvich', 'bus', 'moto', 'velo', 'kater']
+
+// В смешанном bufferView GLTFLoader создаёт отдельную копию всего блока
+// на каждый тип компонента. Разделяем атрибуты только для этих четырёх GLB.
+const colorWriter = new NodeIO()
+  .registerExtensions(ALL_EXTENSIONS)
+  .setVertexLayout(VertexLayout.SEPARATE)
+
+export function packVertexColors(primitives) {
+  const packed = new Map()
+  for (const primitive of primitives) {
+    const color = primitive.getAttribute('COLOR_0')
+    if (!color || color.getType() !== 'VEC3' || color.getNormalized()) continue
+    const values = color.getArray()
+    if (!(values instanceof Float32Array)) continue
+    if (!packed.has(color)) {
+      const rgb = Uint16Array.from(values, (v) => {
+        if (!(v >= 0 && v <= 1)) throw RangeError('COLOR_0 вне диапазона 0…1: ' + v)
+        return Math.round(v * 65535)
+      })
+      // После dedup один accessor может использоваться и для других атрибутов.
+      packed.set(color, color.clone().setArray(rgb).setNormalized(true))
+    }
+    primitive.setAttribute('COLOR_0', packed.get(color))
+  }
+}
 
 export async function build(id) {
   if (!converted.includes(id)) throw Error('Unsupported conversion: ' + id)
@@ -158,10 +183,11 @@ export async function build(id) {
   }
   await out.transform(unweld(), tangents({ generateTangents }))
   await out.transform(prune(), weld(), dedup())
-  for (const prim of out
+  const primitives = out
     .getRoot()
     .listMeshes()
-    .flatMap((mesh) => mesh.listPrimitives())) {
+    .flatMap((mesh) => mesh.listPrimitives())
+  for (const prim of primitives) {
     const indices = prim.getIndices(),
       arr = indices.getArray(),
       clean = [],
@@ -183,8 +209,10 @@ export async function build(id) {
     }
     if (clean.length !== arr.length) indices.setArray(Uint16Array.from(clean))
   }
+  const pack = ['bus', 'kamaz', 'moskvich', 'moto'].includes(id)
+  if (pack) packVertexColors(primitives)
   await out.transform(prune())
-  return io.writeBinary(out)
+  return (pack ? colorWriter : io).writeBinary(out)
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

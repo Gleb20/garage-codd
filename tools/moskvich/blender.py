@@ -42,7 +42,8 @@ def create():
     # Студийный свет, обход и NLA те же, что в сцене Poer. Настройки живут
     # только в этом фоновом процессе и не меняют исходную сцену пикапа.
     studio = runpy.run_path(str(ROOT / 'tools/poer/blender.py'))
-    studio['studio'].__globals__.update(SHOTS=SHOTS, CUES=CUES, MARKERS=MARKERS)
+    # После упаковки HDRI в сцене остаётся хвост пути к исходнику.
+    studio['studio'].__globals__.update(ROOT=Path('.'), SHOTS=SHOTS, CUES=CUES, MARKERS=MARKERS)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     scene = bpy.context.scene
