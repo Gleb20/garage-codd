@@ -1,6 +1,7 @@
 import { daylight } from '../simulation/conditions.ts'
 import { twilight } from '../world/twilight.js'
 import { beads, paintProfile, paintRain } from './paintRain.js'
+import { roadCoating, roadReflection } from './roadReflection.js'
 import { materialHooks } from './materialHooks.ts'
 import { compileVisible } from './prepareVehicle.ts'
 import * as T from 'three'
@@ -112,16 +113,22 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
       return paintLight.wet.value > 0 ? (beadMap ??= beads()) : null
     },
   }
-  function decorate(root) {
+  function decorate(root, idVehicle) {
     return hooks.apply((capture) =>
       root.traverse(({ material: mat }) => {
         if (!mat?.isMeshStandardMaterial || !capture(mat)) return
         const before = mat.onBeforeCompile,
           id = mat.customProgramCacheKey()
         const profile = paintProfile(mat.name)
-        mat.customProgramCacheKey = () => id + (profile ? '-sky-' + profile : '-sky')
+        const coat = roadCoating(mat.name, idVehicle)
+        const side = coat === 'glass' && mat.name !== 'MAN • Панорамное стекло'
+        mat.customProgramCacheKey = () =>
+          id +
+          (profile ? '-sky-' + profile : '-sky') +
+          (coat ? '-road-' + coat + (side ? '-side' : '') : '')
         mat.onBeforeCompile = function (shader, renderer) {
           before.call(this, shader, renderer)
+          if (coat) roadReflection(shader, paintLight.mirrors, coat, side)
           if (profile) paintRain(shader, paintLight, drops, profile)
           Object.assign(shader.uniforms, blend)
           shader.fragmentShader = shader.fragmentShader.replace(

@@ -1,4 +1,5 @@
 import { tracks } from '../rendering/tyreWater.js'
+import { roadMirrors } from '../rendering/roadReflection.js'
 import { daylight } from '../simulation/conditions.ts'
 import { prismatrons } from './prismatron.js'
 import { unpack, parkBounds } from './masks.ts'
@@ -111,6 +112,7 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
   m.estates = estateMaterials(m.solid, owned)
   m.rail = m.solid.clone()
   const bed = roadbed(m, diff, normal, arm, owned)
+  const mirrors = roadMirrors(bed, owned)
   const light = bed.lights.uniforms
   const { lampsPower } = light
   const projectors = { value: 0 }
@@ -208,6 +210,7 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
       v.service.visible = v.enabled && Math.abs(dz) < 355
       v.straight.visible = !v.enabled && Math.abs(dz) < 355
     })
+    mirrors.travelOrigin.update(s, x, sections)
     if (x >= parkBounds.left) {
       const station = sections.find((v) => v.park)
       const z = station.service.position.z
@@ -283,7 +286,13 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
     get night() {
       return current.phase === 1
     },
-    paintLight: { wet: light.wet, lampsPower, nearest: m.lights.nearest, shore: river.shore.lamps },
+    paintLight: {
+      wet: light.wet,
+      lampsPower,
+      nearest: m.lights.nearest,
+      shore: river.shore.lamps,
+      mirrors: { ...mirrors, roadWet: light.wet },
+    },
     tracks: m.tracks,
     lightCars: bed.lights.update,
     masks: sections.flatMap((v) => [v.shade, ...v.light, ...(v.park ? [v.park.shade] : [])]),

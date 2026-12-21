@@ -352,5 +352,5 @@ export function roadbed(m, diff, normal, arm, owned) {
       },
     }
   }
-  return { travelBlur, add, lights }
+  return { travelBlur, add, lights, plain, junction }
 }
