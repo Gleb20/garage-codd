@@ -121,23 +121,26 @@ export function roadMirrors(bed, owned) {
   }
 }
 
+// Вклад окружения на сухой и мокрой поверхности, прибавка на скользящем
+// угле, LOD сухого и мокрого покрытия, контраст разметки. Даже в дождь
+// шероховатая плёнка рассеивает свет сильнее стекла.
 const finish = {
-  wrap: [0.146, 0.6],
-  enamel: [0.146, 0.6],
-  tank: [0.155, 0.8],
-  satin: [0.072, 1.55],
-  piano: [0.15, 0.5],
-  glass: [0.18, 0.35],
-  window: [0.265, 0.32],
-  boxWindow: [0.265, 0.32],
-  alloy: [0.127, 1.6],
+  wrap: [0.067, 0.105, 0.155, 1.85, 1.35, 0.22],
+  enamel: [0.044, 0.075, 0.11, 2.25, 1.72, 0.14],
+  tank: [0.075, 0.118, 0.17, 1.65, 1.25, 0.25],
+  satin: [0.029, 0.05, 0.09, 2.36, 1.96, 0.12],
+  piano: [0.061, 0.094, 0.16, 1.72, 1.26, 0.17],
+  glass: [0.09, 0.125, 0.19, 0.84, 0.68, 0.34],
+  window: [0.123, 0.167, 0.23, 0.85, 0.65, 0.35],
+  boxWindow: [0.098, 0.144, 0.195, 1.12, 0.82, 0.29],
+  alloy: [0.054, 0.082, 0.12, 2.25, 1.68, 0.18],
 }
 
 // Из точки на поверхности выпускаем отражённый луч к асфальту и к
 // вертикальной плоскости ближайшей обочины. Чем дальше пересечение,
 // тем мягче образ. Фильтруем маску до смешивания с цветом лака.
 export function roadReflection(shader, uniforms, profile, side = false) {
-  const [strength, blur] = finish[profile]
+  const [dry, wet, rim, blur, rainBlur, contrast] = finish[profile]
   // У створки Entry собственный ноль на петле. У левой стены кунга
   // координаты относительно машины. У обеих поверхностей две стороны.
   const box = profile === 'boxWindow' || profile === 'enamel'
@@ -174,9 +177,9 @@ export function roadReflection(shader, uniforms, profile, side = false) {
       vec3 ray=inverseTransformDirection(reflect(-viewRay,normal),viewMatrix);
       float edge=pow4(1.-saturate(dot(normal,viewRay)));
       vec3 origin=worldPos+vec3(travelOrigin.x,0.,-travelOrigin.y);
-      float gloss=mix(${strength},${profile === 'window' || profile === 'boxWindow' ? '.31' : '.21'},roadWet)+.39*edge;
+      float gloss=mix(${dry},${wet},roadWet)+${rim}*edge;
       ${profile === 'wrap' || profile === 'tank' ? 'gloss*=1.-.52*smoothstep(.18,.58,min(diffuseColor.r,diffuseColor.b));' : ''}
-      float spread=mix(${blur},.32,roadWet);
+      float spread=mix(${blur},${rainBlur},roadWet);
       vec3 tint=mix(vec3(1.),vec3(.84,.9,1.)*.61,overcast);
       tint*=mix(vec3(1.),vec3(1.,.76,.49),amber);
       tint*=mix(1.,.08,skyMix)*(.33+.67*openSky);
@@ -207,7 +210,7 @@ export function roadReflection(shader, uniforms, profile, side = false) {
         bool straight=textureSize(lanePaint,0).y==256;
         if(straight) uv*=vec2(2.,9.);
         vec4 mask=textureLod(lanePaint,uv,spread+(straight?.37:.96)+.073*groundT);
-        float stripe=mask.a*smoothstep(.61,.86,mask.r);
+        float stripe=${contrast}*mask.a*smoothstep(.61,.86,mask.r);
         float visible=1.-smoothstep(15.,32.,groundT);
         vec3 roadColor=vec3(.055,.067,.082)+stripe*vec3(1.34,1.31,1.22);
         outgoingLight=mix(outgoingLight,roadColor*tint,visible*gloss);

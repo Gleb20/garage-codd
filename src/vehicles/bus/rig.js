@@ -49,6 +49,11 @@ export function busRig(model, chassis) {
     { x: [0.369, 0.478, 0.56], y: 3.824, z: -6.504, halfDepth: 0.224 },
   )
   const tags = ['TL', 'TR'].map((side) => model.scene.getObjectByName('Steering_' + side))
+  // Окна обоих бортов собраны в один меш. Дальняя стенка не должна
+  // рисоваться поверх ближней там, где за ней нет мебели.
+  model.scene.traverse(({ material }) => {
+    if (material?.name === 'Privacy glass') material.depthWrite = true
+  })
   return {
     ...rig,
     steer(a) {

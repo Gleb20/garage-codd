@@ -65,7 +65,7 @@ try {
       images.push(await sharp(png).removeAlpha().raw().toBuffer())
     }
     // Для контроля движения исключаем периметр и отбрасываем шум в младших битах.
-    function changes(a, b) {
+    function changes(a, b, threshold = 5) {
       let count = 0
       for (let y = 160; y < 480; y++)
         for (let x = 165; x < 859; x++) {
@@ -75,7 +75,7 @@ try {
               Math.abs(a[i] - b[i]),
               Math.abs(a[i + 1] - b[i + 1]),
               Math.abs(a[i + 2] - b[i + 2]),
-            ) > 5
+            ) > threshold
           )
             count++
         }
@@ -83,7 +83,11 @@ try {
     }
     const moving = changes(images[0], images[1])
     const repeat = changes(images[0], images[3])
-    console.log(id, { moving, repeat, calls: pictures[0].calls })
+    // В отражённой полосе прежде были сотни пикселей с перепадом >40
+    // уровней. Оставляем запас на различия фильтрации между видеокартами.
+    const strong = changes(images[0], images[1], 40)
+    console.log(id, { moving, repeat, strong, calls: pictures[0].calls })
+    assert.ok(strong < 70, id + ' · разметка отражается как в зеркале')
     assert.ok(
       moving > 100 && repeat <= moving * 0.01,
       id + ' · отражение не движется или не повторяется',

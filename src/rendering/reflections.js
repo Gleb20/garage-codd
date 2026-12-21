@@ -4,9 +4,9 @@ import * as T from 'three'
 
 // Уровень детализации, доля отражения с учётом угла и яркость.
 const coatings = {
-  piano: ['0.0', '.096+.24*fresnel', '.62'],
+  piano: ['1.2', '.058+.14*fresnel', '.56'],
   coach: ['0.0', '.19+.33*fresnel', '.89'],
-  privacy: ['0.0', '.145+.22*fresnel', '.74'],
+  privacy: ['0.45', '.115+.19*fresnel', '.64'],
   tinted: ['0.32', '0.36+0.55*fresnel', '1.45'],
   vinyl: ['1.12', '(.103+.55*fresnel)*(1.-smoothstep(.21,.46,roughnessFactor))', '1.16'],
   plating: ['0.60', 'metalnessFactor*.58*(1.-smoothstep(.29,.64,roughnessFactor))', '1.33'],
@@ -114,7 +114,7 @@ export function reflections(gl, scene, models) {
           #include <opaque_fragment>
         `,
             )
-          if (glass) windowGlints(shader, lamps, side)
+          if (glass) windowGlints(shader, lamps, side, profile === 'privacy')
         }
         mat.needsUpdate = true
       }
@@ -136,7 +136,7 @@ export function reflections(gl, scene, models) {
 // У боковых стёкол MAN две стенки. Лицевая нормаль наружной стенки
 // направлена от оси кузова, в локальных координатах дверей — вдоль +X.
 // Лобовое однослойное. В салоне и на обратной стороне блика нет.
-function windowGlints(shader, { nearest, lampsPower, wet }, side) {
+function windowGlints(shader, { nearest, lampsPower, wet }, side, privacy) {
   const mask = side ? 'varying float vOuterPane;\n' : ''
   if (side)
     shader.vertexShader =
@@ -153,6 +153,7 @@ function windowGlints(shader, { nearest, lampsPower, wet }, side) {
       '#include <opaque_fragment>',
       /* glsl */ `
       #ifndef FLIP_SIDED
+      ${privacy ? 'if(gl_FrontFacing && vOuterPane>.5) diffuseColor.a = .984;' : ''}
       if(glassPower>0. && gl_FrontFacing${side ? ' && vOuterPane>.5' : ''}) {
         vec3 panel=inverseTransformDirection(normal,viewMatrix);
         vec3 toEye=(vec4(vViewPosition,0.)*viewMatrix).xyz;

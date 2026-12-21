@@ -13,6 +13,17 @@ import { plate } from '../tools/materials/vinyl.mjs'
 import { geometry } from './vehicle.mjs'
 
 const active = { entry: true, middle: true, lightbar: true, mast: true }
+test('MAN · ближнее тонированное окно закрывает дальнее, стёкла водителя остаются прозрачными', async () => {
+  const [, car] = await geometry(bus, { materials: true })
+  const panes = []
+  car.group.traverse(({ material, parent }) => {
+    if (material?.name === 'Privacy glass') {
+      assert.ok(material.transparent && material.depthWrite)
+      panes.push(parent.name)
+    } else if (material?.transparent) assert.equal(material.depthWrite, false)
+  })
+  assert.deepEqual(panes.sort(), ['Body', 'Middle'])
+})
 const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, a + ' ≠ ' + b)
 
 test('MAN · габариты, контакт трёх осей и система координат переднего правого колеса', async () => {

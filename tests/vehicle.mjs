@@ -5,11 +5,12 @@ import { bindModel } from '../src/vehicles/loadFleet.ts'
 import { Group } from 'three'
 
 // Use the actual meshes, without requiring browser texture decoders.
-export async function geometry(vehicle) {
+export async function geometry(vehicle, { materials = false } = {}) {
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
   const doc = await io.read('public/' + vehicle.model)
   const root = doc.getRoot()
-  for (const resource of [...root.listMaterials(), ...root.listTextures()]) resource.dispose()
+  if (!materials) for (const material of root.listMaterials()) material.dispose()
+  for (const map of root.listTextures()) map.dispose()
   const bytes = await io.writeBinary(doc)
   const model = await new GLTFLoader().parseAsync(
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),

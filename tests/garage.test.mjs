@@ -130,6 +130,7 @@ test('MAN · стекло и чёрный лак используют текущ
       fragmentShader: '#include <opaque_fragment>',
     }
     mat.onBeforeCompile(shader, {})
+    assert.equal(shader.fragmentShader.includes('vOuterPane>.5) diffuseColor.a'), i === 3)
     if ([0, 1, 3].includes(i)) {
       assert.equal(shader.uniforms.glassLamps, lamps.nearest)
       assert.equal(shader.uniforms.glassPower, lamps.lampsPower)
