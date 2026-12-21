@@ -142,7 +142,9 @@ const detailLight = /* glsl */ `
 // Границы берём из локальных координат GLB до перемещения машины.
 function surface(car, name) {
   if (panels.has(name)) return 'panel'
-  if (name === poerTrim) return 'vinylTrim'
+  if (name === poerTrim || name === 'Logos_1' || name === 'Logo_Glass_Front') return 'vinylTrim'
+  if (name === 'Canopy / folded returns') return 'panel'
+  if (name === 'MAN • Серая плёнка') return 'trim'
   if (name === hullPaint) return 'hull'
   if (name === 'Graphite' && car.getObjectByName('Ladders')) return 'trim'
   if (name === 'Insulated walls') return 'roof'

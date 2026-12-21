@@ -239,6 +239,8 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
     lampsPower,
     nearest: m.lights.nearest,
     shore: river.shore.lamps,
+    shoreAtlas: water.atlas,
+    shoreShift: { value: world.position },
     mirrors: { ...mirrors, roadWet: light.wet },
   }
   function moisture(sample) {

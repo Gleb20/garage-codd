@@ -136,6 +136,9 @@ test('У велосипеда окрашены рама и корпус бата
     const parts = new Set()
     for (const node of root.listNodes()) {
       for (const p of node.getMesh()?.listPrimitives() ?? []) {
+        if (id === 'kater' && p.getMaterial().getName() === 'Green') {
+          assert.equal(node.getName(), 'Console', 'Поперечины крыши должны использовать обшивку')
+        }
         if (p.getMaterial().getName() !== name) continue
         parts.add(node.getName())
         assert.deepEqual(node.getWorldScale(), [1, 1, 1], node.getName())
@@ -146,13 +149,18 @@ test('У велосипеда окрашены рама и корпус бата
         assert.equal(m.getMetallicRoughnessTextureInfo().getTexCoord(), 0)
         const uv = p.getAttribute('TEXCOORD_0')
         const indices = p.getIndices().getArray()
+        for (let i = 0; i < uv.getCount(); i++) {
+          const [u, v] = uv.getElement(i, [])
+          assert.ok(Math.abs(u) > 0.001 || Math.abs(v - 1) > 0.001, 'Транец попал в шов атласа')
+        }
         let green = 0
         for (let i = 0; i < indices.length; i += 3) {
           const v = Array.from(indices.subarray(i, i + 3), (j) => uv.getElement(j, [])[1])
           if (Math.max(...v) < 0.35) green++
           else assert.ok(Math.min(...v) > 0.45, node.getName())
         }
-        assert.ok(green > 0 && green < indices.length / 3, node.getName())
+        if (node.getName() === 'Cover') assert.equal(green, indices.length / 3)
+        else assert.ok(green > 0 && green < indices.length / 3, node.getName())
       }
     }
     assert.deepEqual(parts, new Set(expected))
@@ -178,4 +186,26 @@ test('Катер · только снаружи на зелёной обшивк
   assert.match(shader.fragmentShader, /paintWet>0\. && gl_FrontFacing && vMapUv.y<\.36/)
   assert.match(shader.fragmentShader, /mix\(daylight,night,skyMix\)/)
   assert.equal(shader.fragmentShader.match(/texture2D\(paintBeads/g)?.length, 1)
+})
+
+test('Сигнальная лента сохраняет шаг рисунка с переходом примерно в один тексель', async () => {
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+  for (const [id, name, rows] of [
+    ['kater', 'Водный патруль', [950, 980, 1000]],
+    ['moskvich', 'Zelenka.001', [913, 929, 944]],
+  ]) {
+    const root = (await io.read('public/fleet/' + id + '.glb')).getRoot()
+    const m = root.listMaterials().find((m) => m.getName() === name)
+    const red = await sharp(m.getBaseColorTexture().getImage())
+      .extractChannel('red')
+      .raw()
+      .toBuffer()
+    for (const row of rows) {
+      const strip = red.subarray(row * 1024, (row + 1) * 1024)
+      const stripes = strip.filter((v, i) => v >= 128 && (i === 0 || strip[i - 1] < 128)).length
+      assert.ok(stripes >= 37 && stripes <= 39, id)
+      const transition = strip.filter((v) => v > 40 && v < 236).length
+      assert.ok(transition > stripes && transition <= stripes * 3, id)
+    }
+  }
 })

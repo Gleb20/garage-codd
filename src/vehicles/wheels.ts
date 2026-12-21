@@ -3,6 +3,22 @@ import { Group } from 'three'
 import type { Mesh, MeshStandardMaterial, Object3D } from 'three'
 import type { Chassis, Model } from './types.ts'
 
+// На скользящих ракурсах тонкая печать теряет резкость раньше основы.
+// Только базовый цвет ливреи. Для нормалей и ORM оставляем обычную фильтрацию.
+const print = new Set([
+  'Zelenka.001',
+  'Zelenka.png.002',
+  'Zelenka_CODD',
+  'Transparent_CODD.001',
+  'MAN • #51BC33',
+  'Эмблемы',
+  'Logos_1',
+  'Logo_Glass_Front',
+  'CFMOTO • Tank vinyl',
+  'Gelbert',
+  'Водный патруль',
+])
+
 export const fourWheels = ['WheelSpin_FL', 'WheelSpin_FR', 'WheelSpin_RL', 'WheelSpin_RR'] as const
 
 // GLTFLoader also creates child meshes such as WheelSpin_FLParts.
@@ -40,6 +56,7 @@ export function rollingRig({ scene }: Model, chassis: Chassis) {
     for (const m of materials) {
       if (m.transparent) m.depthWrite = false
       for (const map of [m.map, m.normalMap, m.aoMap]) if (map) map.anisotropy = 4
+      if (m.map && print.has(m.name)) m.map.anisotropy = 8
     }
   })
   // У простых GLB отдельной поворотной ступицы нет. Оборачиваем только

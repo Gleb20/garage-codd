@@ -1,9 +1,11 @@
 import sharp from 'sharp'
+import { warningTape } from '../materials/vinyl.mjs'
 
 // Отдельная высота для тиснения листа и кромок печати. Каналы ORM линейные.
 export async function coating(doc, source, deck) {
   const size = deck ? 512 : 1024
   const rgb = await sharp(source.getImage()).resize(size, size).removeAlpha().raw().toBuffer()
+  if (!deck) warningTape(rgb, 3, 928, 1023, 937, 1017)
   const normal = Buffer.alloc(rgb.length),
     orm = Buffer.alloc(rgb.length),
     height = new Float32Array(size * size)
@@ -12,7 +14,7 @@ export async function coating(doc, source, deck) {
       r = rgb[j],
       g = rgb[j + 1],
       b = rgb[j + 2]
-    const green = g > r + 2 && g > b
+    const green = p < 928 * size && g > r + 2 && g > b
     if (deck) {
       // Светотень скана убираем из альбедо, рельеф восстанавливаем из полос проката.
       const x = p % size,
@@ -24,6 +26,8 @@ export async function coating(doc, source, deck) {
       }
       height[p] = Math.sqrt(Math.max(ridge(u, v), ridge(v + 0.5, u + 0.5))) + 0.09 * (r / 255)
       rgb.set([171 + (r >> 4), 178 + (g >> 4), 183 + (b >> 4)], j)
+    } else if (p >= 928 * size) {
+      height[p] = ((r - 21) / 234) * 0.12
     } else if (green) {
       const f = r / 255
       rgb.set([81 + 174 * f, 188 + 67 * f, 51 + 204 * f], j)

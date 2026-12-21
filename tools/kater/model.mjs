@@ -77,6 +77,14 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
     const local = geometry.index ? geometry.toNonIndexed() : geometry
     local.translate(...n.getTranslation().map((v) => -v))
     if (name === 'Mark') applyMark(local)
+    // Поперечины крыши получают покрытие рубки и её свет. Осциллограмма
+    // консоли использует прежний одноцветный Green внутри салона.
+    if (name === 'Body' && m === 'Green') {
+      m = 'Paint'
+      const uv = local.attributes.uv
+      for (let i = 0; i < uv.count; i++)
+        uv.setXY(i, 0.1 + 0.08 * uv.getX(i), 0.1 + 0.08 * uv.getY(i))
+    }
     // Метрическая проекция на доминирующую плоскость каждой грани.
     if (['Fabric', 'Mat', 'Lining', 'Teal', 'Wood'].includes(m)) {
       const a = local.attributes.position,
@@ -123,6 +131,14 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
           )
       }
       g.applyMatrix4(matrix).normalizeNormals()
+      // У части треугольников транца UV свёрнуты точно в стык атласа.
+      // Переносим их на чистую краску до разделения корпуса и кожуха.
+      if (!k && i === 1) {
+        const uv = g.attributes.uv
+        for (let j = 0; j < uv.count; j++)
+          if (Math.abs(uv.getX(j)) < 0.001 && Math.abs(uv.getY(j) - 1) < 0.001)
+            uv.setXY(j, 0.14, 0.14)
+      }
       const buckets = new Map(),
         ids = p.getIndices().getArray()
       const point = (v) => new T.Vector3().fromBufferAttribute(g.attributes.position, v)

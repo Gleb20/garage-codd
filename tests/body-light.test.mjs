@@ -16,6 +16,8 @@ function fixture() {
     cloudCover: { value: 0 },
     nearest: lamps.nearest,
     shore: { value: [] },
+    shoreAtlas: { value: null },
+    shoreShift: { value: null },
   }
   const shade = underpass(light, lamps.irradiance)
   function compile(name, node = '') {
@@ -96,6 +98,10 @@ test('Рама ловит узкий блик, обшивка получает �
   assert.equal(hull.uniforms.bodyLamps, undefined)
   assert.equal(hull.uniforms.shoreLamps, light.shore)
   assert.equal(hull.uniforms.shorePower, light.lampsPower)
+  assert.equal(hull.uniforms.shoreAtlas, light.shoreAtlas)
+  assert.equal(hull.uniforms.shoreShift, light.shoreShift)
+  assert.equal(hull.fragmentShader.match(/textureLod\(shoreAtlas/g)?.length, 1)
+  assert.doesNotMatch(frame.fragmentShader, /shoreAtlas|shoreShift/)
   assert.equal(frame.uniforms.shoreLamps, undefined)
   assert.doesNotMatch(hull.fragmentShader, /bodyLamps|paintLamps|paintPower/)
   // Одна область для капель, прямого и рассеянного света. Отсечена изнанка крыши.
@@ -162,5 +168,21 @@ test('Poer · винил в отделке использует свет две�
     assert.notEqual(other.key, trim.key)
     assert.equal(other.uniforms.paintLamps, undefined)
     assert.equal(other.uniforms.bodyLamps, undefined)
+  }
+})
+
+test('Ночное освещение доходит до кромок Poer и зелёной графики MAN и CFMOTO', (t) => {
+  const { light, compile, dispose } = fixture()
+  t.after(dispose)
+  const fold = compile('Canopy / folded returns')
+  assert.equal(fold.uniforms.bodyLamps, light.nearest)
+  const man = compile('MAN • Серая плёнка')
+  assert.match(man.vertexShader, /color\.g>2\.\*max\(color\.r,color\.b\)/)
+  assert.match(man.fragmentShader, /if\(vExterior>\.5\) skyVisibility/)
+  for (const name of ['Logos_1', 'Logo_Glass_Front']) {
+    const { uniforms, fragmentShader } = compile(name)
+    assert.equal(uniforms.bodyLamps, light.nearest)
+    assert.match(fragmentShader, /if\(coatedTrim\) skyVisibility/)
+    assert.equal(uniforms.paintWet, undefined)
   }
 })

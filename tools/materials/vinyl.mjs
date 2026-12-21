@@ -35,6 +35,25 @@ export async function markings(image) {
   return rgba
 }
 
+// Старые ленты Москвича и катера смазаны на 5–6 пикселей. Сохраняем
+// рисунок и угол наклейки по серединам переходов красного канала.
+// Цвет протягиваем под обрез, не меняя альфа-канал и размеры атласа.
+export function warningTape(data, channels, first, last, top, bottom) {
+  const pitch = channels * 1024
+  const strip = data.subarray(first * pitch, (last + 1) * pitch)
+  const source = Buffer.from(strip)
+  for (let y = first; y <= last; y++) {
+    const row = (Math.min(bottom, Math.max(top, y)) - first) * pitch
+    for (let x = 0; x < pitch; x += channels) {
+      const i = (y - first) * pitch + x
+      const a = Math.min(1, Math.max(0, (source[row + x] - 89) / 78))
+      strip[i] = Math.round(21 + 234 * a)
+      strip[i + 1] = Math.round(32 + 132 * a)
+      strip[i + 2] = Math.round(39 * (1 - a))
+    }
+  }
+}
+
 // Разложение края печати на фон и краску. Не меняем белый, жёлтый, чёрный и альфа-канал.
 export function tint(data, at, source) {
   const chroma = data[at + 1] - Math.max(data[at], data[at + 2])

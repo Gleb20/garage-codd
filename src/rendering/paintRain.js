@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { random } from '../world/surfaces.js'
+import { bridge } from '../world/river.ts'
 
 // Только наружная плёнка и эмаль. В салоне и на оптике капель нет.
 const satinPaint = 'Satin powder'
@@ -74,12 +75,19 @@ export function beads() {
 
 // Координаты в метрах детали. Капли остаются на месте при поворотах
 // кузова и движении дверей, независимо от раскладки графики в атласе.
-export function paintRain(shader, { wet, lampsPower, nearest, shore }, map, profile = 'rain') {
+export function paintRain(
+  shader,
+  { wet, lampsPower, nearest, shore, shoreAtlas, shoreShift },
+  map,
+  profile = 'rain',
+) {
   const trim = profile === 'vinylTrim'
   if (trim) trimMask(shader)
   const hull = profile === 'hull'
   shader.uniforms.paintWet = wet
   if (hull) {
+    shader.uniforms.shoreAtlas = shoreAtlas
+    shader.uniforms.shoreShift = shoreShift
     shader.uniforms.shoreLamps = shore
     shader.uniforms.shorePower = lampsPower
     // У обшивки один ORM на UV0. Three уже прочитал его перед вычислением
@@ -126,7 +134,7 @@ export function paintRain(shader, { wet, lampsPower, nearest, shore }, map, prof
     `
     ${profile === 'satin' ? '#define SATIN_POWDER' : ''}
     uniform float paintWet;
-    ${hull ? 'uniform float shorePower; uniform vec4 shoreLamps[6];' : 'uniform float paintPower; uniform vec4 paintLamps[6];'}
+    ${hull ? 'uniform float shorePower; uniform vec4 shoreLamps[6]; uniform sampler2D shoreAtlas; uniform vec3 shoreShift;' : 'uniform float paintPower; uniform vec4 paintLamps[6];'}
     uniform sampler2D paintBeads;
     #ifndef USE_NORMALMAP_OBJECTSPACE
       uniform mat3 normalMatrix;
@@ -230,13 +238,18 @@ const lampGloss = /* glsl */ `
         }
 `
 
-// У реки светильники стоят по сторонам от судна. Растягиваем их образ по
-// вертикали обшивки. При просыхании остаётся только мягкий рассеянный свет.
+// Тот же 96-метровый участок набережной, что и у воды. На матовой плёнке
+// берём широкое пятно из mip-уровня без прорисовки отдельных окон.
+// Внизу виден свет, отражённый от воды, наверху — прямой. При взгляде
+// вдоль реки ограничиваем дальность, чтобы цвет не мелькал на корме.
 const shoreGloss = /* glsl */ `
         if(shorePower>0.) {
           vec3 point=cameraPosition-toEye;
-          float pool=0., glint=0.;
+          float pool=0., glint=0., visible=0.;
           float moisture=max(film,.63*paintWet);
+          float roof=pow4(panel.y);
+          float width=mix(153.,635.,moisture);
+          float focus=mix(7.,20.,roof);
           for(int i=0;i<6;i++) {
             vec4 source=shoreLamps[i];
             vec3 delta=source.xyz-point;
@@ -247,12 +260,22 @@ const shoreGloss = /* glsl */ `
             vec3 h=sum*inversesqrt(max(.0001,dot(sum,sum)));
             float across=panel.x*h.z-panel.z*h.x;
             float spread=1.-saturate(dot(panel,h));
-            float width=mix(89.,1380.,moisture);
-            float spec=1./(1.+width*across*across+(8.+65.*pow4(panel.y))*spread);
+            float spec=1./(1.+width*across*across+focus*spread);
+            visible=max(visible,source.w);
             glint+=light*spec*spec;
             pool+=light;
           }
-          float peak=glint*shorePower*(.052+moisture*(1.02+1.6*rim));
-          outgoingLight+=vec3(1.,.76,.49)*(diffuseColor.rgb*pool*shorePower*.034+peak/(1.+peak));
+          float peak=glint*shorePower*(.20+moisture*(.73+1.2*rim));
+          vec3 ray=reflect(-eye,panel);
+          float reach=18./max(.58,abs(ray.z));
+          float along=point.x-shoreShift.x+ray.x*reach;
+          float height=min(29.,abs(point.y-(${bridge.waterY.toFixed(2)})+ray.y*reach));
+          vec2 uv=vec2(clamp(fract(along/96.),.018,.982),max(.09,height/32.));
+          vec3 city=textureLod(shoreAtlas,vec2(.5,.75)+uv*vec2(.5,.25),mix(2.4,1.65,moisture)).rgb;
+          float haze=1.-smoothstep(20.,29.,height);
+          float veil=visible*shorePower*(.7+1.2*rim+.45*moisture);
+          float glow=city.b*city.b*haze*veil*(.74+.23*moisture);
+          outgoingLight+=vec3(.007,.017,.031)*veil*mix(.5,city.r,haze);
+          outgoingLight+=vec3(1.,.70,.41)*(diffuseColor.rgb*pool*shorePower*.024+peak/(1.+peak)+glow);
         }
 `

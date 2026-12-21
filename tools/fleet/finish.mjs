@@ -11,6 +11,7 @@ import {
   plate,
   png,
   tint,
+  warningTape,
 } from '../materials/vinyl.mjs'
 
 // Изменяется только документ конверсии в памяти. Сохраняем исходные UV обоих кузовов.
@@ -46,6 +47,7 @@ export async function finish(out, root, truck) {
   } else {
     const sheet = source('Zelenka')
     const data = await pixels(sheet.getImage(), 1024, 4)
+    warningTape(data, 4, 908, 949, 910, 948)
     const green = [0, 210, 0]
     for (let i = 0; i < mask.length; i++) {
       const j = 4 * i
