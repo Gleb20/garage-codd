@@ -67,7 +67,7 @@ export function reflections(gl, scene, models) {
       return scene.environment
     },
   }
-  function apply(car, source = true) {
+  function apply(car, source = true, lamps) {
     return hooks.apply((capture) => {
       const materials = new Set()
       car.traverse((o) => {
@@ -92,7 +92,9 @@ export function reflections(gl, scene, models) {
         const [lod, coat, scale] = trim
           ? coatings.vinyl.map((v, i) => ' (coatedTrim ? ' + v + ' : ' + coatings.plating[i] + ')')
           : coatings[profile]
-        mat.customProgramCacheKey = () => profile
+        const glass = lamps && (profile === 'privacy' || profile === 'coach')
+        const side = glass && mat.name !== 'MAN • Панорамное стекло'
+        mat.customProgramCacheKey = () => profile + (glass ? (side ? '-side' : '-front') : '')
         mat.onBeforeCompile = (shader) => {
           if (trim) trimMask(shader)
           shader.uniforms.streetReflection = fixed ? environment : uniform
@@ -112,6 +114,7 @@ export function reflections(gl, scene, models) {
           #include <opaque_fragment>
         `,
             )
+          if (glass) windowGlints(shader, lamps, side)
         }
         mat.needsUpdate = true
       }
@@ -128,4 +131,51 @@ export function reflections(gl, scene, models) {
       cube.dispose()
     },
   }
+}
+
+// У боковых стёкол MAN две стенки. Лицевая нормаль наружной стенки
+// направлена от оси кузова, в локальных координатах дверей — вдоль +X.
+// Лобовое однослойное. В салоне и на обратной стороне блика нет.
+function windowGlints(shader, { nearest, lampsPower, wet }, side) {
+  const mask = side ? 'varying float vOuterPane;\n' : ''
+  if (side)
+    shader.vertexShader =
+      mask +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvOuterPane=step(.5,normal.x*sign(position.x));',
+      )
+  Object.assign(shader.uniforms, { glassLamps: nearest, glassPower: lampsPower, glassWet: wet })
+  shader.fragmentShader =
+    mask +
+    'uniform vec4 glassLamps[6];uniform float glassPower, glassWet;\n' +
+    shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      /* glsl */ `
+      #ifndef FLIP_SIDED
+      if(glassPower>0. && gl_FrontFacing${side ? ' && vOuterPane>.5' : ''}) {
+        vec3 panel=inverseTransformDirection(normal,viewMatrix);
+        vec3 toEye=(vec4(vViewPosition,0.)*viewMatrix).xyz;
+        vec3 point=cameraPosition-toEye;
+        vec3 eye=normalize(toEye);
+        float streak=0.;
+        for(int i=0;i<6;i++) {
+          vec4 lamp=glassLamps[i];
+          vec3 delta=lamp.xyz-point;
+          float d2=max(dot(delta,delta),.001);
+          vec3 l=delta*inversesqrt(d2);
+          vec3 sum=l+eye;
+          vec3 h=sum*inversesqrt(max(.0001,dot(sum,sum)));
+          float across=panel.x*h.z-panel.z*h.x;
+          float focus=1./(1.+6.*(1.-saturate(dot(panel,h)))+920.*across*across);
+          float face=smoothstep(.0,.48,dot(panel,l));
+          streak+=lamp.w*face*(87./(60.+d2))*focus*(.12+focus);
+        }
+        float peak=glassPower*streak*(.7+1.6*glassWet)*(1.+2.*fresnel);
+        outgoingLight+=vec3(1.,.73,.45)*peak/(1.+peak);
+      }
+      #endif
+      #include <opaque_fragment>
+    `,
+    )
 }

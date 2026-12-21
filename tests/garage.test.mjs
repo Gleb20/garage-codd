@@ -121,10 +121,23 @@ test('MAN · стекло и чёрный лак используют текущ
   const mirror = reflections({}, scene, cabin)
   const bus = fleet.find((vehicle) => vehicle.id === 'bus')
   assert.equal(bus.reflections, 'environment')
-  const restore = mirror.apply(cabin, bus.reflections)
-  const maps = surfaces.map((mat) => {
-    const shader = { uniforms: {}, fragmentShader: '#include <opaque_fragment>' }
+  const lamps = { nearest: { value: [] }, lampsPower: { value: 1 }, wet: { value: 0 } }
+  const restore = mirror.apply(cabin, bus.reflections, lamps)
+  const maps = surfaces.map((mat, i) => {
+    const shader = {
+      uniforms: {},
+      vertexShader: '#include <begin_vertex>',
+      fragmentShader: '#include <opaque_fragment>',
+    }
     mat.onBeforeCompile(shader, {})
+    if ([0, 1, 3].includes(i)) {
+      assert.equal(shader.uniforms.glassLamps, lamps.nearest)
+      assert.equal(shader.uniforms.glassPower, lamps.lampsPower)
+      assert.equal(shader.uniforms.glassWet, lamps.wet)
+      assert.match(shader.fragmentShader, /gl_FrontFacing/)
+      assert.match(shader.fragmentShader, /#ifndef FLIP_SIDED/)
+      assert.equal(shader.vertexShader.includes('sign(position.x)'), i !== 0)
+    } else assert.equal(shader.uniforms.glassLamps, undefined)
     return shader.uniforms.streetReflection
   })
   assert.equal(maps.pop(), undefined)
