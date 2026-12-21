@@ -369,6 +369,9 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       (current === 'drive' || current === 'return')
     ) {
       const first = profile.frame(camera, lastRoad.yaw)
+      // Берём управление в показанной точке, включая высоту. Иначе первое
+      // движение попадает в скрытую часть орбиты за обочиной.
+      if (length > 12) sight.release()
       orbitFit = {
         radius: sight.radius(ctrl.target),
         angle: Math.atan2(camera.position.x, camera.position.z),
@@ -439,7 +442,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     )
   }
 
-  function constrain(road) {
+  function constrain(road, shot) {
     if (afloat && road && !wheelhouseEye) {
       sight.applyRiver(ctrl.target, road)
       // У борта горизонтальный размер меняется почти втрое. Считаем
@@ -465,8 +468,19 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     }
     if (!road || cycle || afloat || seated || (leavingCabin && flight)) return
     const passing = exchanging && road.mode === 'drive' && road.station === null ? fitBlend : 0
-    if (sightBlend || passing)
-      sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend, passing)
+    if (sightBlend || passing) {
+      const free = length > 12 && road.mode === 'drive' && !exchanging
+      sight.apply(
+        ctrl.target,
+        road,
+        length,
+        vehicleHeight,
+        sightBlend,
+        passing,
+        free && manual ? orbitFit : undefined,
+        free && shot?.start ? shot : undefined,
+      )
+    }
     if ((current === 'merge' && (flight || tracking)) || (current === 'lift' && exchanging))
       fitRoad(road.yaw, fitBlend)
   }
@@ -509,6 +523,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         target: ctrl.target.clone(),
         time: 0,
         span: tangent(shownField),
+        orbitFit,
         shiftX,
       }
       manual = false
@@ -728,7 +743,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         orbitFit.zoom = MathUtils.clamp(orbitFit.zoom * ratio, 0.1, 1.65)
         offset.setLength(orbitFit.radius).add(ctrl.target)
       }
-      constrain(road)
+      constrain(road, shot)
       if (manual && orbitFit && driving) manualField(road)
       if (shot) {
         const { t, yaw, start } = shot

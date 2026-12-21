@@ -257,7 +257,10 @@ test('MAN и КамАЗ · ручная орбита держит оба све�
               [id, w, second, i, point.x, point.y].join('/'),
             )
           }
-          assert.ok(camera.fov < (w < h ? 128 : 78), [id, w, second, i, camera.fov].join('/'))
+          // На прямой справа у MAN всего 7,1 м. В ручном профиле приоритет
+          // у высоты жеста. Под порталом есть отдельный более узкий предел.
+          const cap = id === 'bus' ? (w < h ? 152 : 96) : w < h ? 128 : 78
+          assert.ok(camera.fov < cap, [id, w, second, i, camera.fov].join('/'))
         }
         near(camera.fov, before, 1e-4)
         const size = camera.fov

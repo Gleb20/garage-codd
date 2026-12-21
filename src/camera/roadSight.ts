@@ -111,6 +111,7 @@ export function roadSight(camera: PerspectiveCamera) {
     shown = new Spherical(),
     input = new Spherical()
   const offset = new Vector3()
+  const hand = new Vector3()
   let fov = 0
   function release() {
     fov = 0
@@ -145,6 +146,19 @@ export function roadSight(camera: PerspectiveCamera) {
     }
     camera.lookAt(target)
   }
+  type Grip = { radius: number; angle: number }
+  // Вручную сокращаем дистанцию вдоль луча взгляда. Оба угла остаются
+  // под пальцем, даже когда свободного места справа меньше длины MAN.
+  function manualEye(theta: number, phi: number, grip: Grip, road: Road) {
+    const turn = MathUtils.smootherstep(1 - Math.cos(theta - grip.angle), 0, 0.24)
+    const radius = lerp(grip.radius, Math.max(grip.radius, 18), turn)
+    hand.setFromSphericalCoords(radius, phi, theta)
+    const crossing = Math.abs(road.s - Math.round(road.s / block) * block)
+    const wide = 1 - smoothstep(crossing + Math.hypot(hand.z, 0.5), 22, 34)
+    const edge = hand.x > 0 ? lerp(3.35, portalPostX - 0.6, wide) : -15.6
+    const scale = Math.abs((edge - road.x) / hand.x)
+    hand.multiplyScalar(Math.min(1, scale)).add(anchor)
+  }
   function apply(
     target: Vector3,
     road: Road,
@@ -152,10 +166,22 @@ export function roadSight(camera: PerspectiveCamera) {
     height: number,
     mix: number,
     passing = 0,
+    grip?: Grip,
+    join?: { t: number; start: { pose: Spherical; orbitFit?: Grip } },
   ) {
     anchor.copy(target)
     nominal.copy(camera.position)
     roadEye(adjusted.copy(nominal), road, length, height)
+    if (grip) {
+      orbit.setFromVector3(offset.subVectors(nominal, anchor))
+      manualEye(orbit.theta, orbit.phi, grip, road)
+      adjusted.copy(hand)
+    } else if (join?.start.orbitFit) {
+      // У обеих камер общий экранный азимут, на возврате меняются
+      // только радиус и высота. Нет обратного рывка в сторону водителя.
+      manualEye(Math.atan2(adjusted.x, adjusted.z), join.start.pose.phi, join.start.orbitFit, road)
+      adjusted.lerp(hand, 1 - join.t)
+    }
     adjusted.lerp(nominal, 1 - mix)
     if (passing) {
       // Пока меняется крупность пары, mix ещё не равен единице.

@@ -97,6 +97,32 @@ function setup(t, id) {
   )
   return { camera, orbit, ctrl }
 }
+test('MAN · жест задаёт оба боковых плана и высоту на прямой и под порталом', (t) => {
+  for (const s of [47, 80, 213]) {
+    const { camera, orbit, ctrl } = setup(t, 'bus')
+    const road = roadState(s, false)
+    ctrl.focus('drive', true)
+    ctrl.frame(0, road)
+    orbit.dispatchEvent({ type: 'start' })
+    orbit.rotateUp(-1)
+    ctrl.frame(0, road)
+    const angle = () => Math.atan2(camera.position.x, camera.position.z)
+    orbit.rotateLeft(angle() - Math.PI / 2)
+    for (let i = 0; i <= 360; i++) {
+      if (i) orbit.rotateLeft(Math.PI / 180)
+      ctrl.frame(1 / 60, road)
+      const expected = Math.PI / 2 - (i * Math.PI) / 180
+      assert.ok(Math.cos(angle() - expected) > 0.999999, [s, i, angle()])
+      if (i % 180 === 0) {
+        assert.ok(camera.position.y < orbit.target.y + 0.5, 'Высота ' + camera.position.y)
+      }
+    }
+    orbit.rotateUp(0.28)
+    ctrl.frame(1 / 60, road)
+    assert.ok(camera.position.y > orbit.target.y + 1.5)
+  }
+})
+
 test('MAN · под порталом при ручном обороте нет сверхширокого бокового ракурса', (t) => {
   const { camera, orbit, ctrl } = setup(t, 'bus')
   const road = roadState(213, false)
