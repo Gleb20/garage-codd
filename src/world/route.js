@@ -1,3 +1,4 @@
+import { tracks } from '../rendering/tyreWater.js'
 import { daylight } from '../simulation/conditions.ts'
 import { prismatrons } from './prismatron.js'
 import { unpack, parkBounds } from './masks.ts'
@@ -84,6 +85,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   }
   const m = {
     lights: streetLights(),
+    tracks: tracks(),
     box: new T.BoxGeometry(),
     pole: new T.CylinderGeometry(0.7, 1, 1, 8),
     plane: new T.PlaneGeometry(),
@@ -271,6 +273,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       return current.phase === 1
     },
     paintLight: { wet: light.wet, lampsPower, nearest: m.lights.nearest },
+    tracks: m.tracks,
     lightCars: bed.lights.update,
     masks: sections.flatMap((v) => [v.shade, ...v.light, ...(v.park ? [v.park.shade] : [])]),
     update,

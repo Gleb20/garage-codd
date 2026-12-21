@@ -1,9 +1,13 @@
+import { trackShader } from '../rendering/tyreWater.js'
+
 // Карты нормалей и шероховатости асфальта задают рельеф водяной плёнки.
 // Один отражённый луч на фрагмент для опор, фар и габаритов.
-export function wetSurface(shader, lamps, mask, vehicles = false) {
+export function wetSurface(shader, lamps, mask, vehicles, tracks) {
+  Object.assign(shader.uniforms, tracks)
   shader.uniforms.nearest = lamps
   shader.fragmentShader =
     /* glsl */ `
+    ${trackShader}
     uniform float wet;
     uniform vec4 nearest[6];
 
@@ -21,16 +25,17 @@ export function wetSurface(shader, lamps, mask, vehicles = false) {
     #include <normal_fragment_maps>
     float film=wet*(${mask});
     if(film>0.){
-      float smoothness=film*(1.-.52*smoothstep(.04,.23,grain));
-      // Опорная шероховатость асфальта из зелёного канала ARM — 198/255.
-      float relief=clamp(1.+14.*(.775*roughness-roughnessFactor),.28,1.72);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.38,.44),film);
-      roughnessFactor=mix(roughnessFactor,.24-.08*relief,smoothness);
-      normal=normalize(mix(normal,nonPerturbedNormal,.48*smoothness));
       vec3 view=vec3(vec4(vViewPosition,0.)*viewMatrix);
-      vec3 ray=vec3(vec4(reflect(-normalize(vViewPosition),normal),0.)*viewMatrix);
       vec3 surface=cameraPosition-view;
       vec2 at=surface.xz;
+      float tread=max(displaced(at,0,grain),displaced(at,1,grain));
+      float smoothness=film*(1.-.86*tread)*(1.-.52*smoothstep(.04,.23,grain));
+      // Опорная шероховатость асфальта из зелёного канала ARM — 198/255.
+      float relief=clamp(1.+14.*(.775*roughness-roughnessFactor),.28,1.72);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.32,.38,.44),film)*(1.+.23*tread*film);
+      roughnessFactor=mix(roughnessFactor,.24-.08*relief,smoothness);
+      normal=normalize(mix(normal,nonPerturbedNormal,.48*smoothness));
+      vec3 ray=vec3(vec4(reflect(-normalize(vViewPosition),normal),0.)*viewMatrix);
       vec3 gloss=vec3(0.);
       if(lampsPower>0.){
         for(int i=0;i<6;i++){

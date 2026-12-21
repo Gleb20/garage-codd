@@ -10,6 +10,7 @@ import * as T from 'three'
 import { driveResolution } from './resolution.ts'
 import { driveViewport } from './driveViewport.ts'
 import { gantry } from './gantry.js'
+import { tyreWater } from './tyreWater.js'
 import { precipitation } from './rain.js'
 import { reflections } from './reflections'
 import { traffic } from '../simulation/traffic.ts'
@@ -97,6 +98,7 @@ export default function Studio({
     const mirror = reflections(gl, scene, parent)
     const portal = gantry(scene, camera)
     const drops = precipitation(scene, camera, roadScene.sections)
+    const spray = tyreWater(scene, roadScene.tracks)
     const environment = conditions({ night, rain })
     const light = lighting(gl, scene, parent, sky, fill.current, key.current, roadScene)
     const mark = (phase) => {
@@ -186,6 +188,7 @@ export default function Studio({
     }
     function rainFrame(dt) {
       drops.frame(dt, sim, vehicles, environment.sample, ctrl.reducedMotion)
+      spray.frame(dt, sim, vehicles, environment.sample, ctrl.reducedMotion)
     }
     function setConditions(target) {
       environment.request(target)
@@ -294,6 +297,7 @@ export default function Studio({
       cancelRain()
       portal.dispose()
       drops.dispose()
+      spray.dispose()
       fleet.dispose()
       light.dispose()
       mirror.dispose()

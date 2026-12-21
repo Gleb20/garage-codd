@@ -221,7 +221,7 @@ export function cycleSurface(group, m, maps, { lampsPower, shadowFade, wet }, ba
       if(lampsPower>0.)totalEmissiveRadiance+=lampsPower*diffuseColor.rgb*vec3(1.28,1.04,.76)*texture2D(pools,uv).r*(vPark.z<0. ? .62 : 1.);
     `,
       )
-    wetSurface(shader, m.lights.nearest, 'vPark.z>=0. ? 1. : 0.', false)
+    wetSurface(shader, m.lights.nearest, 'vPark.z>=0. ? 1. : 0.', false, m.tracks)
   }
   const mesh = new T.Mesh(surfaceGeometry(), mat)
   mesh.receiveShadow = true

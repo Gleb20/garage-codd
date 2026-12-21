@@ -330,7 +330,7 @@ export function roadbed(m, diff, normal, arm, owned) {
         }
       `,
         )
-      wetSurface(shader, m.lights.nearest, 'mask.a', true)
+      wetSurface(shader, m.lights.nearest, 'mask.a', true, m.tracks)
     }
     const mesh = new T.Mesh(border(parent.userData.sector), mat)
     mesh.position.set(-22, ground.roadY, 0)
