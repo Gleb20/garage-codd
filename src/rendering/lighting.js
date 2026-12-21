@@ -126,12 +126,13 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
           id +
           (profile ? '-sky-' + profile : '-sky') +
           (coat ? '-road-' + coat + (side ? '-side' : '') : '') +
-          (profile === 'rain' && paintLight.snow ? '-snow' : '')
+          (idVehicle && paintLight.snow?.receives(idVehicle, mat.name) ? '-snow-' + idVehicle : '')
         mat.onBeforeCompile = function (shader, renderer) {
           before.call(this, shader, renderer)
           if (coat) roadReflection(shader, paintLight.mirrors, coat, side)
           if (profile) paintRain(shader, paintLight, drops, profile)
-          if (profile === 'rain') paintLight.snow?.(shader, idVehicle)
+          if (idVehicle && paintLight.snow?.receives(idVehicle, mat.name))
+            paintLight.snow(shader, idVehicle, mat.name)
           Object.assign(shader.uniforms, blend)
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <envmap_physical_pars_fragment>',

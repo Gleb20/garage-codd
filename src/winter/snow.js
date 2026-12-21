@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { paintProfile } from '../rendering/paintRain.js'
+import { coating, coverage, receives } from './coating.js'
 import { materialHooks } from '../rendering/materialHooks.ts'
 import { laneWidth, block } from '../world/ring.ts'
 import { bridge } from '../world/river.ts'
@@ -8,6 +8,7 @@ import { bridge } from '../world/river.ts'
 // скоростью, глубина резкости смягчает ближайшие к камере снежинки.
 const flakes = {
   name: 'Снег',
+  cabinHeight: 2.93,
   count: 6200,
   fall: /* glsl */ `
   void main(){
@@ -26,6 +27,7 @@ const flakes = {
     edge=position.xy*2.;
     float radius=.004+.012*seed.w+.0008*depth;
     vec3 speed=mat3(viewMatrix)*(fall+vec3(velocity.x,0.,velocity.y));
+    radius*=1.+.32*(1.-smoothstep(-6.,-1.,cameraPosition.y));
     vec2 blur=.0013*motion*(speed.xy+eye.xy*(speed.z/depth));
     eye.xy+=radius*edge+blur*dot(blur,edge)/max(.001,length(blur));
     gl_Position=projectionMatrix*vec4(eye,1.);
@@ -85,44 +87,6 @@ function pavement(shader, highway) {
   )
 }
 
-// Накопление по нормали в мировых координатах. Фактура остаётся в локальных
-// координатах панели, даже если поворачивается створка или весь кузов.
-function coating(shader, coverage) {
-  shader.uniforms.snowCap = coverage
-  shader.fragmentShader =
-    /* glsl */ `
-    uniform float snowCap;
-    float seedSnow(vec2 x){
-      vec3 p=fract(x.xyx*vec3(.1031,.1030,.0973));
-      p+=dot(p,p.yzx+33.33);
-      return fract((p.x+p.y)*p.z);
-    }
-    float driftSnow(vec2 p){
-      vec2 i=floor(p),u=fract(p);
-      u=u*u*(3.-2.*u);
-      return mix(mix(seedSnow(i),seedSnow(i+vec2(1.,0.)),u.x),
-        mix(seedSnow(i+vec2(0.,1.)),seedSnow(i+1.),u.x),u.y);
-    }
-    ` +
-    shader.fragmentShader.replace(
-      '#include <normal_fragment_maps>',
-      /* glsl */ `
-      #include <normal_fragment_maps>
-      float incline=dot(nonPerturbedNormal,viewMatrix[1].xyz);
-      if(snowCap>0. && gl_FrontFacing && incline>.58) {
-        float height=cameraPosition.y-dot(vViewPosition,viewMatrix[1].xyz);
-        vec2 st=vPanel.xz+vPanel.y*vec2(.43,-.33);
-        float dust=.65*driftSnow(6.*st)+.35*driftSnow(31.*st);
-        float build=smoothstep(.04,.58,snowCap*1.14-.76*dust);
-        build*=smoothstep(.63,.91,incline-.115*dust)*smoothstep(.7,.99,height);
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.71,.78,.85)*(.72+.38*dust),build);
-        roughnessFactor=mix(roughnessFactor,.88,build);
-        metalnessFactor*=1.-build;
-      }
-    `,
-    )
-}
-
 function dislodged(scene) {
   const uniforms = {
     origin: { value: new T.Vector3() },
@@ -175,7 +139,8 @@ function dislodged(scene) {
       uniforms.time.value += dt
       uniforms.intensity.value = strength
       uniforms.origin.value.copy(root.position)
-      uniforms.origin.value.y += height * 0.9
+      const level = { kater: 2.92, moto: 1.14, velo: 0.98 }[car.definition.id]
+      uniforms.origin.value.y += level ?? height * 0.9
       uniforms.shape.value.set(width, length, Math.sin(yaw), Math.cos(yaw))
     },
     dispose() {
@@ -207,14 +172,14 @@ export function snow({ scene, road, vehicles, sim, ctrl, drops, spray, environme
   const hooks = materialHooks()
   const fleet = new Map()
   function layer(id) {
-    if (!fleet.has(id)) fleet.set(id, { value: 0 })
+    if (!fleet.has(id)) fleet.set(id, coverage(id))
     return fleet.get(id)
   }
   function invalidate() {
     const affected = new Set()
     for (const id in vehicles)
       vehicles[id].group.traverse(({ material: m }) => {
-        if (m?.isMeshStandardMaterial && paintProfile(m.name) === 'rain') affected.add(m)
+        if (m?.isMeshStandardMaterial && receives(id, m.name)) affected.add(m)
       })
     for (const mat of affected) {
       // Завершаем старую привязку uniforms. Объект материала, карты
@@ -237,7 +202,11 @@ export function snow({ scene, road, vehicles, sim, ctrl, drops, spray, environme
       mat.needsUpdate = true
     }
   })
-  road.setSnow((shader, id) => coating(shader, layer(id)))
+  function apply(shader, id, material) {
+    coating(shader, layer(id), id, material)
+  }
+  apply.receives = receives
+  road.setSnow(apply)
   invalidate()
   drops.particles(flakes)
   spray.powder(true)
@@ -245,26 +214,27 @@ export function snow({ scene, road, vehicles, sim, ctrl, drops, spray, environme
     frame(dt) {
       let strength = 0
       const speed = sim.road.speed
-      for (const id in vehicles) {
-        const car = vehicles[id]
-        if (!car.root.visible || car.definition.route !== 'road' || id === 'moto') continue
-        const cap = layer(id)
+      const id = sim.current
+      const car = vehicles[id]
+      if (car?.root.visible) {
+        const state = layer(id)
+        let add = 0,
+          remove = 0
         if (
           speed < 0.08 &&
           sim.road.mode === 'park' &&
+          sim.mode !== 'swap' &&
           environment.sample.rain > 0 &&
           outside(road.sections, sim.origin ?? sim.road, car)
         ) {
-          cap.value = ctrl.reducedMotion
-            ? 1
-            : Math.min(1, cap.value + (dt * environment.sample.rain) / 9)
-        } else if (speed > 0.08 && cap.value > 0) {
-          if (id === sim.current && !ctrl.reducedMotion)
-            strength = Math.min(1, cap.value * speed * 0.79)
-          cap.value = ctrl.reducedMotion ? 0 : Math.max(0, cap.value - (speed * dt) / 6)
+          add = ctrl.reducedMotion ? 1 : (dt * environment.sample.rain) / 9
+        } else if (speed > 0.08 && state.cap.value > 0) {
+          if (!ctrl.reducedMotion) strength = Math.min(1, state.cap.value * speed * 0.79)
+          remove = ctrl.reducedMotion ? 1 : (speed * dt) / 6
         }
+        state.frame(car, add, remove)
       }
-      for (const [id, cap] of fleet) if (!vehicles[id]) cap.value = 0
+      for (const [other, state] of fleet) if (!vehicles[other]) state.frame(null, 0, 0)
       drift.frame(dt, vehicles[sim.current], strength)
     },
     dispose() {

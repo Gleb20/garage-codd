@@ -66,6 +66,7 @@ const fragmentShader = /* glsl */ `
 `
 
 export function precipitation(scene, camera, sections) {
+  let cabinHeight = 3.45
   const array = () => Array.from({ length: limit }, () => new T.Vector4())
   const uniforms = {
     seconds: { value: 0 },
@@ -127,7 +128,14 @@ export function precipitation(scene, camera, sections) {
       const { position: p, rotation: r } = root
       if (definition.route === 'water') {
         // Рубка закрыта, открытые палубы на носу и корме остаются под дождём.
-        add(p.x - 0.65 * Math.sin(r.y), p.y + 3.45, p.z - 0.65 * Math.cos(r.y), width, 5.9, r.y)
+        add(
+          p.x - 0.65 * Math.sin(r.y),
+          p.y + cabinHeight,
+          p.z - 0.65 * Math.cos(r.y),
+          width,
+          5.9,
+          r.y,
+        )
       } else add(p.x, p.y + height, p.z, width, length, r.y)
     }
     for (const { part, roofs, spans } of sections) {
@@ -162,6 +170,7 @@ export function precipitation(scene, camera, sections) {
     // Область и укрытия общие. Сезон меняет падение и силуэт частицы.
     particles(style) {
       material.dispose()
+      cabinHeight = style?.cabinHeight ?? 3.45
       geo.instanceCount = style?.count ?? 9200
       mesh.name = style?.name ?? 'Дождь'
       material.vertexShader = common + (style?.fall ?? streaks)
