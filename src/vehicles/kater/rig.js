@@ -31,6 +31,9 @@ export function actionFor(obj, hit) {
 }
 export function katerRig(model, chassis) {
   const rig = equipmentRig(model, chassis, { Sweep: 'wipers', Search: 'search' }, {})
+  // Выход движителя под кормовой площадкой. Верх узла в GLB на 0,729 м,
+  // ватерлиния на 0,55 м. Опускаем только блок с его опорами, низ остаётся выше киля.
+  model.scene.getObjectByName('Jet').position.y = -0.19
   const moveFenders = fenders(model.scene)
   const cloth = flag(model.scene)
   const navigation = new Set(),

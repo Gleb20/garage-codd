@@ -10,7 +10,7 @@ function check(mesh, t) {
     attributes: { position: p },
     drawRange,
   } = mesh.geometry
-  for (let i = 0; i < drawRange.count; i += 3) {
+  for (let i = drawRange.start; i < drawRange.start + drawRange.count; i += 3) {
     const a = index.getX(i),
       b = index.getX(i + 1),
       c = index.getX(i + 2)

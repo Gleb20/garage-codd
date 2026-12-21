@@ -172,7 +172,10 @@ export function observe() {
         textures: gl.info.memory.textures,
         mib: bench.memory().estimatedMiB,
         legacyMib: bench.memory().legacyMiB,
-        wake: sim.boat ? inspectPoer.rig.wake.mesh.geometry.drawRange.count : undefined,
+        wake: sim.boat
+          ? (inspectPoer.rig.wake.sternIndices ??
+            inspectPoer.rig.wake.mesh.geometry.drawRange.count)
+          : undefined,
       })
       phases[name].push(frame)
       previous = end

@@ -65,7 +65,7 @@ test('Время, путь и скорость непрерывны до пир�
       if (Math.hypot(q.x - p.x, q.z - p.z) > dt * 5.51) {
         jumps++
         assert.ok(camera.view)
-        assert.ok(car.wake.mesh.geometry.drawRange.count >= 290)
+        assert.ok(car.wake.sternIndices >= 290)
         assert.ok(Math.abs(q.speed - physical.speed) < 1e-8)
         assert.ok(Math.abs(q.distance - physical.distance) < 1e-8)
       }

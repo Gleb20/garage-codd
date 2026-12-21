@@ -9,8 +9,10 @@ import {
   ShaderMaterial,
   UniformsLib,
   UniformsUtils,
+  type Euler,
   type Texture,
 } from 'three'
+import { bowVertices, bowWave, type WavePose } from './bow.ts'
 import { bridge } from './river.ts'
 
 export type Wake = ReturnType<typeof createWake>
@@ -86,16 +88,19 @@ export function createWake(
   })
   const geometry = new BufferGeometry()
   function buffer(name: string, size: number) {
-    const attribute = new Float32BufferAttribute(capacity * 2 * size, size).setUsage(
-      DynamicDrawUsage,
-    )
+    const attribute = new Float32BufferAttribute(
+      (capacity * 2 + bowVertices) * size,
+      size,
+    ).setUsage(DynamicDrawUsage)
     geometry.setAttribute(name, attribute)
     return attribute
   }
   const position = buffer('position', 3),
     uv = buffer('uv', 2),
     strength = buffer('strength', 1)
-  const indices = []
+  const indices: number[] = []
+  const writeBow = bowWave(capacity * 2, indices, position, uv, strength)
+  const bowIndices = indices.length
   for (let i = 0; i < capacity * 2 - 2; i += 2) indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2)
   geometry.setIndex(indices)
   const mesh = new Mesh(geometry, material)
@@ -157,7 +162,7 @@ export function createWake(
   // Их пересечение ограничивает полуширину, иначе один треугольник
   // ленты разворачивается. У стоящего судна оставляем только один ряд.
   const rowsInUse = new Uint8Array(capacity)
-  function draw() {
+  function draw(bow = false) {
     const now = path[head]
     let rows = 0,
       peak = 0
@@ -199,8 +204,9 @@ export function createWake(
       strength.setX(j, gain).setX(j + 1, gain)
       peak = Math.max(peak, gain)
     }
-    mesh.visible = rows > 1 && peak > 0.001
-    geometry.setDrawRange(0, mesh.visible ? (rows - 1) * 6 : 0)
+    const stern = rows > 1 && peak > 0.001 ? (rows - 1) * 6 : 0
+    mesh.visible = bow || stern > 0
+    geometry.setDrawRange(bow ? 0 : bowIndices, stern + (bow ? bowIndices : 0))
     if (!mesh.visible) return
     material.uniforms.seconds.value = now.time
     material.uniforms.origin.value = now.distance / 8
@@ -209,5 +215,24 @@ export function createWake(
   function update(x: number, z: number, heading: number, speed: number, time: number) {
     if (sample(x, z, heading, speed, time)) draw()
   }
-  return { mesh, update, reset, sample, draw }
+  function underway(boat: WavePose, height: number, rotation: Euler) {
+    const { stern } = boat
+    sample(stern.x, stern.z, stern.heading, stern.speed, boat.clock)
+    // В нулевом кадре загрузчик ещё запекает отражения без катера.
+    // С тем же первым шагом движения, что и кормовая лента, минуем эту пробу.
+    draw(boat.clock > 0 && writeBow(boat, height, rotation))
+  }
+  return {
+    mesh,
+    update,
+    reset,
+    sample,
+    draw,
+    underway,
+    // Глубина истории при замерах не включает пену у носа.
+    get sternIndices() {
+      const { start, count } = geometry.drawRange
+      return Math.max(0, start + count - bowIndices)
+    },
+  }
 }

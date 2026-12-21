@@ -77,14 +77,12 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0) 
         const previous = pose
         wake?.reset()
         pose = trip.joinBerth(6, wakeLifetime, sample)
-        wake?.draw()
         joined = { roll: previous.roll - pose.roll, pitch: previous.pitch - pose.pitch }
       } else if (shot + dt >= end) finish()
       else shot += dt
     }
-    const { speed, x, s, heading, y, roll, pitch, curvature, phase, stern, clock, distance } = pose
+    const { speed, x, s, heading, y, roll, pitch, curvature, phase, distance } = pose
     equipment()
-    wake?.update(stern.x, stern.z, stern.heading, stern.speed, clock)
     road.yaw = -Math.PI / 2 - heading
     road.x = x
     road.s = s
@@ -111,7 +109,9 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0) 
     )
     offset.set(0, -patrol.waterline, 0).applyQuaternion(car.root.quaternion)
     car.root.position.copy(offset)
-    car.root.position.y += camera.reducedMotion ? bridge.waterY : y
+    const level = camera.reducedMotion ? bridge.waterY : y
+    car.root.position.y += level
+    wake?.underway(pose, level, car.root.rotation)
     if (shot > lead) {
       const blend =
         MathUtils.smootherstep(shot, lead, close) * (1 - MathUtils.smootherstep(shot, open, end))
