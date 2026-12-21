@@ -9,6 +9,8 @@ import { ground, sectors } from './ring.ts'
 
 export const bridge = sectors.find((p) => p.bridge)!.bridge!
 export const bankLimit = 30
+// Шаг кратен 12 м огней и 96 м проекции отражений. Больше дальности камеры.
+export const promenade = { start: 192, length: 480 } as const
 export const berth = {
   from: 39,
   to: 57,
@@ -23,13 +25,20 @@ const { minX, maxX, channelWidth } = bridge
 
 // Абсолютное расстояние до берега в локальных координатах плиты.
 // У устоев берега параллельны. Вниз по течению открывается плёс.
-export function bankWidth(x: number, side: number) {
+function bridgeBank(x: number, side: number) {
   const d = Math.max(0, minX - x, x - maxX)
   const open = MathUtils.smoothstep(d, 0, 27)
   const bend = 2.4 * Math.sin(x * 0.051) + 1.7 * Math.cos(x * 0.098)
   const natural = channelWidth / 2 + open * (8 + side * bend + Math.sin(x * 0.19 + side))
   const dock = side > 0 ? MathUtils.smoothstep(Math.min(x - berth.from, berth.to - x), -9, 0) : 0
   return MathUtils.lerp(natural, berth.shore, dock)
+}
+
+export function bankWidth(x: number, side: number) {
+  if (x <= promenade.start) return bridgeBank(x, side)
+  const u = ((x - promenade.start) % promenade.length) / promenade.length
+  const a = 2 * Math.PI * u
+  return bridgeBank(promenade.start, side) + 1.48 * side * Math.sin(4 * a) + 0.83 * Math.sin(7 * a)
 }
 
 // Две половины общей земли используют один буфер. Внешний периметр

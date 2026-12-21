@@ -5,7 +5,7 @@ import { geometry } from './vehicle.mjs'
 import { kater } from '../src/vehicles/kater/index.ts'
 import { voyage } from '../src/simulation/voyage.ts'
 import { berth } from '../src/world/river.ts'
-import { patrolPaths } from '../src/simulation/patrol.ts'
+import { closed } from '../src/camera/mooring.ts'
 import { faces, tree, collisions } from './clearance.mjs'
 
 const camera = { focus() {}, flyover() {} }
@@ -17,7 +17,7 @@ test('Кранцы опускаются до пирса и поднимаютс�
   const part = (name) => car.group.getObjectByName(name)
   const body = part('FendersParts')
   const down = low(body)
-  const trip = voyage(car, camera, false, patrolPaths().channel.duration - 0.5)
+  const trip = voyage(car, camera, false, 352)
   const up = low(body)
   assert.ok(up > 1.42)
   trip.target(true)
@@ -85,7 +85,7 @@ test('Оба кранца и тросы не пересекают борт, ру
   }
 })
 
-test('Короткий заход, отмена до и после перебивки, мгновенный переход на пирс', async () => {
+test('Сопровождение с носа, отмена до и после раскрытия, мгновенный переход на пирс', async () => {
   const [, car] = await geometry(kater)
   const body = car.group.getObjectByName('FendersParts')
   const down = low(body)
@@ -93,17 +93,19 @@ test('Короткий заход, отмена до и после переби�
   const up = low(body)
   trip.target(true)
   trip.step(1.13)
-  assert.ok(low(body) > down && low(body) < up)
+  assert.equal(low(body), up)
   trip.target(false)
   trip.step(0.8)
   assert.equal(low(body), up)
   trip.target(true)
-  trip.step(1.74)
-  assert.equal(low(body), down)
+  trip.step(closed)
+  assert.equal(low(body), up)
   trip.step(0.02)
   assert.equal(trip.pose.phase, 'approach')
+  trip.step(2)
+  assert.ok(low(body) > down && low(body) < up)
   trip.target(false)
-  trip.step(6.1)
+  trip.step(9.5)
   assert.equal(trip.pose.phase, 'leave')
   assert.equal(low(body), down)
   trip.step(12)

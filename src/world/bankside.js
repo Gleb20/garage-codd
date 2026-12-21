@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { batches } from './batches.js'
-import { bankWidth, bankLimit, berth, bridge } from './river.ts'
+import { bankWidth, bankLimit, berth, bridge, promenade } from './river.ts'
 import { ground } from './ring.ts'
 import { masonry, stone, paving, iron, lawn, trim, gold } from './quay.js'
 
@@ -17,6 +17,13 @@ const terrace = (x) => 2.96 * T.MathUtils.smoothstep(Math.min(x - 70, 166 - x), 
 // За кромкой воды оставляем четыре проступи и нижний проход.
 // У устоя стена доходит до продольного шва моста.
 function section(x, d) {
+  if (x >= promenade.start) {
+    const edge = bankWidth(x, d)
+    const t = (x - promenade.start) / promenade.length
+    const relief = T.MathUtils.smoothstep(Math.sin(3 * Math.PI * t) ** 2, 0, 0.64)
+    const level = top - relief * (d < 0 ? 2.45 : 1.04)
+    return { x, edge, wall: edge + 4.15, d, level }
+  }
   const edge = bankWidth(x, d)
   const distance = Math.max(bridge.minX - x, x - bridge.maxX)
   // За разворотом катера верхняя линия постепенно выпрямляется.
@@ -223,9 +230,9 @@ export function bankside(parent, m, material) {
       ...(d > 0
         ? [
             [bridge.maxX, start],
-            [end, extent],
+            [end, promenade.start],
           ]
-        : [[bridge.maxX, extent]]),
+        : [[bridge.maxX, promenade.start]]),
     ]
     for (const [from, to] of runs) {
       for (let x = from; x < to;) {
@@ -265,6 +272,7 @@ export function bankside(parent, m, material) {
     for (const direction of [-1, 1])
       for (let i = 1; i <= 5; i++) {
         const x = direction < 0 ? -150 - 12 * i : 174 + 12 * i
+        if (x >= promenade.start) continue
         const z = d * (section(x, d).wall + 0.82)
         mesh.wall(x, z - 0.095, x, z + 0.095, top, 4.7, metal)
         mesh.wall(x - 0.095, z, x + 0.095, z, top, 4.7, metal)
@@ -292,6 +300,42 @@ export function bankside(parent, m, material) {
     }
   }
   stairs(mesh)
+  mesh.finish()
+  batch.end()
+}
+
+// Повторяем только жилую часть. Участок с настоящим спуском, пирсом,
+// опорами и вырезом в стене под МКАД остаётся единственным.
+export function riverWalk(parent, m, material) {
+  const mesh = masonry(parent, material, 'Центральная набережная')
+  const batch = batches(parent, m)
+  const { start, length } = promenade
+  for (const d of [-1, 1]) {
+    for (let x = start; x < start + length; x += 4) {
+      shore(mesh, section(x, d), section(x + 4, d), false)
+    }
+    for (let x = start + 6; x < start + length; x += 12) {
+      const { wall, level } = section(x, d)
+      lantern(mesh, batch, x, d * (wall + 0.82), level)
+      mesh.box(x, d * (wall + 0.34), 0.28, 0.32, level - 0.025, level + 1.13, 0x534846)
+      mesh.box(x, d * (wall + 0.05), 0.76, 0.49, level - 1.23, level - 1.02, metal)
+      if ((x + d) % 5 === 0) continue
+      const t = x + 4 + 1.5 * Math.sin(x)
+      const h = 7.6 + 1.4 * Math.cos(x * d * 0.87)
+      const levelY = d > 0 ? level : 0
+      for (const a of [0.31, 1.88])
+        batch.face(
+          m.trees[Math.floor(x / 12) % 2],
+          t,
+          levelY + h * 0.49 - 0.1,
+          d * (d < 0 ? 29.72 : wall + 3.9),
+          h * 0.74,
+          h,
+          a + x * 0.23,
+          0xc1cfa1,
+        )
+    }
+  }
   mesh.finish()
   batch.end()
 }

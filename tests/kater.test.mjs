@@ -97,7 +97,7 @@ test('Руление в обе стороны, хват и стопы при к�
   const turns = new Set()
   let height = 0
   for (let i = 0; i < 1200; i++) {
-    sim.frame(0.1, drive, {})
+    sim.frame(0.1, i > 50 && i < 250 ? stop : drive, {})
     turns.add(Math.sign(sim.road.turn))
     for (const [side, label] of [
       [-1, 'Left'],
@@ -150,7 +150,8 @@ test('Щётки и прожектор · полный ход, возврат, �
     sim.frame(0.1, stop, {})
     sim.frame(0.1, drive, {})
     assert.equal(covered, 0)
-    for (let i = 0; i < 480; i++) {
+    // После повторной команды сначала заканчивается манёвр отхода.
+    for (let i = 0; i < 26 * 60 && (sim.mode !== 'park' || car.closed()); i++) {
       const before = sim.road.travel
       sim.frame(1 / 60, stop, { wipers: true, search: true })
       assert.ok(sim.road.travel - before <= 5.51 / 60)

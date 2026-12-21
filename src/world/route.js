@@ -13,10 +13,10 @@ import { verges } from './verges'
 import { sideLight, underpass } from './shadow'
 import { streetLights } from './night.js'
 import { cyclePark } from './cyclePark.js'
-import { movingLand } from './river.ts'
+import { movingLand, promenade } from './river.ts'
 import { crossing } from './bridge.js'
 import { createWake } from './wake.ts'
-import { banks } from './banks.js'
+import { banks, waterfront } from './banks.js'
 import { roadbed } from './roadbed'
 
 export const haze = '#c8d5de'
@@ -166,6 +166,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     }
     return {
       roofs,
+      template: bank?.template,
       spans: paths,
       sector,
       part,
@@ -179,12 +180,16 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     }
   })
   m.lights.finish()
+  const river = sections.find((v) => v.sector.bridge)
+  const scroll = waterfront(river.part, river.template, m.lights)
   const land = movingLand()
   world.add(land.mesh)
 
   function update(s, x, speed = 0, station, time) {
     bed.travelBlur.value = speed / 135
     world.position.x = -x
+    land.mesh.position.x = Math.max(0, x - promenade.start)
+    scroll(x)
     sections.forEach((v) => {
       const z = relativeZ(s, v.sector.crossing)
       const dz = relativeZ(s, v.sector.stop)

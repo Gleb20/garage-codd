@@ -208,7 +208,7 @@ export function quayMaterial(shade, light, water) {
       #include <fog_fragment>
       #ifdef USE_FOG
         // Уходящий вдаль гранит постепенно приобретает оттенок неба над водой.
-        float mist=smoothstep(156.,263.,abs(x))*smoothstep(48.,146.,vFogDepth);
+        float mist=smoothstep(156.,192.,abs(x))*smoothstep(48.,146.,vFogDepth);
         float slope=(y-cameraPosition.y)/max(vFogDepth,1.);
         vec3 blue=mix(vec3(.144,.044,.058),vec3(-.012,.052,.098),clamp(slope*25.,0.,1.));
         vec3 horizon=mix(vec3(.087,.068,.094),blue,dusk);

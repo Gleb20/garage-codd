@@ -7,8 +7,7 @@ const sand = 0xe6c79c,
 
 // Сжатая перспектива Ростовской. Окна размечены по дуге, включая
 // двойной ритм верхней галереи. Торцы выступают перед краями дуги.
-function architects({ wall, quad, box }) {
-  const center = 114
+function architects({ wall, quad, box }, center = 114) {
   function arc(i) {
     const u = (i - 6) / 6
     return [center + 18 * u, -38.24 + 5.25 * u * u]
@@ -170,5 +169,40 @@ export function skyline(parent, material) {
   ])
     wing(mesh, x, z, w, h, color, offset)
   ukraina(mesh)
+  mesh.finish()
+}
+
+// Тот же ритм окон и карнизов. Длинные корпуса чередуются с разрывами
+// и вторым рядом. Одиночная высотка остаётся ориентиром первой плиты.
+export function residential(parent, material, start, length) {
+  const mesh = masonry(parent, material, 'Кварталы у воды')
+  architects(mesh, start + 180)
+  const paint = [0xe4cfad, 0xb7b9b1, 0xc5ac91, 0xdfd5bd, 0xceb295, 0xd3c0ac, 0xe1c4a0]
+  for (const d of [-1, 1]) {
+    for (let i = 0; i < length / 24; i++) {
+      const x = start + 12 + 24 * i
+      const n = (i * 3 + 7 + d) % 7
+      if (n !== 1 && n !== 5 && !(d < 0 && Math.abs(i - 7) < 2))
+        wing(
+          mesh,
+          x,
+          d * (35 + 1.4 * Math.sin(i)),
+          18 + 4 * Math.cos(i),
+          12 + n * 1.72,
+          paint[n],
+          i % 6,
+        )
+      if (n !== 0 && n !== 3)
+        wing(
+          mesh,
+          x,
+          d * (48 + 2 * Math.cos(i)),
+          22,
+          17 + 12 * Math.sin(i * 1.3) ** 2,
+          paint[(n + 3) % 7],
+          n,
+        )
+    }
+  }
   mesh.finish()
 }

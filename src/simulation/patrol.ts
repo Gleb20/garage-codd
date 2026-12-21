@@ -6,6 +6,7 @@ import { berth, bridge } from '../world/river.ts'
 export const patrol = { scale: 5, waterline: 0.55, stern: 5.03, beam: 2.28 }
 const cruise = 5.5,
   slow = 3.2
+export { cruise as riverSpeed }
 const split = 3,
   merge = 81
 const east = 2.6,
@@ -182,7 +183,7 @@ type Phase = 'channel' | 'bypass' | 'approach' | 'park' | 'leave'
 // Команда задаёт цель. После входа в карман завершаем причаливание
 // даже при отмене. Новая остановка на отходе относится к следующему кругу.
 export function patrolJourney(parked = false) {
-  const tracks = { ...patrolPaths() }
+  const tracks = patrolPaths()
   let phase: Phase = parked ? 'park' : 'channel'
   let elapsed = 0,
     clock = 0,
@@ -214,7 +215,6 @@ export function patrolJourney(parked = false) {
         lap++
         phase = target ? 'approach' : 'bypass'
       } else if (phase === 'approach') {
-        tracks.approach = patrolPaths().approach
         phase = target ? 'park' : 'leave'
       } else phase = 'channel'
     }
@@ -226,34 +226,6 @@ export function patrolJourney(parked = false) {
     if (phase === 'approach') return tracks.approach.duration - elapsed
     const toChannel = phase === 'channel' ? 0 : tracks[phase].duration
     return toChannel + tracks.channel.duration + tracks.approach.duration - elapsed
-  }
-  // В крупном плане кормы меняется только привязка к руслу. Время,
-  // показания лага и входная скорость остаются прежними. Берём хвост
-  // настоящей дуги такой длины, чтобы торможение закончилось у кранцев.
-  function joinBerth(
-    seconds: number,
-    history: number,
-    sample: (p: ReturnType<typeof read>) => void,
-  ) {
-    const current = read()
-    const { speed } = current
-    if (!target || phase === 'park' || !speed) return current
-    const length = (seconds * speed) / 2
-    const start = mooring.length - length
-    tracks.approach = run({ length, at: (s) => mooring.at(start + s) }, speed, 0)
-    distance = current.distance
-    elapsed = 0
-    phase = 'approach'
-    lap = Math.round(-current.heading / tau)
-    // До входа в манёвр катер шёл равномерно. Вся полоса пены
-    // восстанавливается на той же дуге, включая её кривизну у кормы.
-    for (let i = Math.floor(history * 10); i >= 0; i--) {
-      const t = i / 10
-      const p = { ...mooring.at(start - speed * t), speed, distance: distance - speed * t }
-      p.heading -= tau * lap
-      sample({ ...afloat(p, clock - t), phase, target, clock: clock - t })
-    }
-    return read()
   }
   // Вызывать только в закрытом кадре. Последние секунды передаём
   // с шагом 0,1 с для восстановления истории, без доступа к рендереру.
@@ -277,5 +249,81 @@ export function patrolJourney(parked = false) {
     for (let i = 1; i <= count; i++) sample(step(i === count ? warm - (i - 1) / 10 : 0.1))
     return read()
   }
-  return { request, read, step, untilDock, joinBerth, skipToApproach }
+  return { request, read, step, untilDock, skipToApproach }
+}
+
+// Прямая игрового маршрута. Диагностический облёт пирса выше сохраняет
+// свои два разворота и шкалу перемотки. Кранцы идут вдоль резины уже без рыскания.
+const approach = series(
+  run(lane(17, east, 35, berth.z), cruise, 3.8),
+  run(lane(35, berth.z, berth.x), 3.8, 0),
+)
+const departure = series(
+  run(lane(berth.x, berth.z, 63), 0, cruise),
+  run(lane(63, berth.z, 94, east)),
+)
+
+export function straightPatrol(parked: boolean, startX: number) {
+  let phase: Exclude<Phase, 'bypass'> = parked ? 'park' : 'channel'
+  let elapsed = 0,
+    clock = 0,
+    distance = 0,
+    origin = startX,
+    offset = 0
+  let target = parked
+  function read() {
+    const p =
+      phase === 'channel'
+        ? {
+            x: origin + elapsed * cruise,
+            z: east,
+            heading: 0,
+            curvature: 0,
+            distance: elapsed * cruise,
+            speed: cruise,
+          }
+        : phase === 'approach'
+          ? approach.at(elapsed)
+          : departure.at(elapsed)
+    p.distance += distance
+    return { ...afloat(p, clock), phase, target, clock, offset }
+  }
+  function request(stop: boolean) {
+    target = stop
+    if (!stop && phase === 'park') phase = 'leave'
+  }
+  function step(dt: number) {
+    clock += dt
+    while (phase === 'approach' || phase === 'leave') {
+      const part = phase === 'approach' ? approach : departure
+      if (elapsed + dt < part.duration) break
+      dt -= part.duration - elapsed
+      elapsed = 0
+      distance += part.length
+      if (phase === 'approach') phase = target ? 'park' : 'leave'
+      else {
+        phase = 'channel'
+        origin = part.at(part.duration).x
+      }
+    }
+    if (phase !== 'park') elapsed += dt
+    return read()
+  }
+  // Меняем только местный ноль плиты. По оси x + offset вся лента
+  // продолжает движение вместе с кормой, история точек не пересобирается.
+  function stage(dock: boolean) {
+    const p = read()
+    origin = dock ? approach.at(0).x : bridge.minX - 49
+    offset += p.x - origin
+    distance = p.distance
+    elapsed = 0
+    phase = dock ? 'approach' : 'channel'
+    return read()
+  }
+  function untilDock() {
+    if (!target) return Infinity
+    if (phase === 'park') return 0
+    return approach.duration - (phase === 'approach' ? elapsed : 0)
+  }
+  return { request, read, step, stage, untilDock }
 }

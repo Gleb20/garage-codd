@@ -7,7 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { cameraRig } from '../src/camera/controller.js'
 import { traffic } from '../src/simulation/traffic.ts'
 import { relativeZ, serviceActive, sectors } from '../src/world/ring.ts'
-import { patrolPaths } from '../src/simulation/patrol.ts'
+import { tracking, reveal } from '../src/camera/mooring.ts'
 import { bridge, bankWidth } from '../src/world/river.ts'
 import { primary, vehicleById } from '../src/vehicles/registry.ts'
 
@@ -39,7 +39,7 @@ function rig(width, boat) {
   }
   function reach(req) {
     // Совмещённый запрос — сначала пролёт МКАД → река, затем подход к пирсу.
-    const limit = req.park && req.id === 'kater' && sim.current !== req.id ? 1440 : 1000
+    const limit = req.park && req.id === 'kater' && sim.current !== req.id ? 1740 : 1000
     for (
       let i = 0;
       i < limit && (sim.current !== req.id || sim.mode !== (req.park ? 'park' : 'drive'));
@@ -56,29 +56,29 @@ function rig(width, boat) {
   return { sim, camera, frame, reach, eye, style: orbit.domElement.style }
 }
 
-function ahead(clock, at) {
-  const { channel, bypass } = patrolPaths()
-  const lap = channel.duration + bypass.duration
-  return (at - (clock % lap) + lap) % lap
-}
-
 function check(width, from, id, time) {
   const { frame, sim, camera, eye, reach } = rig(width)
   const drive = target(from),
     next = target(id)
   reach(drive)
-  frame(drive, from === 'kater' ? ahead(sim.boat.clock, time) : (time - sim.road.distance) / 6)
+  frame(drive, from === 'kater' ? time : (time - sim.road.distance) / 6)
   frame(drive, 0)
   let angle = 0,
     shift = 0,
     below = 0,
     wall = 0
   let q = camera.quaternion.clone(),
-    p = eye()
+    p = eye(),
+    offset = sim.boat?.offset ?? 0
   for (let i = 0; i < 900; i++) {
     frame(next)
     const v = eye()
     angle = Math.max(angle, q.angleTo(camera.quaternion))
+    // Глаз и корма находятся в одной непрерывной системе. На переносе
+    // нуля плиты проверяем физический шаг, включая сам закрытый кадр.
+    const nextOffset = sim.boat?.offset ?? offset
+    p.x -= nextOffset - offset
+    offset = nextOffset
     shift = Math.max(shift, p.distanceTo(v))
     if (
       v.x >= bridge.minX - 0.5 &&
@@ -128,7 +128,7 @@ for (const width of [320, 390, 1366])
     const drive = target('kater'),
       park = target('kater', true)
     reach(drive)
-    frame(drive, ahead(sim.boat.clock, 48))
+    frame(drive, 48)
     frame(drive, 0)
     for (let i = 0; i < 15; i++) frame(park)
     for (let i = 0; i < 120; i++) {
@@ -137,7 +137,7 @@ for (const width of [320, 390, 1366])
       frame(drive)
       assert.ok(
         q.angleTo(camera.quaternion) < 0.05 && p.distanceTo(camera.position) < 0.6,
-        'Отмена на изгибе ' + i,
+        'Отмена выезда к носу ' + i,
       )
     }
     reach(park)
@@ -150,7 +150,7 @@ for (const width of [320, 390, 1366])
     assert.equal(sim.road.station, 1188)
   })
 
-test('Корму, нос и надстройки видно на всём круге, на подходе, стоянке и отходе', async (t) => {
+test('Корму, нос и надстройки видно на прямой, на подходе, стоянке и отходе', async (t) => {
   normalMotion(t)
   const [, boat] = await geometry(vehicleById.kater)
   // При положительной глубине экстремумы проекции лежат на выпуклой оболочке.
@@ -169,9 +169,16 @@ test('Корму, нос и надстройки видно на всём кру
       small = 1,
       big = 0,
       margin = Infinity
-    function sample(req, dt) {
+    let entering = 0
+    function sample(req, dt = 1 / 60) {
       frame(req, dt)
-      if (style.opacity === '0') return
+      if (sim.mode === 'enter') entering += dt
+      // Наезд на рубку контролируется отдельно лучами по реальному GLB.
+      if (
+        style.opacity === '0' ||
+        (entering > tracking && entering < reveal + 0.08 && sim.mode === 'enter')
+      )
+        return
       boat.root.updateMatrixWorld(true)
       m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(
         boat.root.matrixWorld,
@@ -193,7 +200,9 @@ test('Корму, нос и надстройки видно на всём кру
       const fill = (max - min) / 2
       small = Math.min(
         small,
-        camera.aspect > 1 && sim.mode === 'drive' ? Math.max(fill, (top - bottom) / 2) : fill,
+        camera.aspect > 1 && (sim.mode === 'drive' || sim.mode === 'enter')
+          ? Math.max(fill, (top - bottom) / 2)
+          : fill,
       )
       big = Math.max(big, (max - min) / 2)
       const p = eye()
@@ -201,8 +210,8 @@ test('Корму, нос и надстройки видно на всём кру
       if (p.x >= bridge.minX - 0.5 && p.x <= bridge.maxX + 0.5) assert.ok(p.y <= -2.14)
     }
     for (let i = 0; i < 1000; i++) sample(drive, 0.1)
-    // В последнюю секунду перед развилкой проходит весь естественный заход.
-    frame(drive, ahead(sim.boat.clock, patrolPaths().channel.duration - 1))
+    // Начинаем около стыка двух кварталов.
+    frame(drive, 102.8)
     for (let i = 0; i < 1100; i++) sample(home)
     assert.equal(sim.mode, 'park')
     for (let i = 0; i < 1200; i++) sample(drive)
@@ -262,4 +271,43 @@ test('Остановка показа и смена на Poer через 0,15 с
       reach(next)
       assert.equal(sim.current, id)
     }
+})
+
+test('Выбор транспорта во время отхода. Сначала прямая, затем нос и раскрытие пролёта', (t) => {
+  normalMotion(t)
+  for (const id of ['poer', 'velo']) {
+    const { frame, reach, camera, sim } = rig(390)
+    reach(target('kater', true))
+    reach(target('kater'))
+    assert.equal(sim.boat.phase, 'leave')
+    let front = false,
+      staged = false,
+      span = false
+    const next = target(id)
+    for (let i = 0; i < 26 * 60 && sim.current !== id; i++) {
+      const before = sim.boat
+      frame(next)
+      const now = sim.boat
+      if (!now) break
+      assert.ok(Math.abs(before.speed - now.speed) < 0.03)
+      assert.ok(Math.hypot(now.x + now.offset - before.x - before.offset, now.z - before.z) < 0.092)
+      if (sim.mode !== 'swap') continue
+      if (!staged && camera.position.x > 12 && camera.getWorldDirection(new Vector3()).x < -0.98)
+        front = true
+      if (now.offset !== before.offset) {
+        assert.ok(front && !staged && now.speed === 5.5 && before.heading === 0)
+        staged = true
+      }
+      if (staged && camera.position.x < -10 && camera.position.y < 0) {
+        const origin = sim.origin ?? sim.road
+        const deck = new Vector3(bridge.minX - origin.x, bridge.y, origin.s - bridge.s).project(
+          camera,
+        )
+        if (Math.abs(deck.x) < 0.8 && Math.abs(deck.y) < 0.98 && deck.z < 1) span = true
+      }
+    }
+    assert.ok(front && staged && span, JSON.stringify({ id, front, staged, span }))
+    assert.equal(sim.current, id)
+    assert.equal(sim.mode, 'drive')
+  }
 })

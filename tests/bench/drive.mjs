@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { cycleLength } from '../../src/world/cycle.ts'
-import { patrolPaths } from '../../src/simulation/patrol.ts'
+import { riverSpeed } from '../../src/simulation/patrol.ts'
+import { promenade } from '../../src/world/river.ts'
 import { instrumentation } from './memory.mjs'
 import { trace, observe } from './trace.mjs'
 
-const { channel, bypass } = patrolPaths()
-const periods = { poer: 1296, velo: cycleLength, kater: channel.duration + bypass.duration }
+const periods = { poer: 1296, velo: cycleLength, kater: promenade.length }
 export async function drive(page, url, mobile) {
   await page.addInitScript(instrumentation, 'live')
   await page.addInitScript(trace)
@@ -76,14 +76,15 @@ export async function drive(page, url, mobile) {
       async ({ id, key, at, seconds, period }) => {
         const { sim, focus, advance } = inspectPoer
         const position = () =>
-          id === 'kater' ? sim.boat.clock : id === 'velo' ? sim.road.distance : sim.road.s
-        const speed = id === 'kater' ? 1 : sim.road.speed
+          id === 'kater' ? sim.boat.x : id === 'velo' ? sim.road.distance : sim.road.s
+        const speed = sim.road.speed
         const req = { id, park: false, name: 'drive' }
         const tick = () => new Promise(requestAnimationFrame)
         // Начало на следующей подходящей дуге. После перемотки воссоздаём
         // полную историю кормы и идём к границе по живым часам из запаса 0,3 с.
         const warmup = id === 'kater' ? 5.5 : 0
-        const start = Math.ceil((position() + speed * (warmup + 0.3) - at) / period) * period + at
+        const first = id === 'kater' ? Math.max(at, position()) : position()
+        const start = Math.ceil((first + speed * (warmup + 0.3) - at) / period) * period + at
         advance((start - position()) / speed - warmup - 0.3, req, {})
         for (let i = 0; i < Math.round(warmup * 20); i++) advance(0.05, req, {})
         focus('drive')
@@ -148,7 +149,12 @@ export async function drive(page, url, mobile) {
     await exchange(id, false)
     for (const [night, rain, label] of climates) {
       await conditions(night, rain)
-      await segment(id, id + '-' + label, id === 'velo' ? 24 : 20, 1.2)
+      await segment(
+        id,
+        id + '-' + label,
+        id === 'velo' ? 24 : promenade.start + 20 * riverSpeed,
+        1.2,
+      )
     }
   }
   await exchange('poer', false)

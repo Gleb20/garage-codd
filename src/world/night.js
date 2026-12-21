@@ -48,6 +48,20 @@ export function streetLights() {
       halos.push(glow)
     }
   }
+  // Для повторяемых кварталов матрицы опор и цвета одинаковы.
+  // Переиспользуем их вместе с картой точек, пересчитываем лишь сдвиг группы.
+  const walks = []
+  function repeat(template) {
+    if (!walks.length) walks.push(template)
+    const group = template.clone()
+    walks.push(group)
+    fixtures.set(group, fixtures.get(template))
+    group.children.forEach((mesh, i) => {
+      if (mesh.isInstancedMesh) mesh.instanceColor = template.children[i].instanceColor
+      if (mesh.isPoints) halos.push(mesh)
+    })
+    return group
+  }
   // Мягкая подсветка кузова от ближайших опор. Суммируем на CPU один
   // раз за кадр, учитывая выбранную обочину и стык двух соседних плит.
   const irradiance = { value: 0 }
@@ -83,6 +97,8 @@ export function streetLights() {
       if (enabled && park) gather(park.group, 0, side.position.z)
       if (enabled) gather(lot, lot.position.x, side.position.z)
     }
+    for (const walk of walks)
+      if (walk.visible && walk.parent.visible) gather(walk, walk.position.x, walk.parent.position.z)
     nearest.value.forEach((lamp, i) => {
       lamp.w = Math.min(1, (distances[6] - distances[i]) / 100) / (1 + distances[i] / 460)
     })
@@ -163,6 +179,7 @@ export function streetLights() {
   return {
     add,
     finish,
+    repeat,
     toggle,
     update,
     irradiance,
@@ -170,7 +187,7 @@ export function streetLights() {
     pools,
     parkPools,
     dispose() {
-      for (const halo of halos) halo.geometry.dispose()
+      for (const geometry of new Set(halos.map((h) => h.geometry))) geometry.dispose()
       material.dispose()
     },
   }

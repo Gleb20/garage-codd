@@ -4,6 +4,7 @@ import { liftView } from '../camera/transfer.ts'
 import { boatView, riverEye } from '../camera/boat.ts'
 import { bridge } from '../world/river.ts'
 import { relativeZ, halfBlock } from '../world/ring.ts'
+import { riverSpeed } from './patrol.ts'
 import { voyage } from './voyage.ts'
 import { cycleSpeed, cycleJourney } from './cycle.ts'
 import { cruise, journey } from './journey.ts'
@@ -25,13 +26,18 @@ export function riverTransfer(
   const land = toWater ? car : next,
     boat = toWater ? next : car
   const pass = toWater && !bike && !parked ? bridgeFlight(land, motion.road.s) : undefined
-  const lead = pass?.lead ?? 1.28
+  const departing = !toWater && !parked && !camera.reducedMotion && 'bridgeShot' in motion
+  const lead = departing ? motion.bridgeShot() : (pass?.lead ?? 1.28)
   const distance = Math.abs(relativeZ(motion.road.s, bridge.s))
-  const span = pass?.span ?? 5.1 + (bike ? 2.45 : distance / 232)
+  const span =
+    pass?.span ?? (bike ? (departing ? 5.95 : 7.55) : (departing ? 4.8 : 5.1) + distance / 232)
   const end = lead + span + 1.08
   const duration = camera.reducedMotion ? 0 : end
+  // С велодорожки встречаем судно до моста. С МКАД — у выхода из пролёта.
+  const startX =
+    !duration || parked ? undefined : (pass?.startX ?? bridge.minX - 22 - riverSpeed * duration)
   const destination = toWater
-    ? voyage(next, camera, parked, parked ? 0 : pass && duration ? pass.startClock : 27 - duration)
+    ? voyage(next, camera, parked, 0, startX)
     : bike
       ? cycleJourney(parked ? 0 : -14 - cycleSpeed * duration, parked)
       : journey(bridge.s + halfBlock + (parked ? 0 : 12 - cruise * duration), parked)
@@ -44,7 +50,7 @@ export function riverTransfer(
   let turn = 0,
     time = 0,
     landing = false
-  if (duration) camera.focus(toWater ? 'lift' : view, false, lead)
+  if (duration && !departing) camera.focus(toWater ? 'lift' : view, false, lead)
   next.showCrew?.(parked ? 0 : 1)
   next.support?.(parked ? 0 : 1)
   function step(dt: number) {
@@ -57,13 +63,13 @@ export function riverTransfer(
     next.roll(delta)
     const t = MathUtils.clamp((time - lead) / span, 0, 1)
     const u = toWater ? t : 1 - t
-    const across = smooth(u, 0.17, 0.57)
+    const across = departing && bike ? smooth(u, 0.13, 0.59) : smooth(u, 0.17, 0.57)
     const open = smooth(u, 0.46, 0.66)
     const dive = smooth(u, 0.69, 1)
     // Подъём над своей полосой, пролёт над настилом, спуск за устоем.
     // Выбор ближайшего края фиксируем при отрыве. Судно продолжает движение.
     if (time >= lead && outlet === undefined)
-      outlet = !toWater && water.x < (bridge.minX + bridge.maxX) / 2 ? -64 : 32
+      outlet = water.x < (bridge.minX + bridge.maxX) / 2 ? -64 : 32
 
     const deck = pass?.step(time, ground, water, boat)
     const origin = (deck && instant ? road : deck?.origin) ?? {
@@ -78,7 +84,7 @@ export function riverTransfer(
       if (vehicle === land) vehicle.root.position.set(0, 0, 0)
       vehicle.root.position.x += state.x - origin.x
       vehicle.root.position.z += z
-      vehicle.root.visible = Math.abs(z) < 355
+      vehicle.root.visible = Math.abs(z) < 355 && !(departing && vehicle === land && time < lead)
     }
     if (time >= lead + span) {
       if (!landing || instant) {
@@ -92,7 +98,14 @@ export function riverTransfer(
     else if (time >= lead)
       camera.flyover?.((size) => {
         const a = liftView(size, land.length, bike)
-        const b = boatView(view, boat.views, size, water.yaw, undefined, water.x)
+        const b = boatView(
+          departing ? 'span' : view,
+          boat.views,
+          size,
+          water.yaw,
+          undefined,
+          water.x,
+        )
         const rise = smooth(u, 0, 0.235)
         const lower = smooth(u, 0.59, 0.79)
         const descent = toWater ? smooth(u, 0.66, 0.97) : smooth(u, 0.53, 0.74)

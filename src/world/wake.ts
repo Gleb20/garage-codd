@@ -217,7 +217,11 @@ export function createWake(
   }
   function underway(boat: WavePose, height: number, rotation: Euler) {
     const { stern } = boat
-    sample(stern.x, stern.z, stern.heading, stern.speed, boat.clock)
+    // Вершины обеих лент живут в непрерывных координатах пути.
+    // Видимую систему отсчёта меняем сразу у всей сетки.
+    const offset = boat.offset ?? 0
+    mesh.position.x = -offset
+    sample(stern.x + offset, stern.z, stern.heading, stern.speed, boat.clock)
     // В нулевом кадре загрузчик ещё запекает отражения без катера.
     // С тем же первым шагом движения, что и кормовая лента, минуем эту пробу.
     draw(boat.clock > 0 && writeBow(boat, height, rotation))

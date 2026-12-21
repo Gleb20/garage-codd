@@ -236,7 +236,11 @@ export function traffic(
     car.steer?.(road.turn, road.speed, dt)
     // При передаче велосипедисту исходная машина идёт по настоящему съезду.
     // Её двигает тот же motion.step, а камерой до конца управляет обмен.
-    if (!swap && (road.mode === 'enter' || road.mode === 'leave')) followRamp(req)
+    // На отходе управление уже открыто, но до переноса моста корма
+    // должна выйти на прямую. Иначе в ленте останется боковой излом.
+    const clearingPier =
+      changing && 'pose' in motion && motion.pose.phase === 'leave' && !camera.reducedMotion
+    if (!swap && (road.mode === 'enter' || road.mode === 'leave' || clearingPier)) followRamp(req)
     else if (changing) exchange(dt, delta, req, car, parked)
     else if (parked !== req.park) {
       if (car.closed?.() === false) {

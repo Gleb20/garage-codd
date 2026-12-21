@@ -19,7 +19,7 @@ const profile = [
   [-4.6, 1.05, 0, 1, 3.65, 1.88, 0],
 ]
 type Course = { x: number; z: number; heading: number; speed: number }
-export type WavePose = Course & { clock: number; distance: number; stern: Course }
+export type WavePose = Course & { clock: number; distance: number; stern: Course; offset?: number }
 
 const columns = 3
 export const bowVertices = 2 * columns * profile.length
@@ -45,6 +45,7 @@ export function bowWave(
   return function write(boat: WavePose, y: number, rotation: Euler) {
     const gain = MathUtils.smoothstep(boat.speed, 0.35, 5.5)
     if (!gain) return false
+    const origin = boat.x + (boat.offset ?? 0)
     const c = Math.cos(boat.heading)
     const s = Math.sin(boat.heading)
     const scale = 0.43 + 0.57 * gain
@@ -69,7 +70,7 @@ export function bowWave(
             b = side * (beam + nz * offset)
           const ridge = col === 1
           const height = ridge ? 0.11 * peak : 0
-          position.setXYZ(k, boat.x + c * a - s * b, bridge.waterY + height, boat.z + s * a + c * b)
+          position.setXYZ(k, origin + c * a - s * b, bridge.waterY + height, boat.z + s * a + c * b)
           // R и B той же карты дают гребень с бликом в полосе u≈0,14.
           const u = ridge ? 0.159 : col === 0 ? 0.35 : 0
           uv.setXY(k, u, phase + path / 8)

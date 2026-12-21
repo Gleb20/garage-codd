@@ -2,7 +2,7 @@ import { MathUtils, Vector3 } from 'three'
 import { boatView, riverEye } from './boat.ts'
 import { liftView } from './transfer.ts'
 import { cruise, type roadState } from '../simulation/journey.ts'
-import { patrolPaths } from '../simulation/patrol.ts'
+import { riverSpeed } from '../simulation/patrol.ts'
 import type { Vehicle } from '../vehicles/types.ts'
 import { bridge } from '../world/river.ts'
 
@@ -14,10 +14,6 @@ const entryS = bridge.s - bridge.span / 2
 const emergence = 3.36
 
 export function bridgeFlight(land: Vehicle, start: number) {
-  // На восточном курсе после развилки судно идёт прямо до X=50.
-  const { channel, bypass } = patrolPaths()
-  const split = bypass.at(0)
-  const exitClock = channel.duration + (bridge.maxX - split.x) / split.speed
   const lead = 1.04
   // Плиту и обе обочины подаём за проходящей опорой. Сохраняем
   // фазу дорожного пунктира. Пробег, колёса и логический s не меняются.
@@ -59,7 +55,11 @@ export function bridgeFlight(land: Vehicle, start: number) {
         .clone()
         .multiplyScalar(1 - rise)
         .lerp(b.target, descent)
-      const azimuth = lerp(lerp(a.azimuth + 2 * Math.PI, 1.99, turn), b.azimuth, chase)
+      const azimuth = lerp(
+        lerp(a.azimuth + 2 * Math.PI, 1.99, turn),
+        b.azimuth + 2 * Math.PI,
+        chase,
+      )
       // В профиль катер занимает всю ширину. На узком экране отходим от борта
       // и ненадолго расширяем угол обзора, сохраняя оба конечных ракурса.
       const side = Math.sin(Math.PI * chase)
@@ -98,7 +98,7 @@ export function bridgeFlight(land: Vehicle, start: number) {
     lead,
     span,
     cut: shift ? cut : undefined,
-    startClock: exitClock - entry - emergence,
+    startX: bridge.maxX - riverSpeed * (entry + emergence),
     step,
   }
 }

@@ -1,5 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import { bridge, bankWidth } from '../world/river.ts'
+import { trackingView } from './mooring.ts'
 import { patrol } from '../simulation/patrol.ts'
 import { frameView, type Views } from './views.ts'
 
@@ -16,6 +17,7 @@ export function boatView(
   opening?: { top: number; bottom: number },
   x = 0,
 ) {
+  if (name === 'bow' || name === 'span') return trackingView(size, name === 'bow')
   const view = frameView(name, views, size, 1, 0, opening)
   const interior = inCabin(name)
   const limit = interior ? (name === 'helm' ? 1.04 : 1.13) : name === 'drive' ? 14.8 : 15
@@ -24,7 +26,7 @@ export function boatView(
     view.fov = Math.min(interior ? 106 : 91, (Math.atan(span / limit) * 360) / Math.PI)
     view.radius = limit
   }
-  const bend = MathUtils.smoothstep(Math.max(x - 60, -x - 48), 0, 30)
+  const bend = MathUtils.smoothstep(-x - 48, 0, 30)
   if (name === 'drive') {
     view.azimuth -= 0.58 * bend
     view.elevation += 0.46 * bend
@@ -71,5 +73,5 @@ export function riverEye(eye: Vector3, x: number, z: number, orbit = false) {
   // Проверяем берег на высоте этого же кадра, включая спуск под мост.
   const safe = bankWidth(x, Math.sign(local)) - 1.55
   const off = Math.max(0, Math.abs(local) - safe) * Math.sign(local)
-  eye.z -= off * (1 - MathUtils.smoothstep(eye.y, -1.7, 0.3))
+  eye.z -= off * (1 - MathUtils.smoothstep(eye.y, orbit ? -0.25 : -1.7, orbit ? 1.75 : 0.3))
 }

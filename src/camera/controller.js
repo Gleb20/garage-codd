@@ -18,6 +18,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let sightBlend = 1,
     fitBlend = 1,
+    bowBlend = 0,
     vehicleHeight = 2.26,
     driveRadius = 9,
     tracking = false,
@@ -131,7 +132,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     const inside = name === 'cabin' || door !== undefined
     const exit = leaving ? cameras[current]?.door : undefined
     const arrival = cycle && name === 'cycleArrival'
-    ctrl.enabled = !exchanging && !leaving && !inside && !cutaway && !arrival
+    ctrl.enabled = !exchanging && !leaving && !inside && !cutaway && !arrival && name !== 'bow'
     release()
     if (name === 'exchange' || name === 'overtake') pairScale = scale
     const previous = current
@@ -222,7 +223,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         }
         az = wrap(to.azimuth + initialHeading - from.theta)
       } else time = motion.matches ? duration : time + dt
-      if (afloat && name === 'drive') {
+      if (afloat && (name === 'drive' || (previous === 'bow' && name === 'home'))) {
         to = resolve()
         az += wrap(to.azimuth - from.theta - az)
       }
@@ -230,6 +231,11 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       const u = Math.min(time / duration, 1),
         t = u * u * u * (10 + u * (6 * u - 15))
       // Начало перехода из ручного зума сохраняет показанный крупный план.
+      bowBlend =
+        afloat && (name === 'bow' || previous === 'bow')
+          ? MathUtils.smootherstep(u, 0, fromGesture ? 0.6 : 0.21) *
+            (1 - MathUtils.smootherstep(u, 0.79, 1))
+          : 0
       fitBlend = fromGesture ? MathUtils.smootherstep(u, 0, 0.65) : 1
       sightBlend = unobstructed ? 0 : MathUtils.lerp(previousBlend, 1, t)
       const arc = Math.sin(t * Math.PI) * (moving ? 1 : Math.min(1, Math.abs(az) * 0.65))
@@ -319,7 +325,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         pitch = door === undefined ? -0.372 : -to.elevation
       }
       if (u === 1) {
-        ctrl.enabled = !exchanging && !seated && !arrival
+        ctrl.enabled = !exchanging && !seated && !arrival && name !== 'bow'
         driveRadius = radius
         if (arrival) arrivalView = to
         tracking = name === 'merge' || name === 'depart'
@@ -404,7 +410,29 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   }
 
   function constrain(road) {
-    if (afloat && road && !wheelhouseEye) sight.applyRiver(ctrl.target, road)
+    if (afloat && road && !wheelhouseEye) {
+      sight.applyRiver(ctrl.target, road)
+      // У борта горизонтальный размер меняется почти втрое. Считаем
+      // проекцию после ограничения берегом, как на обычном облёте.
+      if (flight && bowBlend) {
+        const fit = profile.frame(camera, road.yaw)
+        originalField = camera.fov
+        camera.fov = MathUtils.lerp(
+          camera.fov,
+          MathUtils.radToDeg(2 * Math.atan(fit.tan)),
+          bowBlend,
+        )
+        const v = camera.view
+        camera.setViewOffset(
+          size.width,
+          size.height,
+          MathUtils.lerp(v.offsetX, fit.shiftX * size.width, bowBlend),
+          v.offsetY,
+          size.width,
+          size.height,
+        )
+      }
+    }
     if (!road || cycle || afloat || seated || (leavingCabin && flight)) return
     if (sightBlend) sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend)
     if ((current === 'merge' && (flight || tracking)) || (current === 'lift' && exchanging))
@@ -597,18 +625,18 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         : 0
       restoreField()
       sight.restore()
-      if (aerial) {
-        paintFlight()
-        return true
-      }
       if (afloat && road) {
         heading = road.yaw
         riverX = road.x
       }
+      if (aerial) {
+        paintFlight()
+        return true
+      }
       if (cycle && road) heading += wrap(road.yaw - heading)
       const driving = (current === 'drive' || current === 'return') && road?.mode === 'drive'
-      // При отмене захода на пирс больше не нужно спешить к крупному
-      // плану кормы. Подхватываем показанный ракурс до следующего шага.
+      // При отмене захода на пирс больше не нужно спешить к носу.
+      // Подхватываем показанный ракурс до следующего шага.
       if (afloat && approachingPier && driving && flight && !exchanging) focus('drive', false, 1.28)
       approachingPier = afloat && road?.mode === 'enter'
       let shot
