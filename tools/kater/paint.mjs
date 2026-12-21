@@ -32,7 +32,7 @@ export async function coating(doc, source, deck) {
       if (r < 42 && g < 42 && b < 42) rgb.set([21 + r, 32 + g, 39 + b], j)
       height[p] = r / 1900
     }
-    orm.set([255, deck ? 130 : green ? 67 : 82, deck ? 196 : green ? 19 : 31], j)
+    orm.set([255, deck ? 146 : green ? 59 : 82, deck ? 211 : 0], j)
   }
   const at = (x, y) => height[((y + size) % size) * size + ((x + size) % size)]
   for (let p = 0; p < height.length; p++) {
@@ -45,9 +45,9 @@ export async function coating(doc, source, deck) {
     const h = height[p]
     orm[3 * p] -= Math.max(
       0,
-      (at(x + 1, y) + at(x - 1, y) + at(x, y + 1) + at(x, y - 1) - 4 * h) * 21,
+      (at(x + 1, y) + at(x - 1, y) + at(x, y + 1) + at(x, y - 1) - 4 * h) * (deck ? 36 : 21),
     )
-    orm[3 * p + 1] -= Math.round(h * 41)
+    orm[3 * p + 1] -= Math.round(h * (deck ? 61 : 41))
   }
   const name = deck ? 'Настил' : 'Водный патруль'
   async function map(data, kind) {

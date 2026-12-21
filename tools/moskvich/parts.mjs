@@ -16,9 +16,9 @@ export function workshop(doc, scene, buffer, emit) {
     if (glow) m.setEmissiveFactor(new T.Color(glow).toArray())
     return m
   }
-  const trim = surface('Graphite', 0.58, 0.08)
-  const metal = surface('Machined', 0.245, 0.76)
-  const glass = surface('Lens', 0.12, 0.28)
+  const trim = surface('Graphite', 0.62, 0)
+  const metal = surface('Machined', 0.32, 0.84)
+  const glass = surface('Lens', 0.106, 0.04)
   function node(name, origin = [0, 0, 0], parent = scene) {
     const n = doc.createNode(name).setTranslation(origin)
     parent.addChild(n)

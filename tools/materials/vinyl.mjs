@@ -81,3 +81,41 @@ export function filmMaps(coverage, size) {
   }
   return { orm, normal }
 }
+
+// У ламинированной графики блеск прерывается по переходу толщины.
+// Маска нужна именно от зелёной основы, а не от прозрачности наклеек.
+export function laminatedFilm(coverage, size) {
+  const maps = filmMaps(coverage, size)
+  const { normal, orm } = maps
+  for (let i = 0; i < coverage.length; i++) {
+    const j = 3 * i
+    const ink = 1 - coverage[i] / 255
+    // Подложка огибает печать с плавным спадом на два текселя.
+    // Края атласа не должны переходить на соседнюю строку.
+    const x = i % size
+    const u = coverage[i - Math.min(2, x)] - coverage[i + Math.min(2, size - 1 - x)]
+    const v =
+      coverage[Math.min(coverage.length - size + x, i + 2 * size)] -
+      coverage[Math.max(x, i - 2 * size)]
+    const du = normal[j] - 128 - Math.round((3 * u) / 255)
+    const dv = normal[j + 1] - 128 - Math.round((3 * v) / 255)
+    const edge = Math.hypot(du, dv)
+    orm[j + 1] += Math.round(14 * ink + 1.8 * edge)
+    normal.set([128 + du, 128 + dv, 128 + Math.round(Math.sqrt(127 ** 2 - edge ** 2))], j)
+  }
+  return maps
+}
+
+// Впадина: меньше рассеянного света и шире блик на дне.
+// Соседние высоты в UV дают наклон к центру шва. +Y идёт вверх.
+export function recess({ normal, orm }, size, x, y, depth) {
+  const d = depth(x, y)
+  if (d <= 0) return
+  const i = 3 * (y * size + x)
+  const u = normal[i] - 128 + 22 * (depth(x + 1, y) - depth(x - 1, y))
+  const v = normal[i + 1] - 128 + 22 * (depth(x, y - 1) - depth(x, y + 1))
+  const k = 127 / Math.hypot(u, v, 127)
+  normal.set([128 + Math.round(k * u), 128 + Math.round(k * v), 128 + Math.round(k * 127)], i)
+  orm[i] -= Math.round(140 * d)
+  orm[i + 1] += Math.round(38 * d)
+}

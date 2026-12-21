@@ -195,7 +195,7 @@ async function perforated(w) {
     const bevel = Math.max(0, 1 - Math.abs(dist - 11) / 2.5)
     const shade = Math.round(199 - 54 * bevel)
     rgba.set([shade + 5, shade + 3, shade - 5, dist < 10 ? 0 : 255], 4 * i)
-    const n = new Vector3(-u * bevel, -v * bevel, 9).normalize()
+    const n = new Vector3(-u * bevel, v * bevel, 9).normalize()
     normal.set(
       n.toArray().map((c) => Math.round(128 + 127 * c)),
       3 * i,
@@ -207,7 +207,7 @@ async function perforated(w) {
       .setMimeType('image/png')
       .setImage(await png(data, size, channels))
   return w
-    .surface('Exhaust shield', 0.354, 0.69)
+    .surface('Exhaust shield', 0.32, 0.87)
     .setAlphaMode('MASK')
     .setBaseColorTexture(await map('Perforations', rgba, 4))
     .setNormalTexture(await map('Rolled rim', normal, 3))

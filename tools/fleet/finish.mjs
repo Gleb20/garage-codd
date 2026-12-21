@@ -3,7 +3,8 @@ import { PlaneGeometry } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   coverageMap,
-  filmMaps,
+  laminatedFilm,
+  recess,
   markings,
   patrol,
   pixels,
@@ -55,10 +56,20 @@ export async function finish(out, root, truck) {
     }
     replace(sheet, await png(data, 1024, 4))
   }
-  const maps = filmMaps(coverageMap(mask, 512), 512)
-  if (!truck) {
+  const maps = laminatedFilm(coverageMap(mask, 512), 512)
+  if (truck) {
+    // Продолжение трёх вертикальных уплотнений под шевронами.
+    // Метровые координаты и проекция совпадают с chevron в kamaz/body.
+    for (const z of [-0.413, 0.299, 1.011]) {
+      const centre = (26 + (z + 1.24) * 158) / 2
+      const depth = (x) => Math.max(0, 1 - Math.abs(x + 0.5 - centre) / 3.5)
+      for (let y = 218; y < 252; y++)
+        for (let x = Math.floor(centre) - 4; x <= centre + 4; x++) recess(maps, 512, x, y, depth)
+    }
+  } else {
     // Полость шва крышки в UV. Затенение кромки не переносится на гнездо.
     const film = await pixels(source('Zelenka').getImage(), 1024, 4)
+    const groove = new Float32Array(512 * 512)
     for (let y = 141; y < 211; y++)
       for (let x = 299; x < 420; x++) {
         let shadow = 0
@@ -68,8 +79,10 @@ export async function finish(out, root, truck) {
             const cavity = Math.max(0, 1 - green / 145)
             shadow = Math.max(shadow, cavity * Math.max(0, 1 - Math.hypot(i, j) / 5))
           }
-        maps.orm[3 * (512 * y + x)] -= Math.round(115 * shadow)
+        groove[512 * y + x] = shadow
       }
+    const depth = (x, y) => groove[512 * y + x]
+    for (let y = 141; y < 211; y++) for (let x = 299; x < 420; x++) recess(maps, 512, x, y, depth)
   }
   const normal = texture('Vinyl normal', await png(maps.normal, 512))
   const orm = texture('Vinyl ORM', await png(maps.orm, 512))

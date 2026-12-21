@@ -68,20 +68,18 @@ function donor(w, geom, mat, i) {
   }
   if (!fixed.length) return
   if (i === 0)
-    mat
-      .setMetallicFactor(0.04)
-      .setRoughnessFactor(0.64)
-      .setBaseColorFactor([0.066, 0.077, 0.091, 1])
+    mat.setMetallicFactor(0).setRoughnessFactor(0.53).setBaseColorFactor([0.024, 0.028, 0.032, 1])
+  if (mat.getName() === 'Plastic_WY') mat.setMetallicFactor(0).setRoughnessFactor(0.51)
   if (i === 6)
     mat
-      .setMetallicFactor(0.49)
-      .setRoughnessFactor(0.34)
+      .setMetallicFactor(0.08)
+      .setRoughnessFactor(0.29)
       .setBaseColorFactor([0.033, 0.038, 0.045, 1])
   if (i === 35)
     mat
       .setBaseColorFactor([0.08, 0.133, 0.167, 0.41])
-      .setRoughnessFactor(0.073)
-      .setMetallicFactor(0.08)
+      .setRoughnessFactor(0.056)
+      .setMetallicFactor(0)
   for (let j = 0; j < p.count; j++) {
     const x = p.getX(j),
       y = p.getY(j),

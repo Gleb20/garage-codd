@@ -26,7 +26,15 @@ async function rubber(w) {
       normal.toArray().map((c) => Math.round(128 + 127 * c)),
       3 * i,
     )
-    maps[2].set([255 - 120 * d, 178 + 36 * d, 0], 3 * i)
+    const bead = Math.max(0, 1 - Math.min(v, 1 - v) / 0.035)
+    maps[2].set(
+      [
+        255 - 132 * d - 96 * bead,
+        181 + 45 * d + 24 * T.MathUtils.smoothstep(Math.abs(v - 0.5), 0.3, 0.38),
+        0,
+      ],
+      3 * i,
+    )
   }
   const [base, normal, orm] = await Promise.all(
     maps.map(async (a, i) =>

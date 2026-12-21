@@ -30,9 +30,9 @@ export async function katerModel(doc, scene, buffer, emit, source, body) {
   }
   for (const spec of [
     ['Steel', 0xb7c4c9, 0.22, 0.85],
-    ['Seal', 0x22272b],
+    ['Seal', 0x22272b, 0.74, 0],
     ['Polymer', 0xebeae4, 0.31],
-    ['Glass', 0x7696a2, 0.08, 0.21, 0.23],
+    ['Glass', 0x7696a2, 0.062, 0, 0.23],
     ['Orange', 0xff5011],
     ['Green', 0x51bc33, 0.29],
     ['Fabric', 0x45535e, 0.92],

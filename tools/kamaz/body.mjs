@@ -178,7 +178,7 @@ export function workshopBody(w) {
     for (const y of [c, d]) place(n, color, [x, y, (a + b) / 2], [depth, t, b - a - t])
   }
   const tint = w
-    .surface('KUNG glass', 0.098, 0.09)
+    .surface('KUNG glass', 0.075, 0)
     .setAlphaMode('BLEND')
     .setBaseColorFactor([0.09, 0.135, 0.18, 0.52])
   const rearClip = w.animation('RearDoors'),

@@ -111,7 +111,7 @@ export async function finishCabin(w) {
       k = 127 / Math.hypot(dx, dy, 1)
     base.set([119 + 42 * h, 123 + 42 * h, 126 + 42 * h], 3 * i)
     normal.set([128 + k * dx, 128 + k * dy, 128 + k], 3 * i)
-    orm.set([255 - 71 * Math.hypot(dx, dy), 156 - 71 * h, 147 + 34 * h], 3 * i)
+    orm.set([255 - 96 * Math.hypot(dx, dy) * (1 - h), 151 - 79 * h, 192 + 43 * h], 3 * i)
   }
   const packed = map('Deck ORM', await png(orm, size))
   const tread = w

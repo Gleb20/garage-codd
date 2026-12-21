@@ -91,7 +91,8 @@ export async function maps(w, source) {
       const vec = new T.Vector3(dx, dy, 2).normalize(),
         k = chain ? 47 + 34 * h[i] : 25 + 2 * h[i]
       color.set([k, k + 2, k + 5], 3 * i)
-      o.set([210 + 14 * h[i], chain ? 97 : 174 + 6 * h[i], chain ? 167 : 7], 3 * i)
+      if (chain) o.set([210 + 14 * h[i], 97, 167], 3 * i)
+      else o.set([149 + 35 * h[i], 226 - 14 * h[i], 0], 3 * i)
       n.set(
         vec.toArray().map((a) => Math.round(127.5 * (1 + a))),
         3 * i,

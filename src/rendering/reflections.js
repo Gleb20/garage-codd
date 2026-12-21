@@ -7,7 +7,7 @@ const coatings = {
   coach: ['0.0', '.19+.33*fresnel', '.89'],
   privacy: ['0.0', '.145+.22*fresnel', '.74'],
   tinted: ['0.32', '0.36+0.55*fresnel', '1.45'],
-  vinyl: ['0.88', '(.145+.49*fresnel)*(1.-smoothstep(.32,.55,roughnessFactor))', '1.22'],
+  vinyl: ['1.12', '(.103+.55*fresnel)*(1.-smoothstep(.21,.46,roughnessFactor))', '1.16'],
   plating: ['0.60', 'metalnessFactor*.58*(1.-smoothstep(.29,.64,roughnessFactor))', '1.33'],
 }
 

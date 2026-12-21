@@ -11,7 +11,12 @@ async function tread(w) {
   const ridge = (x, k) => Math.max(0, 1 - k * Math.abs(x - Math.round(x)))
   function depth(u, v) {
     const y = Math.abs(v - 0.5)
-    if (y > 0.345) return 0.48 * ridge((y - 0.38) * 13, 17)
+    if (y > 0.345) {
+      // Закраина обода, два выпуклых кольца на боковине и канавка у плеча.
+      const t = (0.5 - y) * size
+      const rib = (centre, width) => Math.max(0, 1 - ((t - centre) / width) ** 2)
+      return 0.18 * rib(68, 3) - 0.13 * rib(17, 3) - 0.08 * rib(25, 2)
+    }
     const a = u * 32 + (v < 0.5 ? 0.48 : 0)
     const groove = ridge(a + 2.55 * y + Math.max(0, y - 0.178) * 1.6, 4.1)
     return Math.max(
@@ -33,8 +38,13 @@ async function tread(w) {
       n.toArray().map((c) => Math.round(128 + 127 * c)),
       3 * i,
     )
-    orm.set([255 - 142 * d, 177 + 54 * d, 0], 3 * i)
-    base.set([49 - 26 * d, 51 - 26 * d, 53 - 26 * d], 3 * i)
+    const shoulder = Math.abs(v - 0.5)
+    const bead = Math.max(0, 1 - (0.5 - shoulder) / 0.046) ** 2
+    const contact = T.MathUtils.smoothstep(shoulder, 0.2, 0.35)
+    const cavity = Math.max(0, d)
+    orm.set([255 - 168 * cavity - 106 * bead, 184 + 49 * d + 23 * contact + 16 * bead, 0], 3 * i)
+    const grey = 46 - 18 * d - 6 * contact
+    base.set([grey, grey + 2, grey + 4], 3 * i)
   }
   const map = async (name, data) =>
     w.doc

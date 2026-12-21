@@ -27,7 +27,15 @@ async function rubber(w) {
       n.toArray().map((x) => Math.round(x * 127 + 128)),
       i * 3,
     )
-    orm.set([255 - 130 * d, 180 + 45 * d, 0], i * 3)
+    const bead = Math.max(0, 1 - Math.min(v, 1 - v) / 0.05)
+    orm.set(
+      [
+        255 - 153 * d - 90 * bead,
+        178 + 48 * d + 29 * T.MathUtils.smoothstep(Math.abs(v - 0.5), 0.23, 0.34),
+        0,
+      ],
+      i * 3,
+    )
     albedo.set([43 - 18 * d, 45 - 18 * d, 49 - 18 * d], i * 3)
   }
   const map = async (name, data) =>

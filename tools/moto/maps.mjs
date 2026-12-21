@@ -116,7 +116,7 @@ export async function maps(w, source) {
     height[i] = ledge - groove
     const c = 39 - 20 * groove + ledge * 29 + 4 * Math.cos(x * 7)
     color.set([c, c + 1, c + 3], 3 * i)
-    orm.set([255 - 102 * groove, 168 + 44 * groove - 32 * x, 0], 3 * i)
+    orm.set([255 - 140 * groove, 173 + 45 * groove + 34 * x * x - 36 * ledge, 0], 3 * i)
   }
   for (let i = 0; i < height.length; i++) {
     const dx =
