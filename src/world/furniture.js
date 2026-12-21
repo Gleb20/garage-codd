@@ -1,4 +1,4 @@
-import { block, halfBlock, sectors } from './ring.ts'
+import { block, halfBlock, portalPostX, sectors } from './ring.ts'
 import { batches } from './batches.js'
 import { edge } from './roadbed.js'
 import { random } from './surfaces.js'
@@ -43,15 +43,27 @@ function lightPole({ pole, box, lamp }, x, z, h, double, direction = -1) {
 }
 
 function portal({ box, pole, face }, m, z, k, bridge) {
-  for (const x of [-37.6, -17, 4.7]) {
+  for (const x of [-37.6, -17, portalPostX]) {
     box(x, 0.34, z, 0.57, 0.68, 1.83, '#999d98')
     for (const d of [-1, 1]) pole(x, 3.98, z + 0.56 * d, 0.128, 7.96, 0.128, steel)
     for (let y = 1; y < 8; y++) box(x, y, z, 0.12, 0.08, 1.21, steel)
   }
   for (const d of [-1, 1]) {
-    for (const y of [6.82, 7.95]) box(-16.45, y, z + d * 0.56, 42.3, 0.117, 0.106, steel)
-    for (let i = 0; i < 32; i++)
-      box(-36.94 + 1.32 * i, 7.38, z + d * 0.56, 0.08, 1.75, 0.08, steel, 0, i % 2 ? 0.85 : -0.85)
+    const span = portalPostX + 37.6
+    for (const y of [6.82, 7.95])
+      box(portalPostX - span / 2, y, z + d * 0.56, span, 0.117, 0.106, steel)
+    for (let i = 0; i < 34; i++)
+      box(
+        -37.6 + (span / 34) * (i + 0.5),
+        7.38,
+        z + d * 0.56,
+        0.08,
+        1.75,
+        0.08,
+        steel,
+        0,
+        i % 2 ? 0.85 : -0.85,
+      )
   }
   for (const [x, sign, dir] of [
     [-31, 0, -1],
@@ -102,14 +114,14 @@ export function mainline(parent, m, { index: k, interchange, bridge }) {
     for (const x of [-36.76, -16.59, 3.71]) {
       box(x, 0.015, 0, 0.225, 0.052, bridge.span, '#686d68')
     }
-    for (const x of [-38.16, 5.55]) {
+    for (const x of [-38.16, portalPostX]) {
       box(x, 0.086, -6, 0.62, 0.19, 0.62, '#8e928c')
       box(x, 0.201, -6, 0.48, 0.065, 0.48, dark)
       for (const a of [-0.175, 0.175])
         for (const d of [-0.175, 0.175]) box(x + a, 0.254, d - 6, 0.048, 0.072, 0.048, light)
       lightPole(b, x, -6, 9.3, false, x < 0 ? 1 : -1)
     }
-    for (const x of [-37.6, -17, 4.7]) {
+    for (const x of [-37.6, -17, portalPostX]) {
       box(x, 0.048, 3, 0.68, 0.11, 2.1, '#686d68')
       for (const z of [2.44, 3.56]) box(x, 0.715, z, 0.393, 0.09, 0.392, dark)
     }

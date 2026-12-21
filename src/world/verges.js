@@ -172,7 +172,7 @@ export function verges(parent, m, { index: k, interchange, crossing, bridge }) {
   barrier(
     b,
     m,
-    6.5,
+    8.35,
     [
       [-28, -24, 3, 0],
       [-24, -16, 3, 1],
@@ -183,8 +183,9 @@ export function verges(parent, m, { index: k, interchange, crossing, bridge }) {
           ]
         : [
             [-16, -8, 4, 1.25],
-            [-8, 8, 7, 0],
-            [8, 16, 4, 1.25],
+            // Оставляем пролёт напротив опоры призматрона на z = 8.
+            [-8, 4, 7, 0],
+            [12, 16, 4, 1.25],
           ]),
       [16, 24, 3, 1],
       [24, 28, 3, 0],

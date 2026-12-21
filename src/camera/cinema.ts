@@ -124,8 +124,18 @@ export function cinemaProfile(views: Views) {
   for (const sign of [-1, 1]) {
     if (water) {
       for (const [z, y, x] of hull) points.push(new Vector3(sign * x, base + y, z))
+    } else if (id === 'bus') {
+      // Контур MAN в системе GLB. Ширина по зеркалам есть только у носа,
+      // задняя кромка крыши на полметра ближе к центру, чем передний свес.
+      for (const [z, x, low, high] of [
+        [-7.71, 1.65, 0.17, 3.13],
+        [-7, 1.33, 0, 3.9],
+        [7, 1.33, 0, 3.9],
+        [7.24, 1.14, 0.35, 3.68],
+      ])
+        for (const y of [low, high]) points.push(new Vector3(sign * x, y, z))
     } else {
-      const overhang = id === 'bus' ? 0.24 : id === 'poer' ? 0.19 : id === 'moto' ? 0.07 : 0
+      const overhang = id === 'poer' ? 0.19 : id === 'moto' ? 0.07 : 0
       for (const end of [-1, 1])
         for (const y of [0, dimensions.height])
           points.push(

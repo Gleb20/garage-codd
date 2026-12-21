@@ -5,6 +5,8 @@ export const halfBlock = block / 2
 export const lane = 46
 export const approach = 96
 export const laneWidth = 3.75
+// На мосту правая тумба помещается на плите до x = 8.
+export const portalPostX = 7.6
 export const laneLead = 53
 export const ground = { size: 960, y: -0.12, roadY: -0.006 } as const
 

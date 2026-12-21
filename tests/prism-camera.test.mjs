@@ -83,11 +83,15 @@ test('Пять машин · кнопка на скорости, ручной р
             s = road.s - camera.position.z
           assert.ok(Math.abs(s - site.s) > 1.1 || Math.abs(x - site.x) > 3.3 || y > 11.2, context())
           assert.ok(
-            s < 187.8 + shift || s > 244.2 + shift || Math.abs(x - 6.5) > 0.39 || y > 4.3,
+            s < 187.8 + shift || s > 244.2 + shift || Math.abs(x - 8.35) > 0.39 || y > 4.3,
             context(),
           )
           assert.ok(
-            Math.abs(s - shift - 213) > 1.2 || x > 5.3 || x < -38 || y < 5.7 || y > 8.8,
+            Math.abs(s - shift - 213) > 1.2 || x > 8.2 || x < -38 || y < 5.7 || y > 8.8,
+            context(),
+          )
+          assert.ok(
+            Math.abs(s - shift - 213) > 1.2 || Math.abs(x - 7.6) > 0.45 || y > 8.8,
             context(),
           )
           for (const z of [86, 130, 174])

@@ -62,15 +62,16 @@ for (const id of ['kamaz', 'bus']) {
   })
 }
 
-test('Подъём у борта MAN оставляет просвет под порталом и эстакадой', () => {
+test('Боковая орбита MAN проходит внутри правой опоры и под консолью', () => {
   const { length, height } = vehicleById.bus.dimensions
-  for (const crossing of [0, 216, 432]) {
+  for (const crossing of [0, 216, 432, 648, 864, 1080, 1296]) {
     for (const z of [-8, 0, 8]) {
       for (let s = -18; s <= 18; s++) {
         const road = roadState(crossing + z + s, false)
         const eye = new Vector3(14, 3.5, z)
         roadEye(eye, road, length, height)
-        assert.ok(eye.y <= 5.05 && eye.x <= 7.1)
+        assert.ok(eye.y <= 5.05 && eye.x + road.x <= 7)
+        if (s === 0 && z === 0) assert.ok(eye.x >= 10.5)
       }
     }
   }
@@ -96,6 +97,23 @@ function setup(t, id) {
   )
   return { camera, orbit, ctrl }
 }
+test('MAN · под порталом при ручном обороте нет сверхширокого бокового ракурса', (t) => {
+  const { camera, orbit, ctrl } = setup(t, 'bus')
+  const road = roadState(213, false)
+  ctrl.focus('drive', true)
+  ctrl.frame(0, road)
+  orbit.dispatchEvent({ type: 'start' })
+  for (let i = 0; i < 720; i++) {
+    orbit.rotateLeft(Math.PI / 360)
+    ctrl.frame(1 / 60, road)
+    assert.ok(camera.fov < 138, 'FOV ' + camera.fov)
+    const { x, y, z } = camera.position
+    const lateral = x + road.x
+    assert.ok(lateral < 7.08 && lateral > -16)
+    if (Math.abs(z) < 1) assert.ok(y < 5.85)
+    if (Math.abs(z) > 37) assert.ok(lateral <= 3.35)
+  }
+})
 for (const id of ['bus', 'kamaz']) {
   test(id + ' · портрет, первый и следующие шаги ручной орбиты сохраняют угол обзора', (t) => {
     const { camera, orbit, ctrl } = setup(t, id)

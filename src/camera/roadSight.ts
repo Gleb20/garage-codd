@@ -3,7 +3,7 @@ import { riverEye } from './boat.ts'
 import { bridge } from '../world/river.ts'
 import type { frameView } from './views.ts'
 import { branch, type roadState } from '../simulation/journey.ts'
-import { block } from '../world/ring.ts'
+import { block, portalPostX } from '../world/ring.ts'
 
 const { lerp, smoothstep } = MathUtils
 type Road = ReturnType<typeof roadState>
@@ -36,14 +36,23 @@ export function roadEye(eye: Vector3, road: Road, length: number, height: number
     // обочиной. Общий верхний план над опорами сохраняем.
     const overhead = smoothstep(eye.y, 8.5, 14)
     const x = eye.x + road.x
-    const safe = x > 0 ? limit(x, 3.35) : -limit(-x, 15.6)
+    const cruise = length > 7 && road.mode === 'drive' && road.station === null
+    const clearance = cruise ? Math.abs(road.s - Math.round(road.s / block) * block) : Infinity
+    // У пролётов продолжаем орбиту над отбойником до опоры и ниже щитов.
+    // Возвращаемся внутрь до консоли съезда (35 м) и фонарей (42 м).
+    const coach = cruise && length > 12
+    const reach = Math.hypot(eye.z, 0.5)
+    const wide = coach ? 1 - smoothstep(clearance + reach, 22, 34) : 0
+    const right = lerp(3.35, portalPostX - 0.6, wide)
+    const safe = x > 0 ? limit(x, right) : -limit(-x, 15.6)
     eye.x = lerp(safe - road.x, eye.x, overhead)
     eye.y = lerp(Math.max(eye.y, 1.15), eye.y, overhead)
-    if (length > 7 && road.mode === 'drive' && road.station === null) {
+    if (cruise) {
       // Добираем дистанцию до длинного борта высотой. Под эстакадой
       // или порталом оставляем запас до нижней кромки пролёта.
-      const clearance = Math.abs(road.s - Math.round(road.s / block) * block)
-      const gap = smoothstep(clearance - Math.hypot(eye.z, 3), 18, 53)
+      const gap = coach
+        ? smoothstep(clearance - reach, 18, 46)
+        : smoothstep(clearance - Math.hypot(eye.z, 3), 18, 53)
       const span = length * 1.1
       const d = span * span - eye.x * eye.x - eye.z * eye.z
       const rise2 = -limit(-d, 0, 0.19 * span * span)

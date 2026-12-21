@@ -14,7 +14,7 @@ const tangent = (fov) => Math.tan(MathUtils.degToRad(fov) / 2)
 const field = (fov, scale) => MathUtils.radToDeg(2 * Math.atan(tangent(fov) * scale))
 export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   const sight = roadSight(camera)
-  const startupRoad = roadState(0, false)
+  const startupRoad = roadState(47, false)
   const motion = matchMedia('(prefers-reduced-motion: reduce)')
   let sightBlend = 1,
     fitBlend = 1,
