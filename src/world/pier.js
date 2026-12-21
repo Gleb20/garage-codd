@@ -78,7 +78,7 @@ function finish(lampsPower, shadowFade) {
   return mat
 }
 
-export function pier(parent, lampsPower, shadowFade) {
+export function pier(parent, lampsPower, shadowFade, lamps) {
   const vertices = [],
     normals = [],
     colors = [],
@@ -177,6 +177,7 @@ export function pier(parent, lampsPower, shadowFade) {
     post(steel, x, y + 0.07, z, 0.16, 0.14)
     post(dark, x, y + 1.58, z, 0.06, 3.12)
     post(steel, x, y + 2.99, z, 0.18, 0.09)
+    lamps?.push(new T.Vector3(x, bridge.waterY + y + 3.16, z))
     post(0xfff1c1, x, y + 3.16, z, 0.145, 0.25, 3)
     post(dark, x, y + 3.31, z, 0.21, 0.055)
     post(steel, x, y + 3.36, z, 0.102, 0.049)

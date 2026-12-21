@@ -167,6 +167,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     return {
       roofs,
       template: bank?.template,
+      shore: bank?.shore,
       spans: paths,
       sector,
       part,
@@ -214,7 +215,10 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   }
   function updateLightMaps() {
     sections.forEach((v, i) => v.mark(v, sections.at(i - 1)))
-    if (lampsPower.value) m.lights.update(sections, -world.position.x)
+    if (lampsPower.value) {
+      m.lights.update(sections, -world.position.x)
+      if (wake) river.shore.update(-world.position.x, river.part.position.z)
+    }
   }
   let current = daylight(0)
   const white = new T.Color()
@@ -277,7 +281,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
     get night() {
       return current.phase === 1
     },
-    paintLight: { wet: light.wet, lampsPower, nearest: m.lights.nearest },
+    paintLight: { wet: light.wet, lampsPower, nearest: m.lights.nearest, shore: river.shore.lamps },
     tracks: m.tracks,
     lightCars: bed.lights.update,
     masks: sections.flatMap((v) => [v.shade, ...v.light, ...(v.park ? [v.park.shade] : [])]),

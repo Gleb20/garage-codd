@@ -15,6 +15,7 @@ function fixture() {
     dusk: { value: 0 },
     cloudCover: { value: 0 },
     nearest: lamps.nearest,
+    shore: { value: [] },
   }
   const shade = underpass(light, lamps.irradiance)
   function compile(name, node = '') {
@@ -82,7 +83,7 @@ test('У оптики, салона, шин, приборов Gelbert и нас�
   dispose()
 })
 
-test('Рама ловит узкий блик, обшивка у реки получает только свет неба без опор', (t) => {
+test('Рама ловит узкий блик, обшивка получает блики набережной без огней трассы', (t) => {
   const { light, compile, dispose } = fixture()
   t.after(dispose)
   const frame = compile('Satin powder')
@@ -93,6 +94,9 @@ test('Рама ловит узкий блик, обшивка у реки пол
   assert.equal(hull.uniforms.cloudCover, light.cloudCover)
   assert.equal(hull.uniforms.paintWet, light.wet)
   assert.equal(hull.uniforms.bodyLamps, undefined)
+  assert.equal(hull.uniforms.shoreLamps, light.shore)
+  assert.equal(hull.uniforms.shorePower, light.lampsPower)
+  assert.equal(frame.uniforms.shoreLamps, undefined)
   assert.doesNotMatch(hull.fragmentShader, /bodyLamps|paintLamps|paintPower/)
   // Одна область для капель, прямого и рассеянного света. Отсечена изнанка крыши.
   const mask =

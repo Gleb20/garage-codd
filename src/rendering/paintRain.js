@@ -59,10 +59,12 @@ export function beads() {
 
 // Координаты в метрах детали. Капли остаются на месте при поворотах
 // кузова и движении дверей, независимо от раскладки графики в атласе.
-export function paintRain(shader, { wet, lampsPower, nearest }, map, profile = 'rain') {
+export function paintRain(shader, { wet, lampsPower, nearest, shore }, map, profile = 'rain') {
   const hull = profile === 'hull'
   shader.uniforms.paintWet = wet
   if (hull) {
+    shader.uniforms.shoreLamps = shore
+    shader.uniforms.shorePower = lampsPower
     // У обшивки один ORM на UV0. Three уже прочитал его перед вычислением
     // шероховатости. Берём исходные R и B без двух повторных выборок.
     shader.fragmentShader = shader.fragmentShader
@@ -107,7 +109,7 @@ export function paintRain(shader, { wet, lampsPower, nearest }, map, profile = '
     `
     ${profile === 'satin' ? '#define SATIN_POWDER' : ''}
     uniform float paintWet;
-    ${hull ? '' : 'uniform float paintPower; uniform vec4 paintLamps[6];'}
+    ${hull ? 'uniform float shorePower; uniform vec4 shoreLamps[6];' : 'uniform float paintPower; uniform vec4 paintLamps[6];'}
     uniform sampler2D paintBeads;
     #ifndef USE_NORMALMAP_OBJECTSPACE
       uniform mat3 normalMatrix;
@@ -145,7 +147,7 @@ export function paintRain(shader, { wet, lampsPower, nearest }, map, profile = '
       .replace(
         '#include <opaque_fragment>',
         /* glsl */ `
-      if(film>0.${hull ? '' : ' || paintPower>0.'}) {
+      if(film>0.${hull ? ' || (shorePower>0. && gl_FrontFacing && dot(nonPerturbedNormal,viewMatrix[1].xyz)>-.42)' : ' || paintPower>0.'}) {
         vec3 toEye=(vec4(vViewPosition,0.)*viewMatrix).xyz;
         vec3 eye=normalize(toEye);
         vec3 panel=inverseTransformDirection(normal,viewMatrix);
@@ -160,7 +162,7 @@ export function paintRain(shader, { wet, lampsPower, nearest }, map, profile = '
           float edge=(.02+.36*rim)*smoothstep(-.18,.16,sky)+.044*horizon;
           outgoingLight=mix(outgoingLight,mix(daylight,night,skyMix),film*edge);
         }
-        ${hull ? '' : lampGloss}
+        ${hull ? shoreGloss : lampGloss}
       }
       #include <opaque_fragment>
       `,
@@ -208,5 +210,32 @@ const lampGloss = /* glsl */ `
           }
           float warm=paintPower*gloss;
           outgoingLight+=vec3(1.,.68,.37)*(warm/(1.+mix(2.15,.46,film)*warm));
+        }
+`
+
+// У реки светильники стоят по сторонам от судна. Растягиваем их образ по
+// вертикали обшивки. При просыхании остаётся только мягкий рассеянный свет.
+const shoreGloss = /* glsl */ `
+        if(shorePower>0.) {
+          vec3 point=cameraPosition-toEye;
+          float pool=0., glint=0.;
+          float moisture=max(film,.63*paintWet);
+          for(int i=0;i<6;i++) {
+            vec4 source=shoreLamps[i];
+            vec3 delta=source.xyz-point;
+            float d2=max(dot(delta,delta),.01);
+            vec3 l=delta*inversesqrt(d2);
+            float light=source.w*max(dot(l,panel),0.)*480./(175.+d2);
+            vec3 sum=l+eye;
+            vec3 h=sum*inversesqrt(max(.0001,dot(sum,sum)));
+            float across=panel.x*h.z-panel.z*h.x;
+            float spread=1.-saturate(dot(panel,h));
+            float width=mix(89.,1380.,moisture);
+            float spec=1./(1.+width*across*across+(8.+65.*pow4(panel.y))*spread);
+            glint+=light*spec*spec;
+            pool+=light;
+          }
+          float peak=glint*shorePower*(.052+moisture*(1.02+1.6*rim));
+          outgoingLight+=vec3(1.,.76,.49)*(diffuseColor.rgb*pool*shorePower*.034+peak/(1.+peak));
         }
 `

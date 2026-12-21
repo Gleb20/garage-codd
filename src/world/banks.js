@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { shoreLights } from './shore.js'
 import { pier } from './pier.js'
 import { bankWidth, bridge, promenade } from './river.ts'
 import { bankside, riverWalk } from './bankside.js'
@@ -12,18 +13,19 @@ export function banks(parent, _diff, m, light, maps) {
   const water = waterMaterial(maps)
   const material = quayMaterial(shade, light, water.uniforms)
   const r = ground.size / 2
-  bankside(parent, m, material)
+  const shore = shoreLights()
+  bankside(parent, m, material, shore.fixed)
   skyline(parent, material)
-  pier(parent, light.lampsPower, light.shadowFade)
+  pier(parent, light.lampsPower, light.shadowFade, shore.fixed)
 
   surface(parent, water, -r, promenade.start)
   const { start, length } = promenade
   const template = new T.Group()
   template.name = 'Продолжение русла'
-  riverWalk(template, m, material)
+  riverWalk(template, m, material, shore.repeat)
   residential(template, material, start, length)
   surface(template, water, start, start + length)
-  return { shade, uniforms: water.uniforms, template }
+  return { shade, uniforms: water.uniforms, template, shore }
 }
 
 // Общие буферы и материалы, одна группа у катера и по одной с каждой

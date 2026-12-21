@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // Groups of construction elements with the same material use a single draw.
-export function batches(parent, materials) {
+export function batches(parent, materials, lampPositions) {
   const groups = new Map(),
     tmp = new T.Object3D()
   function place(shape, mat, x, y, z, w, h, d, c, ry = 0, rz = 0, night, lamp) {
@@ -34,6 +34,8 @@ export function batches(parent, materials) {
         list.forEach(([matrix, col, night, lamp], i) => {
           mesh.setMatrixAt(i, matrix)
           mesh.setColorAt(i, col)
+          if (lamp && lampPositions)
+            lampPositions.push(new T.Vector3().setFromMatrixPosition(matrix))
           if (night) materials.lights.add(parent, mesh, i, matrix, col, night, lamp)
         })
         mesh.receiveShadow = m === materials.solid

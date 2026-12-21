@@ -158,7 +158,8 @@ export function underpass(
   const crossing = { value: new T.Vector3() },
     lightMap = { value: null }
   const hooks = materialHooks()
-  function apply(car) {
+  const unlit = { value: 0 }
+  function apply(car, afloat = false) {
     return hooks.apply((capture) => {
       car.traverse((o) => {
         const mat = o.material
@@ -181,7 +182,7 @@ export function underpass(
             dusk,
             lampsPower,
             shadowFade,
-            ...(!body && { street }),
+            ...(!body && { street: afloat ? unlit : street }),
             ...(exterior && { cloudCover }),
             ...(exterior && !hull && { bodyLamps: nearest }),
           })

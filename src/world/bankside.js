@@ -220,9 +220,9 @@ function lantern({ quad }, batch, x, z, level) {
   ring(5.45, 0.065, 5.63, 0.022, 0x82734c)
 }
 
-export function bankside(parent, m, material) {
+export function bankside(parent, m, material, lamps) {
   const mesh = masonry(parent, material, 'Набережные')
-  const batch = batches(parent, m)
+  const batch = batches(parent, m, lamps)
   const extent = ground.size / 2
   for (const d of [-1, 1]) {
     const runs = [
@@ -306,9 +306,9 @@ export function bankside(parent, m, material) {
 
 // Повторяем только жилую часть. Участок с настоящим спуском, пирсом,
 // опорами и вырезом в стене под МКАД остаётся единственным.
-export function riverWalk(parent, m, material) {
+export function riverWalk(parent, m, material, lamps) {
   const mesh = masonry(parent, material, 'Центральная набережная')
-  const batch = batches(parent, m)
+  const batch = batches(parent, m, lamps)
   const { start, length } = promenade
   for (const d of [-1, 1]) {
     for (let x = start; x < start + length; x += 4) {

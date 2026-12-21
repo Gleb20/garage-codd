@@ -42,10 +42,18 @@ test('Замкнуты обе кромки, общие сетки квартал
     solid: new MeshBasicMaterial(),
     lights,
   }
-  const { template } = banks(parent, null, m, {
+  const { template, shore } = banks(parent, null, m, {
     shadowFade: { value: 0 },
     lampsPower: { value: 0 },
   })
+  shore.update(berth.x, -berth.z)
+  const pier = shore.lamps.value.filter((p) => p.w > 0 && p.y < 0)
+  assert.equal(pier.length, 2)
+  for (const p of pier) {
+    assert.ok(Math.abs(Math.abs(p.x) - 6.65) < 1e-5)
+    assert.ok(Math.abs(p.z - 12.65 + berth.z) < 1e-5)
+  }
+  assert.equal(shore.repeat.length, 80)
   lights.finish()
   const scroll = waterfront(parent, template, lights)
   const tiles = parent.children.filter((c) => c.name === template.name)

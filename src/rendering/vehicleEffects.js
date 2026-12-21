@@ -239,7 +239,7 @@ export function mountVehicle(car, parent, road, mirror, shadow, lighting) {
     illuminate(road.light ?? daylight(0))
     undo.push(localDepth(group))
     if (definition.reflections) undo.push(mirror.apply(group, definition.reflections))
-    undo.push(road.apply(group))
+    undo.push(road.apply(group, afloat))
     if (lighting) undo.push(lighting.decorate(group))
     floor.root.visible = false
     parent.add(floor.root)
