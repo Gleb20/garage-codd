@@ -2,6 +2,11 @@ import * as T from 'three'
 import { intensity } from './shadow.js'
 import { halfBlock, block } from './ring.ts'
 
+// Полуоси пятна панели в метрах. Одна проекция служит и для карты
+// покрытия, и для плавного включения света на подъезжающей машине.
+const beamWidth = 6.8,
+  beamLength = 10.5
+
 // Вся подсветка опор одной группы — один проход по точкам. На дороге
 // остаются прежние экземпляры светильников с прежними габаритами.
 export function streetLights() {
@@ -36,7 +41,12 @@ export function streetLights() {
     if (!lamp) return
     if (!fixtures.has(parent)) fixtures.set(parent, [])
     const p = new T.Vector3().setFromMatrixPosition(matrix)
-    p.y -= 0.065
+    if (lamp === true) p.y -= 0.065
+    else {
+      // Точка ореола перед рассеивателем, с тыла её закрывает корпус.
+      p.addScaledVector(new T.Vector3().setFromMatrixColumn(matrix, 0).normalize(), 0.08)
+      p.beam = lamp
+    }
     fixtures.get(parent).push(p)
   }
   function finish() {
@@ -65,6 +75,7 @@ export function streetLights() {
   // Мягкая подсветка кузова от ближайших опор. Суммируем на CPU один
   // раз за кадр, учитывая выбранную обочину и стык двух соседних плит.
   const irradiance = { value: 0 }
+  const inspection = { value: 0 }
   // Семь расстояний для шести бликов. На границе отбора яркость
   // исчезает до замены последнего источника.
   const nearest = { value: Array.from({ length: 6 }, () => new T.Vector4()) }
@@ -72,12 +83,25 @@ export function streetLights() {
   function update(sections, x) {
     // Положение для лака нужно и сухой ночью. Днём update не вызывается.
     distances.fill(52 * 52)
-    let light = 0
+    let light = 0,
+      fill = 0
     function gather(group, dx, dz) {
       for (const p of fixtures.get(group) ?? []) {
-        const d2 = ((p.x + dx - x) ** 2 + (p.z + dz) ** 2) / (p.y * p.y)
-        if (d2 < 6.25) light += (1 - d2 / 6.25) ** 3
-        const r2 = d2 * p.y * p.y
+        let r2 = (p.x + dx - x) ** 2 + (p.z + dz) ** 2
+        let weight = 1
+        if (p.beam) {
+          const d2 = ((p.beam.x + dx - x) / beamWidth) ** 2 + ((p.beam.z + dz) / beamLength) ** 2
+          if (d2 >= 1) continue
+          // Приоритет внутри пучка. В шейдере остаются настоящие
+          // координаты панели, на МКАД она не вытесняет фонари.
+          const spot = (1 - d2) ** 2
+          fill += spot
+          weight = p.beam.power * spot
+          r2 /= 3.6 * spot
+        } else {
+          const d2 = r2 / (p.y * p.y)
+          if (d2 < 6.25) light += (1 - d2 / 6.25) ** 3
+        }
         if (r2 >= distances[6]) continue
         let i = 6
         while (i > 0 && r2 < distances[i - 1]) {
@@ -86,7 +110,7 @@ export function streetLights() {
           i--
         }
         distances[i] = r2
-        if (i < 6) nearest.value[i].set(p.x + dx - x, p.y, p.z + dz, 1)
+        if (i < 6) nearest.value[i].set(p.x + dx - x, p.y, p.z + dz, weight)
       }
     }
     for (const { part, straight, service, enabled, lot, park } of sections) {
@@ -100,9 +124,10 @@ export function streetLights() {
     for (const walk of walks)
       if (walk.visible && walk.parent.visible) gather(walk, walk.position.x, walk.parent.position.z)
     nearest.value.forEach((lamp, i) => {
-      lamp.w = Math.min(1, (distances[6] - distances[i]) / 100) / (1 + distances[i] / 460)
+      lamp.w *= Math.min(1, (distances[6] - distances[i]) / 100) / (1 + distances[i] / 460)
     })
-    irradiance.value = Math.min(1.6, light)
+    inspection.value = fill / 4
+    irradiance.value = Math.min(1.6, light + fill * 0.48)
   }
   function parkPools(group, { left, width }) {
     const canvas = document.createElement('canvas'),
@@ -151,16 +176,18 @@ export function streetLights() {
       group.traverse((part) => {
         if (group === tile.part && part !== group) return
         for (const p of fixtures.get(part) ?? []) {
-          const x = p.x + (part === group ? 0 : part.position.x) + 44
-          const z = p.z + dz + halfBlock
-          const rx = p.y * 1.65,
-            rz = p.y * 2.65
+          const target = p.beam ?? p
+          const x = target.x + (part === group ? 0 : part.position.x) + 44
+          const z = target.z + dz + halfBlock
+          const rx = p.beam ? beamWidth : p.y * 1.65,
+            rz = p.beam ? beamLength : p.y * 2.65
           for (let j = Math.max(0, Math.floor(z - rz)); j < Math.min(h, z + rz); j++) {
             for (let i = Math.max(0, Math.floor(x - rx)); i < Math.min(w, x + rx); i++) {
               const r2 = ((i + 0.5 - x) / rx) ** 2 + ((j + 0.5 - z) / rz) ** 2
               if (r2 >= 1) continue
               const k = 2 * (j * w + i) + channel
-              pixels[k] = Math.min(255, pixels[k] + 175 * (1 - r2) ** 3)
+              const strength = p.beam ? 51 * p.beam.power * (1 - r2) ** 2 : 175 * (1 - r2) ** 3
+              pixels[k] = Math.min(255, pixels[k] + strength)
             }
           }
         }
@@ -183,6 +210,7 @@ export function streetLights() {
     toggle,
     update,
     irradiance,
+    inspection,
     nearest,
     pools,
     parkPools,

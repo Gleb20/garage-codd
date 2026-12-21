@@ -21,6 +21,22 @@ export function batches(parent, materials, lampPositions) {
       place('box', materials.solid, x, y, z, w, h, d, c, ry, rz),
     lamp: (x, y, z, w, h, d, c, ry = 0) =>
       place('box', materials.solid, x, y, z, w, h, d, c, ry, 0, [24, 16, 8], true),
+    flood: (x, y, z, ry, rz, beam) =>
+      place(
+        'box',
+        materials.solid,
+        x,
+        y,
+        z,
+        0.035,
+        0.35,
+        1.13,
+        '#d7e1e3',
+        ry,
+        rz,
+        [27, 24, 21],
+        beam,
+      ),
     lit: (x, y, z, w, h, d, c, night) =>
       place('box', materials.solid, x, y, z, w, h, d, c, 0, 0, night),
     rail: (x, y, z, w, h, d, c, ry = 0) => place('box', materials.rail, x, y, z, w, h, d, c, ry),

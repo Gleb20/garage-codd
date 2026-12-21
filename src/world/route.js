@@ -119,7 +119,7 @@ export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam
   const dusk = { value: 0 }
   const cloudCover = { value: 0 }
   const sun = underpass(
-    { ...light, dusk, cloudCover, nearest: m.lights.nearest },
+    { ...light, dusk, cloudCover, nearest: m.lights.nearest, inspection: m.lights.inspection },
     m.lights.irradiance,
   )
   const billboard = prismatrons(projectors, owned)

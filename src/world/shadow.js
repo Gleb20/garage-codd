@@ -111,16 +111,27 @@ const bodyLight =
       float facing=max(dot(n,l),0.);
       pool+=lamp.w*facing*max(l.y,0.)*148./(36.+d2);
     }
-    irradiance+=lampsPower*vec3(1.,.76,.49)*pool*mix(.18,1.,openSky);
+    vec3 tint=vec3(1.,.76,.49);
+    if(inspection>0.) {
+      vec3 studio=vec3(1.76,1.81,1.93)+n.x*vec3(.46,.13,-.24);
+      tint=mix(tint,studio,inspection);
+      float edge=pow4(1.-saturate(dot(normal,normalize(vViewPosition))));
+      float back=max(0.,dot(n,vec3(-.72,.41,.56)));
+      radiance+=vec3(.48,.72,1.)*edge*back*pool*lampsPower*inspection;
+      pool+=inspection*(.12+.05*n.y);
+    }
+    irradiance+=lampsPower*tint*pool*mix(.18,1.,openSky);
   }
 `
 
-// Для салона, оптики и прочих материалов сохраняем прежний свет.
+// Мягкое заполнение на месте осмотра проявляет диски и содержимое отсеков.
 const detailLight = /* glsl */ `
   if(dusk>0.) {
     vec3 n = inverseTransformDirection(normal, viewMatrix);
     float overhead = .67 + .33*n.y;
-    irradiance += overhead * (dusk * vec3(.43,.50,.62) + lampsPower * street * vec3(.69,.50,.31));
+    vec3 tint=mix(vec3(.69,.50,.31), vec3(.87,.94,1.08), inspection);
+    irradiance += overhead * (dusk * vec3(.43,.50,.62) + lampsPower * street * tint);
+    radiance += vec3(.11,.14,.19)*overhead*lampsPower*inspection;
     iblIrradiance *= 1.+.65*dusk;
     radiance *= 1.+.45*dusk;
   }
@@ -153,7 +164,7 @@ function exteriorMask(shader, kind) {
 
 // Одна проекция в карту плиты для прямого света и тени пролёта.
 export function underpass(
-  { dusk, lampsPower, shadowFade, cloudCover, nearest } = {},
+  { dusk, lampsPower, shadowFade, cloudCover, nearest, inspection } = {},
   street = { value: 0 },
 ) {
   const crossing = { value: new T.Vector3() },
@@ -183,6 +194,7 @@ export function underpass(
             bridgeMap: lightMap,
             dusk,
             lampsPower,
+            inspection: afloat ? unlit : (inspection ?? unlit),
             shadowFade,
             ...(!body && { street: afloat ? unlit : street }),
             ...(exterior && { cloudCover }),
@@ -217,7 +229,7 @@ export function underpass(
           `
           shader.fragmentShader =
             (body ? '#define BODY_PRINT\n' : '') +
-            'uniform sampler2D bridgeMap;uniform vec3 crossing;uniform float dusk,lampsPower,shadowFade;\n' +
+            'uniform sampler2D bridgeMap;uniform vec3 crossing;uniform float dusk,lampsPower,shadowFade,inspection;\n' +
             (exterior ? 'uniform float cloudCover;\n' : '') +
             (exterior && !hull ? 'uniform vec4 bodyLamps[6];\n' : '') +
             (body ? '' : 'uniform float street;\n') +

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { batches } from './batches'
+import { batches } from './batches.js'
 
 // The six depots share the paving overlay and one small type atlas.
 // Local +Z is the entrance. The vehicle stays in the central 8 m aisle.
@@ -180,6 +180,47 @@ export function labels(parent, material, name = 'Depot_Signs') {
   return { panel, finish }
 }
 
+export function inspectionLights({ box, flood }) {
+  // Встречные пары на существующих опорах и над воротами. Локальная
+  // ось +X корпуса указывает в центр его пятна на асфальте.
+  function projector(wall, s) {
+    const mount = wall ? 14.52 : -11
+    const x = wall ? 13 : -10.15
+    const y = wall ? 5.93 : 5.6
+    const z = s * 8.34
+    // Рисующий свет со стороны фасада спереди, более холодный
+    // контровой по диагонали. Две оставшиеся панели заполняют тени.
+    const power = wall ? (s < 0 ? 2.25 : 1.36) : s > 0 ? 1.58 : 0.88
+    const beam = { x: 0, z: s * 2.85, power }
+    const angle = Math.atan2(z - beam.z, beam.x - x)
+    const tilt = Math.atan2(-y, Math.hypot(beam.x - x, beam.z - z))
+    const dx = Math.cos(tilt) * Math.cos(angle)
+    const dy = Math.sin(tilt)
+    const dz = -Math.cos(tilt) * Math.sin(angle)
+    box((mount + x) / 2, y, z, Math.abs(mount - x), 0.095, 0.13, metal)
+    box(x, y, z, 0.23, 0.45, 1.26, trim, angle, tilt)
+    flood(x + 0.12 * dx, y + 0.12 * dy, z + 0.12 * dz, angle, tilt, beam)
+    for (const sign of [-1, 1]) {
+      const gap = 0.2 * sign
+      box(
+        x + 0.14 * dx + gap * Math.sin(angle),
+        y + 0.14 * dy,
+        z + 0.14 * dz + gap * Math.cos(angle),
+        0.02,
+        0.36,
+        0.034,
+        metal,
+        angle,
+        tilt,
+      )
+    }
+  }
+  for (const s of [-1, 1]) {
+    projector(false, s)
+    projector(true, s)
+  }
+}
+
 export function parkingLot(parent, m, k) {
   if (!shared.has(m)) {
     const lines = texture(1024, 1792, paintFloor)
@@ -197,7 +238,9 @@ export function parkingLot(parent, m, k) {
   paint.position.set(0.5, -0.004, 0)
   paint.renderOrder = -1
   parent.add(paint)
-  const { box, roof, face, pole, end, lit, lamp: bulb } = batches(parent, m)
+  const parts = batches(parent, m)
+  const { box, roof, face, pole, end, lit, lamp: bulb } = parts
+  inspectionLights(parts)
   const { panel, finish } = labels(parent, signs)
   const dir = k % 2 ? -1 : 1
   const skin = ['#b6beba', '#9baab3', '#c8c4ba'][k % 3]
