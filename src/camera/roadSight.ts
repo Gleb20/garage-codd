@@ -3,6 +3,7 @@ import { riverEye } from './boat.ts'
 import { bridge } from '../world/river.ts'
 import type { frameView } from './views.ts'
 import { branch, type roadState } from '../simulation/journey.ts'
+import { block } from '../world/ring.ts'
 
 const { lerp, smoothstep } = MathUtils
 type Road = ReturnType<typeof roadState>
@@ -38,6 +39,20 @@ export function roadEye(eye: Vector3, road: Road, length: number, height: number
     const safe = x > 0 ? limit(x, 3.35) : -limit(-x, 15.6)
     eye.x = lerp(safe - road.x, eye.x, overhead)
     eye.y = lerp(Math.max(eye.y, 1.15), eye.y, overhead)
+    if (length > 7 && road.mode === 'drive' && road.station === null) {
+      // Добираем дистанцию до длинного борта высотой. Под эстакадой
+      // или порталом оставляем запас до нижней кромки пролёта.
+      const clearance = Math.abs(road.s - Math.round(road.s / block) * block)
+      const gap = smoothstep(clearance - Math.hypot(eye.z, 3), 18, 53)
+      const span = length * 1.1
+      const d = span * span - eye.x * eye.x - eye.z * eye.z
+      const rise2 = -limit(-d, 0, 0.19 * span * span)
+      const max = lerp(5.05, height + span, gap)
+      if (rise2 > 0) {
+        const lift = Math.sqrt(Math.max(0, eye.y - height / 2) ** 2 + rise2)
+        eye.y = Math.max(eye.y, limit(lift + Math.min(eye.y, height / 2), max, 1))
+      }
+    }
   }
   if (r > 82 && r < 142) {
     // Консоль над въездом начинается в 5,44 м над асфальтом.
@@ -161,5 +176,8 @@ export function roadSight(camera: PerspectiveCamera) {
     view.azimuth = orbit.theta
     view.elevation = Math.PI / 2 - orbit.phi
   }
-  return { apply, applyRiver, restore, release, intro }
+  function radius(target: Vector3) {
+    return (fov ? nominal : camera.position).distanceTo(target)
+  }
+  return { apply, applyRiver, restore, release, intro, radius }
 }

@@ -36,6 +36,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     approachingPier = false,
     lastRoad,
     manual = false,
+    orbitFit,
     held = false,
     idle = 0,
     joining,
@@ -97,6 +98,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
     ctrl.update()
   }
   function focus(name, instant = false, seconds) {
+    orbitFit = undefined
     const fromGesture = manual || held || !!joining
     // После жеста начинаем с видимой орбиты, уже ограниченной ограждениями.
     // Повторная коррекция поверх ручного зума даёт скачок на первом кадре.
@@ -357,6 +359,24 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   ctrl.zoomSpeed = 0.8
   const stop = () => {
     if (exchanging || !ctrl.enabled) return
+    if (
+      !manual &&
+      !flight &&
+      !cycle &&
+      !afloat &&
+      length > 7 &&
+      lastRoad?.mode === 'drive' &&
+      (current === 'drive' || current === 'return')
+    ) {
+      const first = profile.frame(camera, lastRoad.yaw)
+      orbitFit = {
+        radius: sight.radius(ctrl.target),
+        angle: Math.atan2(camera.position.x, camera.position.z),
+        scale: tangent(camera.fov) / first.tan,
+        offset: shiftX - first.shiftX,
+        zoom: 1,
+      }
+    }
     held = true
     manual = current === 'drive' || current === 'return'
     joining = undefined
@@ -368,6 +388,16 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
   }
   function end() {
     held = false
+  }
+  // При ручном вращении заново вписываем оба свеса после ограничения
+  // обочиной. Храним увеличение отдельно от автоматической поправки кадра.
+  function manualField(road) {
+    const fit = profile.frame(camera, road.yaw)
+    const angle = Math.atan2(camera.position.x, camera.position.z)
+    const blend = MathUtils.smootherstep(Math.abs(wrap(angle - orbitFit.angle)), 0, 0.3)
+    const scale = MathUtils.lerp(orbitFit.scale, 1, blend)
+    lens = (fit.tan * scale * orbitFit.zoom) / tangent(camera.fov)
+    shiftX = fit.shiftX + orbitFit.offset * (1 - blend)
   }
   ctrl.addEventListener('start', stop)
   ctrl.addEventListener('end', end)
@@ -480,6 +510,7 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
         shiftX,
       }
       manual = false
+      orbitFit = undefined
       follow = true
     }
     const start = joining
@@ -689,7 +720,14 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
           camera.view.offsetY / size.height,
         )
       } else if (!seated) ctrl.update()
+      if (manual && orbitFit && driving) {
+        const offset = camera.position.sub(ctrl.target)
+        const ratio = offset.length() / orbitFit.radius
+        orbitFit.zoom = MathUtils.clamp(orbitFit.zoom * ratio, 0.1, 1.65)
+        offset.setLength(orbitFit.radius).add(ctrl.target)
+      }
       constrain(road)
+      if (manual && orbitFit && driving) manualField(road)
       if (shot) {
         const { t, yaw, start } = shot
         const frame = shot.destination ?? profile.frame(camera, yaw)

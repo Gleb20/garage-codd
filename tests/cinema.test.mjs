@@ -228,6 +228,47 @@ test('Уменьшение движения отключает автомати�
   }
 })
 
+test('MAN и КамАЗ · ручная орбита держит оба свеса и сохраняет зум', async (t) => {
+  for (const id of ['bus', 'kamaz']) {
+    const model = vehicleById[id]
+    const [, car] = await geometry(model)
+    const hull = new ConvexHull().setFromObject(car.root)
+    const pts = [...new Set(hull.faces.map((f) => f.edge.head().point))]
+    for (const [w, h] of [
+      [390, 844],
+      [1366, 820],
+    ]) {
+      for (const second of [0, 6, 41]) {
+        const { frame, input, camera, orbit } = setup(t, model, w, h)
+        frame(second)
+        const before = camera.fov
+        input(0, 1, false)
+        near(camera.fov, before)
+        const matrix = new Matrix4(),
+          point = new Vector3()
+        for (let i = 0; i < 360; i++) {
+          orbit.rotateLeft(((second === 6 ? -1 : 1) * Math.PI) / 180)
+          frame(1 / 60)
+          matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+          for (const p of pts) {
+            point.copy(p).applyMatrix4(matrix)
+            assert.ok(
+              Math.max(Math.abs(point.x), Math.abs(point.y)) < 1 && point.z < 1,
+              [id, w, second, i, point.x, point.y].join('/'),
+            )
+          }
+          assert.ok(camera.fov < (w < h ? 128 : 78), [id, w, second, i, camera.fov].join('/'))
+        }
+        near(camera.fov, before, 1e-4)
+        const size = camera.fov
+        orbit.dollyIn(0.8)
+        frame(0)
+        assert.ok(camera.fov < size)
+      }
+    }
+  }
+})
+
 test('MAN · подхват у обочины и из крупного плана сохраняет направление и плавный угол обзора', (t) => {
   for (const [phase, turn, zoom] of [
     [16, 0, 0.82],

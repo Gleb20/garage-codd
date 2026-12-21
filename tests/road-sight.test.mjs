@@ -62,6 +62,20 @@ for (const id of ['kamaz', 'bus']) {
   })
 }
 
+test('Подъём у борта MAN оставляет просвет под порталом и эстакадой', () => {
+  const { length, height } = vehicleById.bus.dimensions
+  for (const crossing of [0, 216, 432]) {
+    for (const z of [-8, 0, 8]) {
+      for (let s = -18; s <= 18; s++) {
+        const road = roadState(crossing + z + s, false)
+        const eye = new Vector3(14, 3.5, z)
+        roadEye(eye, road, length, height)
+        assert.ok(eye.y <= 5.05 && eye.x <= 7.1)
+      }
+    }
+  }
+})
+
 function setup(t, id) {
   const prev = globalThis.matchMedia
   globalThis.matchMedia = () => ({ matches: false })
