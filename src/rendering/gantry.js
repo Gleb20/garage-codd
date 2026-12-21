@@ -1,4 +1,12 @@
-import { Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three'
+import {
+  FramebufferTexture,
+  MathUtils,
+  Mesh,
+  PlaneGeometry,
+  ShaderMaterial,
+  Vector3,
+  Vector4,
+} from 'three'
 
 // Проход вплотную к стальной стойке портала. В координатах экрана
 // ширина не зависит от объектива, поворота телефона и сдвига кадра.
@@ -69,18 +77,96 @@ export function gantry(scene, camera) {
   post.layers.set(layer)
   camera.layers.enable(layer)
   scene.add(post)
-  function frame(offset, sample) {
-    post.visible = offset !== undefined && Math.abs(offset * speed) < 1 + tilt + halfWidth
+  const handover = matchShot(scene, camera, layer)
+  function frame(offset, sample, exchange) {
+    handover.frame(exchange ? offset : undefined)
+    post.visible =
+      !exchange && offset !== undefined && Math.abs(offset * speed) < 1 + tilt + halfWidth
     if (!post.visible) return
     post.matrix.setPosition(offset * speed, 0, 0)
     post.matrixWorldNeedsUpdate = true
     lighting.set(sample.dusk, sample.gold, sample.cover)
   }
   function dispose() {
+    handover.dispose()
     post.removeFromParent()
     if (!wasEnabled) camera.layers.disable(layer)
     post.geometry.dispose()
     material.dispose()
+  }
+  return { frame, dispose }
+}
+
+// Два плана совпадают по позе героя. При переносе окружения смешиваем
+// готовые цвета в течение 180 мс. Берём их с основного экрана в том же
+// кадре, до его очистки браузером. Рендер мира и чтение на CPU не нужны.
+function matchShot(scene, camera, layer) {
+  const area = new Vector4()
+  const last = { value: null }
+  const fade = { value: 0 }
+  const material = new ShaderMaterial({
+    transparent: true,
+    toneMapped: false,
+    depthWrite: false,
+    depthTest: false,
+    uniforms: { last, fade },
+    vertexShader: `
+      varying vec2 st;
+      uniform float fade;
+      void main(){
+        st=uv;
+        gl_Position=vec4(position.xy * step(.0001,fade),0.,1.);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 st;
+      uniform float fade;
+      uniform sampler2D last;
+      void main(){gl_FragColor=vec4(texture2D(last,st).rgb,fade);}
+    `,
+  })
+  const screen = new Mesh(new PlaneGeometry(2, 2), material)
+  screen.name = 'Смена фона'
+  screen.visible = false
+  screen.layers.set(layer)
+  screen.frustumCulled = false
+  screen.raycast = () => {}
+  screen.renderOrder = 1001
+  scene.add(screen)
+  function release() {
+    last.value?.dispose()
+    last.value = null
+    screen.visible = false
+  }
+  let capture = false
+  screen.onBeforeRender = (gl, _, view) => {
+    if (view !== camera || gl.getRenderTarget()) return
+    gl.getCurrentViewport(area)
+    const image = last.value?.image
+    if (image && (image.width !== area.z || image.height !== area.w)) {
+      release()
+      fade.value = 0
+    }
+    if (capture) {
+      screen.visible = true
+      last.value ??= new FramebufferTexture(area.z, area.w)
+      gl.copyFramebufferToTexture(last.value)
+    }
+  }
+  function frame(offset) {
+    if (offset === undefined || offset < -0.09 || offset >= 0.18) {
+      if (screen.visible) release()
+      return
+    }
+    capture = offset < 0
+    fade.value = capture ? 0 : 1 - MathUtils.smoothstep(offset, 0, 0.18)
+    screen.visible = capture || !!last.value
+  }
+  function dispose() {
+    release()
+    screen.removeFromParent()
+    material.dispose()
+    screen.geometry.dispose()
   }
   return { frame, dispose }
 }

@@ -15,7 +15,7 @@ const emergence = 3.36
 
 export function bridgeFlight(land: Vehicle, start: number) {
   const lead = 1.04
-  // Плиту и обе обочины подаём за проходящей опорой. Сохраняем
+  // Плиту и обе обочины подаём во время наплыва. Сохраняем
   // фазу дорожного пунктира. Пробег, колёса и логический s не меняются.
   const shift = Math.round((entryS - start - 4.26 * cruise) / 12) * 12
   const entry = (entryS - start - shift) / cruise

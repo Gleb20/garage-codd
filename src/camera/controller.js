@@ -464,7 +464,9 @@ export function cameraRig(ctrl, camera, size, cameras, dimensions) {
       }
     }
     if (!road || cycle || afloat || seated || (leavingCabin && flight)) return
-    if (sightBlend) sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend)
+    const passing = exchanging && road.mode === 'drive' && road.station === null ? fitBlend : 0
+    if (sightBlend || passing)
+      sight.apply(ctrl.target, road, length, vehicleHeight, sightBlend, passing)
     if ((current === 'merge' && (flight || tracking)) || (current === 'lift' && exchanging))
       fitRoad(road.yaw, fitBlend)
   }

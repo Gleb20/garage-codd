@@ -539,11 +539,14 @@ export default function Studio({
     const { environment, updateLight } = state.current
     const daylightMoving = environment.light.phase !== Number(environment.target.night)
     const changed = updateLight(dt)
-    state.current.portal.frame(sim.cutOffset, environment.sample)
+    state.current.portal.frame(sim.cutOffset, environment.sample, sim.mode === 'swap')
     if (roadScene.light.headlights || changed) roadScene.lightCars(fleet.vehicles)
     mirror.update(
       sim.road.mode === 'park' && !environment.moving,
-      (movie && (!environment.moving || dt > 0.15)) ||
+      // При обмене на стоянке флаг park не меняется, но точка съёмки
+      // куба переезжает с велоплощадки или пирса к прожекторам.
+      (previous !== sim.current && sim.road.mode === 'park') ||
+        (movie && (!environment.moving || dt > 0.15)) ||
         ((daylightMoving || ctrl.reducedMotion) && changed && !environment.moving),
       reflective(fleet.vehicles),
       changed && !daylightMoving,

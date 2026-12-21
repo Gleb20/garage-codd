@@ -72,7 +72,7 @@ test('Время, путь, скорость и лента пены до пир�
   }
 })
 
-test('Сопровождение с носа. В закрытом кадре нет лучей на фон до и после постановки пирса или моста', async () => {
+test('Пирс подаётся в закрытом кадре, мост — за камерой без наезда на палубу', async () => {
   const [, boat] = await geometry(kater)
   const ray = new Raycaster()
   let closest = Infinity,
@@ -89,12 +89,16 @@ test('Сопровождение с носа. В закрытом кадре н�
       const before = trip.pose
       trip.step(1 / 60)
       const now = trip.pose
-      if (!camera.view) continue
       car.root.updateMatrixWorld(true)
       const crossed = now.offset !== before.offset
-      const masked = camera.view({ width: 320, height: 844 }).shift === 0
+      const masked = camera.view?.({ width: 320, height: 844 }).shift === 0
+      if (!dock) {
+        assert.equal(camera.name, 'bow')
+        assert.equal(camera.view, undefined)
+      }
       if (crossed) {
-        assert.ok(last && masked)
+        if (dock) assert.ok(last && masked)
+        else assert.ok(trip.bridgeOffset >= 0 && trip.bridgeOffset < 1 / 60)
         assert.ok((dock ? berth.from : bridge.minX) - now.x > 18)
         const { geometry, position } = car.wake.mesh
         const worldX = (i) => geometry.attributes.position.getX(i) + position.x
@@ -104,6 +108,7 @@ test('Сопровождение с носа. В закрытом кадре н�
         assert.ok(car.wake.sternIndices >= 185)
         seen = true
       }
+      if (!camera.view) continue
       for (const [width, height] of [
         [320, 844],
         [390, 844],
@@ -142,7 +147,7 @@ test('Сопровождение с носа. В закрытом кадре н�
     assert.ok(seen)
   }
   console.log({ closest, bank, covered })
-  assert.ok(bank > 1.5 && covered === 4 * 4 * 81)
+  assert.ok(bank > 1.5 && covered === 2 * 4 * 81)
 })
 
 test('Отмена до и после переноса, повторный запрос, пауза и уменьшение движения', () => {

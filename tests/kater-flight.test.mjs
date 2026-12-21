@@ -53,7 +53,7 @@ function rig(width, boat) {
     const { s, x } = sim.origin ?? sim.road
     return new Vector3(x, 0, relativeZ(bridge.s, s)).add(camera.position)
   }
-  return { sim, camera, frame, reach, eye, style: orbit.domElement.style }
+  return { sim, cars, camera, frame, reach, eye, style: orbit.domElement.style }
 }
 
 function check(width, from, id, time) {
@@ -298,7 +298,7 @@ test('Выбор транспорта во время отхода. Сначал
         assert.ok(front && !staged && now.speed === 5.5 && before.heading === 0)
         staged = true
       }
-      if (staged && camera.position.x < -10 && camera.position.y < 0) {
+      if (staged && camera.position.y > 10) {
         const origin = sim.origin ?? sim.road
         const deck = new Vector3(bridge.minX - origin.x, bridge.y, origin.s - bridge.s).project(
           camera,
@@ -309,5 +309,69 @@ test('Выбор транспорта во время отхода. Сначал
     assert.ok(front && staged && span, JSON.stringify({ id, front, staged, span }))
     assert.equal(sim.current, id)
     assert.equal(sim.mode, 'drive')
+  }
+})
+
+test('Обмен на мосту · катер доходит до устоя одновременно с въездом машины', (t) => {
+  normalMotion(t)
+  for (const width of [320, 390, 1366]) {
+    const { frame, reach, camera, sim, cars } = rig(width)
+    reach(target('kater'))
+    let cut = false,
+      overlap = 0
+    for (let i = 1; i < 660 && sim.current === 'kater'; i++) {
+      const before = sim.boat
+      frame(target('poer'))
+      if (!sim.boat) break
+      if (before.offset !== sim.boat.offset) {
+        assert.ok(!cut && i / 60 < 3)
+        assert.ok(camera.position.x > 12 && camera.position.x + sim.boat.x < bridge.minX)
+        assert.ok(camera.getWorldDirection(new Vector3()).x < -0.98)
+        cut = true
+      }
+      if (!cut || Math.abs(sim.boat.x - bridge.minX) > 2) continue
+      const origin = sim.origin ?? sim.road
+      const car = cars.poer.root
+      if (!car.visible || Math.abs(origin.s - car.position.z - bridge.s) > bridge.span / 2) continue
+      const visible = (root) => {
+        const p = root.position
+          .clone()
+          .add(new Vector3(0, 1, 0))
+          .project(camera)
+        return Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.94 && Math.abs(p.z) < 1
+      }
+      if (visible(car) && visible(cars.kater.root)) overlap++
+    }
+    assert.ok(cut && overlap >= 6, JSON.stringify({ width, cut, overlap }))
+    assert.equal(sim.current, 'poer')
+  }
+})
+
+test('Катер ↔ велосипед · один пролёт параллельно дороге, пересечение МКАД только над рекой', (t) => {
+  normalMotion(t)
+  for (const [from, to] of [
+    ['kater', 'velo'],
+    ['velo', 'kater'],
+  ]) {
+    const { frame, reach, camera, sim, eye } = rig(390)
+    reach(target(from))
+    let parallel = 0,
+      transverse = false
+    let previous
+    for (let i = 0; i < 870 && sim.current !== to; i++) {
+      frame(target(to))
+      const p = eye()
+      if (previous && Math.abs(p.z - previous.z) > 1 && Math.abs(p.x - previous.x) < 1e-4)
+        parallel++
+      if (p.y > 20 && p.x >= -38 && p.x < 4) {
+        assert.ok(Math.abs((sim.origin ?? sim.road).s - bridge.s) < 8)
+        transverse = true
+        if (from === 'kater') assert.ok(sim.boat.x < bridge.minX)
+      }
+      previous = p
+    }
+    assert.ok(parallel > 60 && transverse, JSON.stringify({ from, parallel, transverse }))
+    assert.equal(sim.current, to)
+    if (to === 'kater') assert.ok(sim.boat.x < bridge.minX && camera.position.y < 5)
   }
 })

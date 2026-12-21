@@ -136,11 +136,26 @@ export function roadSight(camera: PerspectiveCamera) {
     }
     camera.lookAt(target)
   }
-  function apply(target: Vector3, road: Road, length: number, height: number, mix: number) {
+  function apply(
+    target: Vector3,
+    road: Road,
+    length: number,
+    height: number,
+    mix: number,
+    passing = 0,
+  ) {
     anchor.copy(target)
     nominal.copy(camera.position)
     roadEye(adjusted.copy(nominal), road, length, height)
     adjusted.lerp(nominal, 1 - mix)
+    if (passing) {
+      // Пока меняется крупность пары, mix ещё не равен единице.
+      // Ограничиваем боковой вынос на всей дуге, включая её середину.
+      const x = nominal.x + road.x
+      const safe = x > 0 ? limit(x, 3.35) : -limit(-x, 15.6)
+      const weight = passing * (1 - smoothstep(adjusted.y, 12.5, 15))
+      adjusted.x = lerp(adjusted.x, safe - road.x, weight)
+    }
     if (adjusted.distanceToSquared(nominal) < 1e-8) return
     fov = camera.fov
     camera.fov = field(target, road, length, height, fov)

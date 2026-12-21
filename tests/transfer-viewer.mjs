@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { serve } from './bench/server.mjs'
+import { bridgeCut } from '../src/camera/mooring.ts'
 
 const dir = process.env.GARAGE_QA_DIR || '.cache/qa/transfer'
 mkdirSync(dir, { recursive: true })
@@ -21,6 +22,7 @@ try {
     ['poer', 'poer', 1366, false],
     ['bus', 'velo', 320, false],
     ['bus', 'kater', 390, true],
+    ['kater', 'poer', 390, false],
   ]) {
     const page = await browser.newPage({ viewport: { width, height: width < 500 ? 844 : 820 } })
     page.on('pageerror', (e) => errors.push(String(e)))
@@ -34,14 +36,29 @@ try {
       await page.locator('button[data-car=' + id + ']').click()
       await page.waitForFunction((id) => !!inspectPoer.vehicles[id], id)
     } else await page.locator('[data-id=trip]').click()
-    const samples = await page.evaluate(checkCut, { id, park: source === id })
+    const samples = await page.evaluate(checkCut, {
+      id,
+      park: source === id,
+      boat: source === 'kater',
+      bridgeCut,
+    })
     for (const { time, image, ...result } of samples) {
       writeFileSync(
-        dir + '/' + id + '-' + time + '.jpg',
+        dir + '/' + source + '-' + id + '-' + time + '.jpg',
         Buffer.from(image.split(',')[1], 'base64'),
       )
       console.log(id, time, result)
-      assert.equal(result.speed, 80)
+      assert.equal(result.speed, source === 'kater' ? 20 : 80)
+      if (source !== id) {
+        assert.ok(!result.post)
+        if (time === 0) assert.ok(result.delta < 1)
+        if (time === 44 || time === 120) {
+          assert.ok(result.mix > 0 && result.mix < 1)
+          assert.equal(result.calls, 1)
+        }
+        if (time === 220) assert.ok(result.clean)
+        continue
+      }
       if (Math.abs(time) === 220) continue
       assert.equal(result.calls, 1)
       if (Math.abs(time) < 50) {
@@ -58,11 +75,12 @@ try {
   server.close()
 }
 
-// Сравниваем всю площадь основного кадра с той же опорой на белом.
-// Дополнительную текстуру не создаём, читаем буфер сразу после отрисовки.
-function checkCut({ id, park }) {
+// На стоянке сравниваем опору с ней же на белом. В обмене проверяем
+// совпадение полного кадра на стыке и освобождение временной текстуры.
+function checkCut({ id, park, boat, bridgeCut }) {
   const { gl, scene, camera, sim, advance } = inspectPoer
   const post = scene.getObjectByName('Опора портала')
+  const screen = scene.getObjectByName('Смена фона')
   const gpu = gl.getContext()
   const { drawingBufferWidth: w, drawingBufferHeight: h } = gpu
   const req = { id, park, name: park ? 'home' : 'drive' }
@@ -75,20 +93,50 @@ function checkCut({ id, park }) {
   advance(0, req, {})
   let elapsed = 0,
     moved = 0
-  const cut = id === 'kater' ? 2.33 : 1.12
+  const cut = boat ? bridgeCut : id === 'kater' ? 2.33 : 1.12
+  let base
   const samples = []
   for (const time of [-220, -120, -44, 0, 44, 120, 220]) {
     const target = cut + time / 1000
     const dt = target - elapsed
-    const s = () => (sim.origin ?? sim.road).s
+    const s = () => (boat ? sim.road.x : (sim.origin ?? sim.road).s)
     const before = s()
     advance(dt, req, {})
-    if (Math.abs(s() - before - (dt * 80) / 3.6) > 1) moved++
-    if (moved !== Number(time >= 0)) throw Error('Перенос фона вне стыка')
+    if (Math.abs(s() - before - dt * (boat ? 5.5 : 80 / 3.6)) > 1) moved++
+    if (moved !== Number(time >= 0))
+      throw Error('Перенос фона вне стыка ' + [id, time, s(), sim.cutOffset])
     elapsed = target
     const original = pixels()
     const image = gl.domElement.toDataURL('image/jpeg', 0.94)
     const speed = +document.getElementById('speed').textContent
+    if (!park) {
+      const uniforms = screen.material.uniforms
+      let delta, calls
+      if (time === -44) base = original
+      if (time === 0) {
+        let sum = 0
+        for (let i = 0; i < original.length; i++) sum += Math.abs(original[i] - base[i])
+        delta = sum / original.length
+      }
+      if (time > 0 && screen.visible) {
+        const cost = gl.info.render.calls
+        screen.visible = false
+        gl.render(scene, camera)
+        calls = cost - gl.info.render.calls
+        screen.visible = true
+      }
+      samples.push({
+        time,
+        image,
+        speed,
+        delta,
+        calls,
+        mix: uniforms.fade.value,
+        post: post.visible,
+        clean: !screen.visible && !uniforms.last.value,
+      })
+      continue
+    }
     if (Math.abs(time) === 220) {
       if (post.visible) throw Error('Опора осталась в кадре')
       samples.push({ time, image, speed })

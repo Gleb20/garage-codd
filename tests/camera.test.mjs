@@ -122,6 +122,28 @@ const drive = { id: 'poer', park: false, name: 'drive' }
 const stop = { ...drive, park: true, name: 'home' }
 const loadCars = async () => Object.fromEntries(await Promise.all(fleet.map(geometry)))
 
+test('Poer → MAN · весь подлёт остаётся между рядами фонарей', async (t) => {
+  setMotion(t)
+  const cars = await loadCars()
+  for (const [w, h] of [
+    [320, 844],
+    [390, 844],
+    [1366, 820],
+  ]) {
+    for (const start of [46.63, 47, 47.37]) {
+      const { camera, step, sim } = setup(cars, w, h)
+      sim.road.s = start
+      step(drive, 0)
+      for (let i = 0; i < 160; i++) {
+        step({ ...drive, id: 'bus' })
+        const x = camera.position.x + sim.road.x
+        assert.ok(x > -16 && x < 3.5, JSON.stringify({ w, start, i, x }))
+      }
+      assert.equal(sim.current, 'bus')
+    }
+  }
+})
+
 test('Смена ждёт манёвра, монтажа и закрытия, стоянка и режим движения сохраняются', async (t) => {
   setMotion(t)
   const cars = await loadCars()

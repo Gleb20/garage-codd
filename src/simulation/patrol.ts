@@ -313,7 +313,8 @@ export function straightPatrol(parked: boolean, startX: number) {
   // продолжает движение вместе с кормой, история точек не пересобирается.
   function stage(dock: boolean) {
     const p = read()
-    origin = dock ? approach.at(0).x : bridge.minX - 49
+    // После показа носа до входа под настил остаётся 3,85 с.
+    origin = dock ? approach.at(0).x : bridge.minX - 3.85 * cruise
     offset += p.x - origin
     distance = p.distance
     elapsed = 0

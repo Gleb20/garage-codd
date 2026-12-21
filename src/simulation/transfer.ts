@@ -46,7 +46,7 @@ export function transfer(
     const instant = camera.reducedMotion
     time = instant ? end : Math.min(end, time + dt)
     if (ramp && !instant && !exitStarted && time >= revealAt) {
-      // За опорой подаём постоянную станцию. Привязка не входит в ход колёс.
+      // Во время наплыва подаём постоянную станцию. Привязка не входит в ход колёс.
       highway.s = cycleStation.s - approach - laneLead
       motion.begin(longBody)
       exitStarted = true

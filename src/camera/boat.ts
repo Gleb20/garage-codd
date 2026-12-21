@@ -17,7 +17,7 @@ export function boatView(
   opening?: { top: number; bottom: number },
   x = 0,
 ) {
-  if (name === 'bow' || name === 'span') return trackingView(size, name === 'bow')
+  if (name === 'bow') return trackingView(size)
   const view = frameView(name, views, size, 1, 0, opening)
   const interior = inCabin(name)
   const limit = interior ? (name === 'helm' ? 1.04 : 1.13) : name === 'drive' ? 14.8 : 15

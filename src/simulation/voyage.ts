@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from 'three'
-import { bowShot, closed, reveal, tracking } from '../camera/mooring.ts'
+import { bowShot, bridgeCut, bridgeLead, closed, reveal, tracking } from '../camera/mooring.ts'
 import { berth, bridge } from '../world/river.ts'
 import { roadState } from './journey.ts'
 import { patrol, straightPatrol } from './patrol.ts'
@@ -29,7 +29,7 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0, 
     if (camera.reducedMotion) camera.focus('drive', true)
     else {
       // Продолжаем с реально показанного ракурса, в том числе при отмене.
-      camera.focus(shot === 'bridge' ? 'span' : staged ? 'home' : 'drive', false, 2.35)
+      camera.focus(staged ? 'home' : 'drive', false, 2.35)
     }
     shot = undefined
   }
@@ -64,13 +64,20 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0, 
     } else {
       if (!shot && pose.target && pose.phase === 'channel') startShot('pier')
       if (shot && dt > 0) {
-        if (shot === 'pier' && !pose.target && !staged) {
+        if (shot === 'bridge') {
+          time += dt
+          if (!staged && time >= bridgeCut) {
+            pose = trip.stage(false)
+            staged = true
+          }
+          if (time >= bridgeLead) shot = undefined
+        } else if (!pose.target && !staged) {
           time -= dt
           if (time <= tracking) finish()
         } else if (time < closed) time = Math.min(closed, time + dt)
         else if (!staged) {
           // По целому закрытому кадру до и после смены нуля.
-          pose = trip.stage(shot === 'pier')
+          pose = trip.stage(true)
           staged = true
         } else {
           time += dt
@@ -106,7 +113,7 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0, 
     const level = camera.reducedMotion ? bridge.waterY : y
     car.root.position.y += level
     wake?.underway(pose, level, car.root.rotation)
-    if (shot && time >= tracking) camera.flyover?.((size) => bowShot(size, car, time))
+    if (shot === 'pier' && time >= tracking) camera.flyover?.((size) => bowShot(size, car, time))
     return distance - before
   }
   step(0)
@@ -117,7 +124,10 @@ export function voyage(car: Vehicle, camera: Camera, parked = false, start = 0, 
     target,
     bridgeShot() {
       startShot('bridge')
-      return reveal + 2.63
+      return bridgeLead
+    },
+    get bridgeOffset() {
+      return shot === 'bridge' ? time - bridgeCut : undefined
     },
     get pose() {
       return pose

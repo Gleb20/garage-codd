@@ -4,15 +4,15 @@ import type { Vehicle } from '../vehicles/types.ts'
 
 // Сопровождение с носа. Камера уже опередила судно, смотрит строго
 // против хода. До и после раскрытия границы кадра совпадают с обычной орбитой.
-export function trackingView({ width, height }: { width: number; height: number }, ahead: boolean) {
-  const radius = ahead ? 13 : 14.6
-  const elevation = ahead ? 0.11 : 0.17
-  const target = new Vector3(0, bridge.waterY + (ahead ? 1.58 : 2.24), ahead ? 0.15 : 0)
+export function trackingView({ width, height }: { width: number; height: number }) {
+  const radius = 13
+  const elevation = 0.11
+  const target = new Vector3(0, bridge.waterY + 1.58, 0.15)
   const fov = MathUtils.radToDeg(2 * Math.atan(Math.max(0.29, (0.176 * height) / width)))
   return {
     radius,
     elevation,
-    azimuth: ahead ? Math.PI / 2 : -Math.PI / 2 - 0.105,
+    azimuth: Math.PI / 2,
     target,
     fov,
     offset: 0.045,
@@ -20,12 +20,16 @@ export function trackingView({ width, height }: { width: number; height: number 
 }
 
 export const tracking = 2.45
+// При пересадке достаточно вывести мост за спину камеры и дать
+// закончиться смещению фона. Наезд на палубу нужен только у пирса.
+export const bridgeCut = tracking + 0.18
+export const bridgeLead = bridgeCut + 0.24
 export const closed = tracking + 1.35
 const open = closed + 0.12
 export const reveal = open + 1.25
 
 export function bowShot(size: { width: number; height: number }, boat: Vehicle, time: number) {
-  const view = trackingView(size, true)
+  const view = trackingView(size)
   view.azimuth = boat.root.rotation.y + Math.PI
   view.target.applyAxisAngle(new Vector3(0, 1, 0), view.azimuth - Math.PI / 2)
   const eye = new Vector3()
