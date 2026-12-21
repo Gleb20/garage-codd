@@ -69,7 +69,12 @@ async function checkNight(on) {
         root.traverse((m) => {
           if (m.name.startsWith('Running_')) lamps.push(m)
         })
-        return lamps.length === 4 && lamps.every((m) => m.visible === (!authored || !on))
+        return (
+          lamps.length === 4 &&
+          lamps.every(
+            (m) => m.visible === (m.name.startsWith('Running_front_') || !authored || !on),
+          )
+        )
       })
     )
   }, on)

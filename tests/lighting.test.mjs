@@ -72,7 +72,7 @@ test('Габариты и фары не меняют указатели, обе 
     blink.indicate('right')
     for (const on of [false, 0.4, true, 0.2, false]) {
       lights.setNight(on)
-      assert.equal(count('Running_'), id === 'poer' && on === true ? 0 : 4)
+      assert.equal(count('Running_'), id === 'poer' && on === true ? 2 : 4)
       for (const end of ['front', 'rear']) {
         const lamp = root.getObjectByName('Running_' + end + '_left')
         const { rear, power } = lamp.material.uniforms
@@ -81,7 +81,7 @@ test('Габариты и фары не меняют указатели, обе 
           assert.ok(power.value > 0.8)
           assert.ok(lamp.scale.y < layout[end].height)
         }
-        if (on === true && id !== 'poer') {
+        if (on === true && (id !== 'poer' || end === 'front')) {
           assert.equal(power.value, 1)
           assert.equal(lamp.scale.y, layout[end].height)
         }
@@ -165,5 +165,40 @@ test('Янтарная пара следует за указателями на 
     assert.equal(axis.z, 0)
     update({})
     assert.equal(axis.z, 0)
+  }
+})
+
+test('Ближний свет привязан к проекторам и задаёт разнос пятен, повторители синхронны', async () => {
+  const { mountVehicle } = await import('../src/rendering/vehicleEffects.js')
+  const { daylight } = await import('../src/simulation/conditions.ts')
+  const hooks = { apply: () => () => {} }
+  for (const definition of fleet.filter((v) => v.route === 'road')) {
+    const [, model] = await geometry(definition)
+    const car = mountVehicle({ ...model, mount: undefined }, new Group(), hooks, hooks)
+    const { id, lowBeam } = definition
+    const { update, uniforms } = pavementLights()
+    car.root.visible = true
+    update({ [id]: car })
+    assert.equal(uniforms.spread.value.x, (lowBeam.right[0] - lowBeam.left[0]) / 2)
+    for (const phase of [0, 0.6, 1, 0]) {
+      const light = daylight(phase)
+      car.illuminate(light)
+      for (const mode of ['left', 'right', null]) {
+        car.indicate(mode)
+        for (const side of ['left', 'right']) {
+          const lens = (role) => car.root.getObjectByName(role + '_front_' + side)
+          assert.deepEqual(lens('LowBeam').position.toArray(), lowBeam[side])
+          assert.equal(lens('LowBeam').visible, light.headlights > 0)
+          assert.equal(lens('Running').visible, true)
+          assert.equal(lens('Indicator').visible, side === mode)
+          assert.equal(!!lens('Repeater'), id !== 'moto')
+          if (lens('Repeater')) assert.equal(lens('Repeater').visible, side === mode)
+          assert.equal(!!lens('Fog'), id !== 'moskvich')
+          if (id === 'moskvich')
+            assert.ok(lens('Running').position.y > lens('LowBeam').position.y + 0.2)
+        }
+      }
+    }
+    car.dispose()
   }
 })

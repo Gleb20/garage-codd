@@ -43,7 +43,9 @@ for (const [id, [name, removed, windowName, lampName, blades, order]] of Object.
     assert.ok(wipers, 'Должен быть один подвижный комплект')
     assert.equal(faces(group) - faces(wipers), original - removed)
     const lights = root.children.filter((o) => o.name.startsWith('Fog_'))
-    assert.equal(lights.length, 2)
+    const beams = root.children.filter((o) => o.name.startsWith('LowBeam_'))
+    assert.equal(beams.length, 2)
+    assert.equal(lights.length, id === 'moskvich' ? 0 : 2)
     assert.ok(faces(group) + lights.reduce((sum, o) => sum + faces(o), 0) <= 80000)
     assert.equal(
       root.children.some((o) => o.isLight),
@@ -52,7 +54,7 @@ for (const [id, [name, removed, windowName, lampName, blades, order]] of Object.
     const ray = new Raycaster(new Vector3(), new Vector3(0, 0, 1))
     const lens = group.getObjectByName(lampName)
     lens.material.side = DoubleSide
-    for (const light of lights) {
+    for (const light of id === 'moskvich' ? beams : lights) {
       ray.ray.origin.copy(light.position)
       const hit = ray.intersectObject(lens)[0]
       assert.ok(hit && hit.distance < 0.011, 'Центр на линзе нижней секции')
@@ -60,11 +62,15 @@ for (const [id, [name, removed, windowName, lampName, blades, order]] of Object.
     for (const phase of [0, 0.595, 1, 0.595, 0]) {
       const sample = daylight(phase)
       car.illuminate(sample)
+      for (const light of beams) {
+        assert.equal(light.visible, sample.headlights > 0)
+        assert.equal(light.material.uniforms.power.value, sample.headlights)
+      }
       for (const light of lights) {
         assert.equal(light.visible, phase !== 1)
         assert.equal(light.material.uniforms.power.value, 1 - sample.headlights)
       }
-      assert.equal(root.getObjectByName('Running_front_left').visible, id !== 'poer' || phase !== 1)
+      assert.ok(root.getObjectByName('Running_front_left').visible)
       if (id === 'poer') assert.equal(group.getObjectByName('HeadlightsOn').visible, phase !== 0)
     }
     const p = wipers.geometry.attributes.position
@@ -124,14 +130,15 @@ for (const [id, [name, removed, windowName, lampName, blades, order]] of Object.
       source.geometry,
       wipers.geometry,
       wipers.material,
-      lights[0].geometry,
-      lights[0].material,
+      beams[0].geometry,
+      beams[0].material,
+      ...lights.slice(0, 1).flatMap((light) => [light.geometry, light.material]),
     ])
       resource.addEventListener('dispose', () => disposed++)
     car.dispose()
-    assert.equal(disposed, 5)
+    assert.equal(disposed, 5 + lights.length)
     assert.equal(source.geometry, initial)
     assert.equal(faces(group), original)
-    for (const mesh of [wipers, ...lights]) assert.equal(mesh.parent, null)
+    for (const mesh of [wipers, ...lights, ...beams]) assert.equal(mesh.parent, null)
   })
 }

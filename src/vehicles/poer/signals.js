@@ -18,6 +18,11 @@ export function signals(scene) {
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, 128, 128)
   const map = new T.CanvasTexture(c)
+  // В исходном клипе единая белая накладка одновременно зажигает
+  // дальний, ближний и ПТФ. Сохраняем клип для штатных задних огней.
+  const combined = scene.getObjectByName('HeadlightsOn_1')
+  const visible = combined.visible
+  combined.visible = false
   const groups = []
   const material = (color, opacity) =>
     new T.SpriteMaterial({
@@ -30,7 +35,6 @@ export function signals(scene) {
       toneMapped: false,
     })
   const yellow = material('#ff9a19', 0.95),
-    white = material('#bddfff', 0.53),
     red = material('#ff1810', 0.38)
   function add(name, pos, mat, sx, sy = sx) {
     const light = new T.Sprite(mat)
@@ -41,8 +45,6 @@ export function signals(scene) {
     groups.push(light)
   }
   for (const side of [-1, 1]) {
-    add('HeadlightsOn', [0.04 + side * 0.61, 1.04, -2.445], white, 0.68, 0.44)
-    add('HeadlightsOn', [0.04 + side * 0.71, 0.67, -2.563], white, 0.48, 0.246)
     add('HeadlightsOn', [0.04 + side * 0.742, 1.059, 2.489], red, 0.41, 0.59)
   }
   for (let i = 0; i < 3; i++) {
@@ -68,7 +70,7 @@ export function signals(scene) {
   }
   return () => {
     groups.forEach((o) => o.removeFromParent())
-    white.dispose()
+    combined.visible = visible
     yellow.dispose()
     red.dispose()
     map.dispose()

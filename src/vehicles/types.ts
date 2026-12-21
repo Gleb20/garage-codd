@@ -61,6 +61,9 @@ export interface VehicleDefinition {
   chassis: Chassis
   indicators?: LampLayout
   runningLights?: LampLayout
+  lowBeam?: LampPair
+  repeaters?: LampPair
+  fog?: LampPair
   views: Views
   actionFor?: (part: Object3D, hit?: import('three').Vector3) => string | undefined
   highlight?: (part: Object3D, action: string) => boolean

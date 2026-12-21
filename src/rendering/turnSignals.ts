@@ -4,43 +4,46 @@ import type { Indicator, LampLayout } from '../vehicles/types.ts'
 // Светящаяся зона и ореол на плоскости рассеивателя. Кузов перекрывает
 // дальнюю пару за счёт обычной проверки глубины. Источники света не нужны.
 export function turnSignals(root: Group, anchors: LampLayout) {
-  return lenses(root, anchors, true)
+  return lenses(root, anchors, 'Indicator')
 }
 
-export function runningLights(root: Group, anchors: LampLayout, separateHeadlights = false) {
-  const lamps = lenses(root, anchors, false)
+export function runningLights(root: Group, anchors: LampLayout, separateTail = false) {
+  const lamps = lenses(root, anchors, 'Running')
   return {
     setNight(on: boolean | number) {
-      // Днём светится узкая секция. У Poer при закате её заменяет клип из GLB.
       const night = Number(on)
-      const fill = separateHeadlights ? 0 : night
-      const power = separateHeadlights ? 0.94 * (1 - night) : 0.94 + 0.06 * night
-      lamps.indicate(power ? 'both' : null, power)
+      // У Poer штатный задний контур плавно заменяет дневную секцию.
+      lamps.indicate('both', 0.94 + 0.06 * night)
       for (const { lamp, end } of lamps.lenses) {
         const { width, height } = anchors[end]
-        lamp.scale.set(width * (0.78 + 0.22 * fill), height * (0.53 + 0.47 * fill), 1)
+        if (separateTail && end === 'rear') {
+          lamp.visible = night < 1
+          lamp.material.uniforms.power.value = 0.94 * (1 - night)
+        }
+        const base = end === 'front' ? 0.94 : 0.7
+        lamp.scale.set(width * (0.94 + 0.06 * night), height * (base * (1 - night) + night), 1)
       }
     },
     dispose: lamps.dispose,
   }
 }
 
-export function fogLights(root: Group, front: LampLayout['front']) {
-  const lamps = lenses(root, { front }, false)
-  return {
-    setNight(headlights: number) {
-      lamps.indicate(headlights < 1 ? 'both' : null, 1 - headlights)
-    },
-    dispose: lamps.dispose,
-  }
+// Пары без задних секций. Повторитель не участвует в расчёте
+// двух пятен на асфальте, но включается синхронно с ними.
+export function frontPair(
+  root: Group,
+  front: LampLayout['front'],
+  role: 'LowBeam' | 'Fog' | 'Repeater',
+) {
+  return lenses(root, { front }, role)
 }
 
 function lenses(
   root: Group,
   anchors: LampLayout | { front: LampLayout['front']; rear?: never },
-  blink: boolean,
+  role: 'Indicator' | 'Running' | 'LowBeam' | 'Fog' | 'Repeater',
 ) {
-  const fog = !anchors.rear
+  const blink = role === 'Indicator' || role === 'Repeater'
   const geometry = new PlaneGeometry(3, 5)
   const material = new ShaderMaterial({
     transparent: true,
@@ -55,7 +58,11 @@ function lenses(
     uniforms: {
       power: { value: 1 },
       rear: { value: 0 },
-      roundLens: { value: Number(fog && anchors.front.height > anchors.front.width * 0.8) },
+      roundLens: {
+        value: Number(
+          !blink && !anchors.rear && anchors.front.height >= anchors.front.width * 0.74,
+        ),
+      },
     },
     fragmentShader: `
       uniform float rear,power,roundLens;
@@ -77,16 +84,20 @@ function lenses(
         #include <colorspace_fragment>
       }`,
   })
-  const tail = blink || fog ? material : material.clone()
+  const tail = blink || !anchors.rear ? material : material.clone()
   if (tail !== material) tail.uniforms.rear.value = 1
-  const lamps: { lamp: Mesh; side: Indicator; end: keyof LampLayout }[] = []
+  const lamps: {
+    lamp: Mesh<PlaneGeometry, ShaderMaterial>
+    side: Indicator
+    end: keyof LampLayout
+  }[] = []
   for (const end of ['front', 'rear'] as const) {
     const pair = anchors[end]
     if (!pair) continue
     for (const side of ['left', 'right'] as const) {
       const lamp = new Mesh(geometry, end === 'rear' ? tail : material)
       const yaw = end === 'front' ? Math.PI - pair.outward : pair.outward
-      lamp.name = (blink ? 'Indicator_' : fog ? 'Fog_' : 'Running_') + end + '_' + side
+      lamp.name = role + '_' + end + '_' + side
       lamp.position.fromArray(pair[side])
       lamp.rotation.set(-pair.tilt, side === 'right' ? yaw : -yaw, 0, 'YXZ')
       lamp.scale.set(pair.width, pair.height, 1)

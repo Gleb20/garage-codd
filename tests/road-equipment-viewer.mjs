@@ -39,7 +39,7 @@ try {
           return {
             id: v.definition.id,
             revision: wipers[0].geometry.attributes.position.version,
-            fog: v.root.getObjectByName('Fog_front_left').visible,
+            fog: v.root.getObjectByName('Fog_front_left')?.visible ?? false,
           }
         })
     })
@@ -64,7 +64,7 @@ try {
       start.map((v) => v.id),
       [current, id],
     )
-    assert.ok(start.every((v) => v.fog))
+    assert.ok(start.every((v) => v.fog === (v.id !== 'moskvich')))
     await advance(id, park, 0.6)
     const mid = await snapshot()
     assert.ok(mid.every((v, i) => v.revision > start[i].revision))

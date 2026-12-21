@@ -249,7 +249,11 @@ export function pavementLights() {
       if (!root.visible || route === 'cycle' || route === 'water') continue
       const yaw = root.rotation.y
       beams[count].set(Math.cos(yaw), Math.sin(yaw), root.position.z, length * 0.5)
-      uniforms.spread.value.setComponent(count, width * 0.32)
+      const pair = cars[id].definition?.lowBeam
+      uniforms.spread.value.setComponent(
+        count,
+        pair ? (pair.right[0] - pair.left[0]) / 2 : width * 0.32,
+      )
       uniforms.lateral.value.setComponent(count, root.position.x)
       const signals = cars[id].signalLamps
       if (uniforms.headlights.value && signals) {

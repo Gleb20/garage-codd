@@ -34,6 +34,22 @@ export const moto = {
   route: 'road',
   dimensions: { length: 2.3085, width: 1.047, height: 1.598 },
   chassis: { wheelbase: 1.531, pivots: ['WheelSpin_FX', 'WheelSpin_RX'] },
+  lowBeam: {
+    left: [-0.101, 1.013, -0.67],
+    right: [0.101, 1.013, -0.67],
+    width: 0.064,
+    height: 0.04,
+    outward: 0.29,
+    tilt: 0.06,
+  },
+  fog: {
+    left: [-0.223, 0.721, -0.576],
+    right: [0.223, 0.721, -0.576],
+    width: 0.052,
+    height: 0.052,
+    outward: 0.03,
+    tilt: 0,
+  },
   indicators: {
     front: {
       left: [-0.33, 1.043, -0.402],
@@ -54,12 +70,12 @@ export const moto = {
   },
   runningLights: {
     front: {
-      left: [-0.101, 1.013, -0.67],
-      right: [0.101, 1.013, -0.67],
-      width: 0.072,
-      height: 0.044,
-      outward: 0.29,
-      tilt: 0.06,
+      left: [-0.053, 1.045, -0.708],
+      right: [0.053, 1.045, -0.708],
+      width: 0.093,
+      height: 0.017,
+      outward: 0.024,
+      tilt: 0,
     },
     rear: {
       left: [-0.037, 0.995, 1.095],

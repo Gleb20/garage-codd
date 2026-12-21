@@ -2,7 +2,7 @@ import { roadEquipment } from './roadEquipment.ts'
 import { daylight } from '../simulation/conditions.ts'
 import { bindHotspots } from './hotspots.ts'
 import { createCrew } from '../crew/crew.ts'
-import { turnSignals, runningLights } from './turnSignals.ts'
+import { turnSignals, runningLights, frontPair } from './turnSignals.ts'
 import * as T from 'three'
 
 // Одной ортографической картой охватываем обе машины при передаче камеры.
@@ -147,7 +147,12 @@ export function mountVehicle(car, parent, road, mirror, lighting) {
     const running =
       definition.runningLights && runningLights(movingFrame, definition.runningLights, !!headlamps)
     if (running) undo.push(running.dispose)
-    const equipment = roadEquipment(movingFrame, group, definition.id)
+    const dipped = definition.lowBeam && frontPair(movingFrame, definition.lowBeam, 'LowBeam')
+    const fog = definition.fog && frontPair(movingFrame, definition.fog, 'Fog')
+    const repeaters =
+      definition.repeaters && frontPair(movingFrame, definition.repeaters, 'Repeater')
+    for (const pair of [dipped, fog, repeaters]) if (pair) undo.push(pair.dispose)
+    const equipment = roadEquipment(group, definition.id)
     if (equipment) undo.push(equipment.dispose)
     const seat = definition.seats.driver
     const wheel = group.getObjectByName('SteeringWheel')
@@ -190,7 +195,8 @@ export function mountVehicle(car, parent, road, mirror, lighting) {
     })
     function illuminate({ headlights, instruments, dusk, cover = 0 }) {
       running?.setNight(headlights)
-      equipment?.setNight(headlights)
+      dipped?.indicate(headlights > 0 ? 'both' : null, headlights)
+      fog?.indicate(headlights < 1 ? 'both' : null, 1 - headlights)
       car.setNight?.(headlights, instruments)
       for (const [m, power] of panels) m.emissiveIntensity = power * (0.52 + 0.48 * instruments)
       for (const [m, opacity] of halos) m.opacity = opacity * headlights
@@ -215,7 +221,12 @@ export function mountVehicle(car, parent, road, mirror, lighting) {
       shadowRadius: shadowRadius(car),
       project: bindHotspots(group, definition.points),
       wipe: equipment?.wipe,
-      indicate: lamps?.indicate,
+      indicate:
+        lamps &&
+        ((side) => {
+          lamps.indicate(side)
+          repeaters?.indicate(side)
+        }),
       signalLamps: lamps?.lenses,
       illuminate,
       showCrew:

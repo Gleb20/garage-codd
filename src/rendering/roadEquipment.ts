@@ -1,7 +1,5 @@
 import { BufferAttribute, BufferGeometry, type Group, type Mesh } from 'three'
-import { fogLights } from './turnSignals.ts'
 import { mountWipers, type Windshield } from './wipers.ts'
-import type { LampLayout } from '../vehicles/types.ts'
 
 type Equipment = {
   // Полуоткрытые интервалы треугольников в индексном буфере примитива GLB.
@@ -9,7 +7,6 @@ type Equipment = {
   triangles: number
   remove: [number, number][]
   glass: Windshield
-  fog: LampLayout['front']
 }
 
 // Профили измерены в системе кузова. h — расстояние вверх вдоль наклона,
@@ -35,14 +32,6 @@ const cars: Record<string, Equipment> = {
         { pivot: -0.135, reach: 0.57, rise: 0.125, length: 0.422, sweep: 72 },
       ],
     },
-    fog: {
-      left: [-0.742, 0.638, -2.321],
-      right: [0.742, 0.638, -2.321],
-      width: 0.156,
-      height: 0.044,
-      outward: 0.778,
-      tilt: -0.06,
-    },
   },
   moskvich: {
     source: 'Shell_16',
@@ -59,15 +48,6 @@ const cars: Record<string, Equipment> = {
         { pivot: -0.54, reach: 0.425, rise: 0.115, length: 0.572, sweep: 83 },
         { pivot: -0.09, reach: 0.478, rise: 0.12, length: 0.398, sweep: 74 },
       ],
-    },
-    // Круглый проектор нижнего блока, рядом с прямоугольной секцией габарита.
-    fog: {
-      left: [-0.656, 0.603, -2.046],
-      right: [0.656, 0.603, -2.046],
-      width: 0.059,
-      height: 0.059,
-      outward: 0.51,
-      tilt: 0,
     },
   },
   kamaz: {
@@ -101,14 +81,6 @@ const cars: Record<string, Equipment> = {
         offset: -0.03,
       })),
     },
-    fog: {
-      left: [-0.937, 0.717, -3.636],
-      right: [0.857, 0.717, -3.636],
-      width: 0.133,
-      height: 0.066,
-      outward: 0.102,
-      tilt: 0,
-    },
   },
   bus: {
     source: 'Shell_6',
@@ -127,18 +99,10 @@ const cars: Record<string, Equipment> = {
         { pivot: 0.96, reach: -0.8, rise: 0.332, length: 1.04, sweep: 71 },
       ],
     },
-    fog: {
-      left: [-1.051, 0.335, -7.047],
-      right: [1.051, 0.335, -7.047],
-      width: 0.074,
-      height: 0.071,
-      outward: 0.388,
-      tilt: -0.25,
-    },
   },
 }
 
-export function roadEquipment(root: Group, model: Group, id: string) {
+export function roadEquipment(model: Group, id: string) {
   const spec = cars[id]
   if (!spec) return
   const source = model.getObjectByName(spec.source) as Mesh | undefined
@@ -163,12 +127,9 @@ export function roadEquipment(root: Group, model: Group, id: string) {
   body.setIndex(new BufferAttribute(keep.subarray(0, offset + index.count - cursor), 1))
   source.geometry = body
   const wipers = mountWipers(model, spec.glass)
-  const fog = fogLights(root, spec.fog)
   return {
     wipe: wipers.frame,
-    setNight: fog.setNight,
     dispose() {
-      fog.dispose()
       wipers.dispose()
       source.geometry = original
       body.dispose()

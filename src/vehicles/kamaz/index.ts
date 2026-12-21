@@ -33,6 +33,30 @@ export const kamaz = {
     wheelbase: 4.18,
     pivots: fourWheels,
   },
+  lowBeam: {
+    left: [-0.983, 0.998, -3.636],
+    right: [0.903, 0.998, -3.636],
+    width: 0.104,
+    height: 0.094,
+    outward: 0.046,
+    tilt: 0,
+  },
+  repeaters: {
+    left: [-1.28, 1.35, -2.365],
+    right: [1.2, 1.35, -2.365],
+    width: 0.116,
+    height: 0.048,
+    outward: 1.571,
+    tilt: 0,
+  },
+  fog: {
+    left: [-0.937, 0.717, -3.636],
+    right: [0.857, 0.717, -3.636],
+    width: 0.133,
+    height: 0.066,
+    outward: 0.102,
+    tilt: 0,
+  },
   indicators: {
     front: {
       left: [-1.058, 1.008, -3.62908],
@@ -53,11 +77,11 @@ export const kamaz = {
   },
   runningLights: {
     front: {
-      left: [-0.878, 0.972, -3.64508],
-      right: [0.798, 0.972, -3.64508],
-      width: 0.184,
-      height: 0.119,
-      outward: 0.08,
+      left: [-0.926, 0.899, -3.636],
+      right: [0.846, 0.899, -3.636],
+      width: 0.237,
+      height: 0.03,
+      outward: 0.046,
       tilt: 0,
     },
     rear: {
