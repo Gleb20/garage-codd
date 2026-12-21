@@ -70,7 +70,7 @@ async function run(mobile) {
   // Сначала отказываем карте. После успеха Chrome может взять её из памяти без запроса.
   // Во второй попытке удерживаем GLB до получения карты и проверяем движение Poer.
   const release = Promise.withResolvers()
-  await page.route('**/kater.glb', async (r) => {
+  await page.route(/\/kater\.glb(?:\?|$)/, async (r) => {
     if (++models !== 2) return r.continue()
     await release.promise
     await r.fulfill({ status: 503, body: 'retry' })

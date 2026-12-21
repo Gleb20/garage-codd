@@ -68,7 +68,11 @@ async function scenario({ velo, water }) {
   if (
     performance
       .getEntriesByType('resource')
-      .some((e) => e.name.endsWith('.glb') && !e.name.endsWith('/Poer.glb'))
+      .some(
+        (e) =>
+          new URL(e.name).pathname.endsWith('.glb') &&
+          !new URL(e.name).pathname.endsWith('/Poer.glb'),
+      )
   )
     throw Error('Unexpected request before selection')
   const route = water
@@ -138,7 +142,7 @@ async function scenario({ velo, water }) {
     handovers,
     models: performance
       .getEntriesByType('resource')
-      .filter((e) => e.name.endsWith('.glb'))
+      .filter((e) => new URL(e.name).pathname.endsWith('.glb'))
       .map(({ name, startTime, responseEnd, transferSize, decodedBodySize }) => ({
         path: new URL(name).pathname,
         startTime,

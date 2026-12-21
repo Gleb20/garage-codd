@@ -244,7 +244,7 @@ async function run(mobile) {
     resume = resolve
   })
   await page.route(
-    '**/moskvich.glb',
+    /\/moskvich\.glb(?:\?|$)/,
     async (route) => {
       await pause
       await route.continue()

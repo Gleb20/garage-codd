@@ -47,7 +47,7 @@ const step = (page, dt) =>
 async function start(page, id, slow = false) {
   if (slow)
     await page.route(
-      '**/*.glb',
+      /\.glb(?:\?|$)/,
       async (route) => {
         await page.waitForTimeout(1400)
         await route.continue()

@@ -214,7 +214,7 @@ export function observe() {
       bits,
       modelRequests: performance
         .getEntriesByType('resource')
-        .filter((e) => e.name.endsWith('.glb'))
+        .filter((e) => new URL(e.name).pathname.endsWith('.glb'))
         .map((e) => [new URL(e.name).pathname, e.startTime, e.responseEnd, e.transferSize]),
       gpu: debug && c.getParameter(debug.UNMASKED_RENDERER_WEBGL),
       buffer: [c.drawingBufferWidth, c.drawingBufferHeight],

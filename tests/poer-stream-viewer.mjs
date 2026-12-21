@@ -25,7 +25,7 @@ try {
   const requests = [],
     errors = []
   page.on('request', (r) => {
-    const key = r.url().slice(url.length)
+    const key = r.url().slice(url.length).split('?')[0]
     if (r.url().startsWith(url) && /\.(glb|png)$/.test(key)) requests.push(key)
   })
   page.on('pageerror', (e) => errors.push(e.message))
@@ -42,8 +42,9 @@ try {
     assert.deepEqual(requests, [drivePoer])
     const bytes = await page.evaluate(
       () =>
-        performance.getEntriesByType('resource').find((e) => e.name.endsWith('Poer.glb'))
-          .decodedBodySize,
+        performance
+          .getEntriesByType('resource')
+          .find((e) => new URL(e.name).pathname.endsWith('/Poer.glb')).decodedBodySize,
     )
     assert.equal(bytes, statSync('dist/' + drivePoer).size)
     await page.evaluate((names) => {
@@ -175,7 +176,7 @@ try {
     }
   })
   const held = Promise.withResolvers()
-  await page.route('**/bus.glb', async (route) => {
+  await page.route(/\/bus\.glb(?:\?|$)/, async (route) => {
     await held.promise
     await route.continue()
   })
@@ -227,7 +228,7 @@ try {
     // Отменяем выбор другой машины до монтажа, повторно запрашиваем только недостающее.
     const gate = Promise.withResolvers()
     await page.route(
-      '**/bus.glb',
+      /\/bus\.glb(?:\?|$)/,
       async (r) => {
         await gate.promise
         await r.continue()

@@ -10,6 +10,8 @@ import { Vector3 } from 'three'
 import { drivePoer } from '../src/vehicles/poer/maps.ts'
 import { vehicleById } from '../src/vehicles/registry.ts'
 import { frameView } from '../src/camera/views.ts'
+import { roadEye } from '../src/camera/roadSight.ts'
+import { roadState } from '../src/simulation/journey.ts'
 
 const dir = process.env.GARAGE_QA_DIR || '.cache/qa/start'
 mkdirSync(dir, { recursive: true })
@@ -84,7 +86,8 @@ async function fresh(mobile = false, reduced = false, diskCache = false) {
   if (reduced) page.on('worker', () => errors.push('Для статичного старта запущен рабочий поток'))
   page.setDefaultTimeout(24000)
   page.on('response', (r) => {
-    if (r.url().startsWith(url)) responses.push([r.url().slice(url.length), r.status()])
+    if (r.url().startsWith(url))
+      responses.push([r.url().slice(url.length).split('?')[0], r.status()])
   })
   page.on('pageerror', (e) => errors.push(String(e)))
   page.on('console', (m) => {
@@ -120,8 +123,8 @@ async function ready(label, expected, options = {}) {
       qa: !!window.inspectPoer,
       models: performance
         .getEntriesByType('resource')
-        .filter((e) => e.name.endsWith('.glb'))
-        .map((e) => [e.name.split('/garage-codd/')[1], e.transferSize]),
+        .filter((e) => new URL(e.name).pathname.endsWith('.glb'))
+        .map((e) => [new URL(e.name).pathname.split('/garage-codd/')[1], e.transferSize]),
       marks: performance
         .getEntriesByType('mark')
         .filter((e) => e.name.startsWith('garage:'))
@@ -232,6 +235,8 @@ async function fixed(id, mobile) {
   const eye = new Vector3()
     .setFromSphericalCoords(pose.radius, Math.PI / 2 - pose.elevation, pose.azimuth)
     .add(pose.target)
+  // Конечная точка отлёта учитывает обочину и опоры, как и первый кадр сопровождения.
+  roadEye(eye, roadState(0, false), d.length, d.height)
   assert.ok(eye.distanceTo(new Vector3(...info.eye)) < 1e-5, JSON.stringify({ eye, info }))
   assert.deepEqual(
     [info.all, info.visible, info.current, info.mirror, info.floor],

@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto'
 import { globSync, readFileSync, statSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import { driveFiles } from './tools/drive-poer.mjs'
@@ -18,7 +19,16 @@ const sizes = Object.fromEntries(
 
 export default defineConfig(async ({ command }) => {
   const drive = command === 'build' ? await driveFiles() : {}
-  if (drive[drivePoer]) sizes[drivePoer] = drive[drivePoer].length
+  const versions: Record<string, string> = {}
+  if (command === 'build') {
+    sizes[drivePoer] = drive[drivePoer].length
+    // Хешируем отгружаемые байты, включая дорожную версию Poer.
+    for (const name of Object.keys(sizes).sort()) {
+      if (!name.endsWith('.glb')) continue
+      const bytes = drive[name] ?? readFileSync('public/' + name)
+      versions[name] = hash('sha256', bytes).slice(0, 16)
+    }
+  }
   return {
     base: './',
     plugins: [
@@ -60,7 +70,10 @@ export default defineConfig(async ({ command }) => {
         },
       },
     ],
-    define: { __START_SIZES__: JSON.stringify(sizes) },
+    define: {
+      __START_SIZES__: JSON.stringify(sizes),
+      __MODEL_VERSIONS__: JSON.stringify(versions),
+    },
     build: { target: 'es2022' },
   }
 })

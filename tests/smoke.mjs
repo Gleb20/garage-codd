@@ -1,3 +1,5 @@
+import { hash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { preview } from 'vite'
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
@@ -23,14 +25,16 @@ try {
     trucks = 0
   const required = new Set(['sky.hdr', 'asphalt_arm.jpg', 'asphalt_nor_gl.jpg', 'asphalt_diff.jpg'])
   const fleetRequests = []
+  const models = []
   page.on('request', (req) => {
     const path = new URL(req.url()).pathname
+    if (path.endsWith('.glb')) models.push(new URL(req.url()))
     required.delete(path.split('/').pop())
     if (/\/(fleet\/.*\.glb|assets\/wake-.*\.webp)$/.test(path)) fleetRequests.push(path)
   })
   // Throttle just the GLB, exposing an accidental Suspense waterfall.
   let blocked
-  await page.route('**/Poer.glb', async (route) => {
+  await page.route(/\/Poer\.glb(?:\?|$)/, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 750))
     blocked = [...required]
     await route.continue()
@@ -44,15 +48,18 @@ try {
       errors.push(m.text())
   })
   page.on('response', (r) => {
-    if (r.status() >= 400 && !(r.url().endsWith('moskvich.glb') && r.status() === 503))
+    if (
+      r.status() >= 400 &&
+      !(new URL(r.url()).pathname.endsWith('/moskvich.glb') && r.status() === 503)
+    )
       errors.push(r.url())
   })
-  await page.route('**/moskvich.glb', (route) =>
+  await page.route(/\/moskvich\.glb(?:\?|$)/, (route) =>
     ++attempts === 1 ? route.fulfill({ status: 503, body: 'retry' }) : route.continue(),
   )
   // Keep the other GLB pending until the user-initiated retry has completed.
   const release = Promise.withResolvers()
-  await page.route('**/kamaz.glb', async (route) => {
+  await page.route(/\/kamaz\.glb(?:\?|$)/, async (route) => {
     trucks++
     await release.promise
     await route.continue()
@@ -99,7 +106,7 @@ try {
   await catalog()
   const retry = page.locator('button[data-car=moskvich][data-retry=true]')
   await retry.waitFor()
-  const pending = page.waitForRequest('**/kamaz.glb')
+  const pending = page.waitForRequest(/\/kamaz\.glb(?:\?|$)/)
   await car('kamaz').click()
   await pending
   await catalog()
@@ -122,7 +129,7 @@ try {
   await retry.press('Enter')
   await page.waitForSelector(selected('moskvich'))
   assert.deepEqual([attempts, trucks], [2, 1])
-  const late = page.waitForResponse('**/kamaz.glb')
+  const late = page.waitForResponse(/\/kamaz\.glb(?:\?|$)/)
   release.resolve()
   await (await late).finished()
   await page.waitForFunction(() => performance.getEntriesByName('garage:fetch-end').length === 2)
@@ -135,6 +142,12 @@ try {
   await catalog()
   assert.equal(await car('moskvich').getAttribute('aria-pressed'), 'true')
   assert.equal(await page.locator('[data-retry=true]').count(), 0)
+  // Старт, выбор в каталоге и повтор после 503 должны адресовать точные байты dist.
+  assert.equal(models.length, 4)
+  for (const { pathname, search } of models) {
+    const bytes = readFileSync(pathname.replace(/^\/garage-codd\//, 'dist/'))
+    assert.equal(search, '?v=' + hash('sha256', bytes).slice(0, 16), pathname)
+  }
   assert.deepEqual(errors, [])
   console.log(
     'Verified project base, parallel assets, independent 503 recovery and vehicle exchange',

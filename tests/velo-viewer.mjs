@@ -27,10 +27,15 @@ async function run(mobile) {
   page.on('pageerror', fail)
   page.on('console', (m) => {
     if (m.type() === 'error' || /WebGL: INVALID|GL_INVALID_/.test(m.text()))
-      if (!(m.text().includes('503') && m.location().url.endsWith('velo.glb'))) fail(m.text())
+      if (!(m.text().includes('503') && /\/velo\.glb(?:\?|$)/.test(m.location().url)))
+        fail(m.text())
   })
   page.on('response', (r) => {
-    if (r.status() >= 400 && !(r.url().endsWith('velo.glb') && r.status() === 503)) fail(r.url())
+    if (
+      r.status() >= 400 &&
+      !(new URL(r.url()).pathname.endsWith('/velo.glb') && r.status() === 503)
+    )
+      fail(r.url())
   })
   const shot = async (label) => {
     const key = viewport.width + '-' + label
@@ -86,7 +91,7 @@ async function run(mobile) {
   // удерживаем ответ на повтор до отмены и нового выбора той же карточки.
   let attempts = 0
   const release = Promise.withResolvers()
-  await page.route('**/velo.glb', async (route) => {
+  await page.route(/\/velo\.glb(?:\?|$)/, async (route) => {
     if (++attempts === 1) return route.fulfill({ status: 503, body: 'retry' })
     await release.promise
     await route.continue()
