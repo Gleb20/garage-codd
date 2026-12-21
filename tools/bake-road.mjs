@@ -23,7 +23,7 @@ try {
   await page.evaluate(async () => {
     const { route } = await import('/src/world/route.js')
     const { Texture } = await import('/node_modules/three/build/three.module.js')
-    const world = route([new Texture(), new Texture(), new Texture()])
+    const world = await route([new Texture(), new Texture(), new Texture()])
     for (const mask of world.masks) {
       const { data: source, width, height } = mask.image
       if (width % 2 || height % 2) throw Error('Размеры карты должны быть чётными')

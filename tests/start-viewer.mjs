@@ -193,10 +193,12 @@ async function ready(label, expected, options = {}) {
     ),
   )
   assert.deepEqual(
-    updates.slice(-4).map(([v, s]) => [v, s]),
+    updates.slice(-6).map(([v, s]) => [v, s]),
     [
       [90, 'road'],
       [94, 'mounted'],
+      [95, 'mounted'],
+      [96, 'mounted'],
       [97, 'prepared'],
       [100, 'frame'],
     ],

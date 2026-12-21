@@ -1,8 +1,25 @@
-import type { Camera, Material, Mesh, Object3D, Scene, Texture, WebGLRenderer } from 'three'
+import {
+  Group,
+  type Camera,
+  type Material,
+  type Mesh,
+  type Object3D,
+  type Scene,
+  type Texture,
+  type WebGLRenderer,
+} from 'three'
 
 // Оставляем старую машину в движении. Между тяжёлыми шагами даём браузеру
 // вывести очередной кадр. Программы готовятся с освещением целевой сцены.
 const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
+
+// compileAsync обходит даже скрытые механизмы и сектора через traverse.
+// Ограничиваем обход текущим кадром, не меняя родителей объектов и набор света.
+export function compileVisible(gl: WebGLRenderer, camera: Camera, scene: Scene, root: Object3D) {
+  const pass = new Group()
+  pass.traverse = root.traverseVisible.bind(root)
+  return gl.compileAsync(pass, camera, scene)
+}
 
 export function vehicleMaps(root: Object3D) {
   const maps = new Set<Texture>()

@@ -35,7 +35,9 @@ type Start = (
   atlas: Uint8Array | undefined,
   waterMaps: Texture[],
   stages: ReturnType<typeof progress>,
-) => () => void
+  signal: AbortSignal,
+  takeOwnership: (dispose: () => void) => void,
+) => Promise<void>
 
 // Один владелец ресурсов до передачи машине и маршруту. Кеш R3F не удерживает GLB.
 export function startup(
@@ -129,11 +131,13 @@ export function startup(
     .then(([, hdr, maps, atlas, waterMaps]) => {
       if (signal.aborted || !first) return
       if (!atlas) stages.fallback()
-      const car = first
-      first = undefined
-      // Studio отделяет карту следа через pop(). Список переданных карт нужен целиком.
-      teardown = start(car, hdr, maps, atlas, waterMaps.slice(), stages)
-      for (const item of waterMaps) textures.delete(item)
+      // Пока строятся сектора, отмена освобождает исходники. С момента
+      // установки машины за неё и карты воды отвечает сцена, включая след.
+      return start(first, hdr, maps, atlas, waterMaps.slice(), stages, signal, (dispose) => {
+        first = undefined
+        teardown = dispose
+        for (const item of waterMaps) textures.delete(item)
+      })
     })
     .catch((error) => {
       if (signal.aborted) return

@@ -145,7 +145,8 @@ function mountWheel(host, id) {
 
   function fallback() {
     painter?.dispose()
-    painter = animateWheel(svgWheel())
+    const vector = svgWheel()
+    painter = animateWheel(vector, host.firstElementChild)
     painter.update(clock)
   }
 
@@ -194,7 +195,7 @@ function mountWheel(host, id) {
       }
     }
     const gpu = wheelShader(canvas, options, fallback)
-    if (gpu) return animateWheel(gpu)
+    if (gpu) return animateWheel(gpu, canvas)
   }
 
   function sync() {
@@ -247,6 +248,9 @@ function mountWheel(host, id) {
     sceneReady() {
       // Скорость загрузки определяет только продолжительность отлёта камеры.
       clock.shortFlight = (clock.paused ?? now()) - clock.start < 1100
+      // Пока ждём сеть, свет и суппорт локального шейдера остаются на месте.
+      clock.preparing = true
+      if (!painter.takeOver) painter.update(clock)
     },
     dispose() {
       document.removeEventListener('visibilitychange', sync)

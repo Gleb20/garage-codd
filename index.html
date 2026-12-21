@@ -139,10 +139,10 @@
           if (error.hidden && screen.dataset.phase !== phase) {
             screen.dataset.phase = phase
             performance.mark('garage:' + phase)
+            if (phase === 'scene' || phase === 'baking') window.garageStart.wheel?.sceneReady()
           }
           meter.setAttribute('aria-valuenow', percent)
           indicator?.update(percent)
-          if (phase === 'scene') window.garageStart.wheel?.sceneReady()
         },
         recovering(on) {
           screen.toggleAttribute('data-recovering', on)

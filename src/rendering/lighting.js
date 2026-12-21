@@ -2,6 +2,7 @@ import { daylight } from '../simulation/conditions.ts'
 import { twilight } from '../world/twilight.js'
 import { beads, paintProfile, paintRain } from './paintRain.js'
 import { materialHooks } from './materialHooks.ts'
+import { compileVisible } from './prepareVehicle.ts'
 import * as T from 'three'
 import { random } from '../world/surfaces.js'
 import { haze } from '../world/route.js'
@@ -217,6 +218,19 @@ export function lighting(gl, scene, models, sky, fill, key, road) {
   }
   return {
     apply,
+    prepare(camera) {
+      // Куб отражений использует линейный вывод, обычный экран — sRGB.
+      const target = gl.getRenderTarget()
+      const probe = new T.WebGLCubeRenderTarget(1, { type: T.HalfFloatType })
+      scene.environment = sky
+      try {
+        gl.setRenderTarget(probe)
+        return compileVisible(gl, camera, scene, road.world)
+      } finally {
+        gl.setRenderTarget(target)
+        probe.dispose()
+      }
+    },
     decorate,
     restore(sample) {
       // Цели прежнего контекста уже освобождены драйвером.

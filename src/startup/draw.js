@@ -13,22 +13,40 @@ function wheelPose({ start, finish, speed, paused, reduced }, now) {
   }
 }
 
-function animateWheel(painter) {
-  let frame, clock
+function animateWheel(painter, surface) {
+  let frame, clock, spin
+  function stop() {
+    cancelAnimationFrame(frame)
+    spin?.cancel()
+    spin = undefined
+  }
   function draw() {
-    painter.draw(clock.pose ?? wheelPose(clock, performance.timeOrigin + performance.now()))
-    if (!clock.reduced && !clock.pose) frame = requestAnimationFrame(draw)
+    const time = performance.now()
+    const pose = clock.pose ?? wheelPose(clock, performance.timeOrigin + time)
+    painter.draw(pose)
+    if (clock.reduced || clock.pose) return
+    // Только запасной путь в окне. После разгона композитор может вращать
+    // последний рисунок даже при занятом JS. При lock снова рисуем точный угол.
+    if (clock.preparing && pose.omega === clock.speed && surface?.animate) {
+      spin = surface.animate(
+        { transform: ['rotate(0turn)', 'rotate(1turn)'] },
+        { duration: (2000 * Math.PI) / clock.speed, iterations: Infinity },
+      )
+      spin.startTime = time
+      return
+    }
+    frame = requestAnimationFrame(draw)
   }
   return {
     update(next) {
-      cancelAnimationFrame(frame)
+      stop()
       clock = next
       if (clock.paused !== null) return
       painter.resize?.(clock.size)
       draw()
     },
     dispose() {
-      cancelAnimationFrame(frame)
+      stop()
       painter.dispose()
     },
   }

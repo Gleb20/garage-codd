@@ -18,7 +18,7 @@ import { route } from '../world/route'
 import { lighting } from './lighting.js'
 import { vehicleById } from '../vehicles/registry.ts'
 import { inspectionMaps } from './inspectionMaps.ts'
-import { prepareVehicle } from './prepareVehicle.ts'
+import { compileVisible, prepareVehicle, vehicleMaps } from './prepareVehicle.ts'
 import { fleetSession } from '../vehicles/session.ts'
 import { wheelIntro } from '../camera/intro.js'
 import { cameraRig } from '../camera/controller'
@@ -78,10 +78,25 @@ export default function Studio({
     )
   }, [scene, gl, camera, definition, tour, splash])
 
-  function start(initial, sky, maps, atlas, waterMaps, stages) {
+  async function start(initial, sky, maps, atlas, waterMaps, stages, signal, takeOwnership) {
+    async function nextFrame() {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      signal.throwIfAborted()
+    }
+    await nextFrame()
     // В поездке следом владеет катер. Только в просмотре реки он принадлежит сцене.
     if (byWater) initial.wakeMap = waterMaps.pop()
-    const roadScene = route(maps, atlas, waterMaps, tour === 'pier' ? patrol.beam : undefined)
+    const roadScene = await route(
+      maps,
+      atlas,
+      waterMaps,
+      tour === 'pier' ? patrol.beam : undefined,
+      (done, total) => {
+        stages.section(done, total)
+        return nextFrame()
+      },
+    )
+    signal.throwIfAborted()
     stages.road()
     scene.add(roadScene.world)
     sky.mapping = T.EquirectangularReflectionMapping
@@ -294,6 +309,7 @@ export default function Studio({
       )
     }
     function dispose() {
+      scene.visible = true
       stopPerf?.()
       motion.removeEventListener('change', resume)
       document.removeEventListener('visibilitychange', resume)
@@ -317,7 +333,10 @@ export default function Studio({
       roadScene.world.removeFromParent()
       roadScene.dispose()
     }
-    try {
+    takeOwnership(dispose)
+    return prepare()
+
+    async function prepare() {
       fleet.install(initialId, initial)
       // Водный маршрут выставляет положение судна уже в конструкторе.
       sim = traffic(vehicles, initialId, ctrl, notify)
@@ -331,9 +350,36 @@ export default function Studio({
       roadScene.update(sim.road.s, sim.road.x, sim.road.speed)
       const preview = tour ? routePreview(camera, roadScene, movie, tour) : undefined
       if (preview) orbit.enabled = false
+      // Пока браузер рисует заставку, запрос от OrbitControls или resize
+      // не должен преждевременно запустить первый тяжёлый рендер.
+      scene.visible = false
+      await nextFrame()
+      scene.visible = true
+      const programs = light.prepare(camera)
+      scene.visible = false
+      let batch = performance.now()
+      for (const map of vehicleMaps(scene)) {
+        gl.initTexture(map)
+        if (performance.now() - batch > 5) {
+          await nextFrame()
+          batch = performance.now()
+        }
+      }
+      stages.uploaded()
+      await programs
+      signal.throwIfAborted()
+      scene.visible = true
       light.apply(environment.sample)
       vehicles[initialId].illuminate(environment.sample)
       busy()
+      stages.lit()
+      const screen = compileVisible(gl, camera, scene, scene)
+      scene.visible = false
+      await screen
+      signal.throwIfAborted()
+      await nextFrame()
+      scene.visible = true
+      if (get().size !== size && !preview) ctrl.resize(get().size, false)
       mirror.update(false, true, reflective(vehicles))
       const projects = projectView(
         camera,
@@ -435,10 +481,6 @@ export default function Studio({
       canvas.addEventListener('webglcontextrestored', restored)
       watchFrame()
       invalidate()
-      return dispose
-    } catch (error) {
-      dispose()
-      throw error
     }
   }
 

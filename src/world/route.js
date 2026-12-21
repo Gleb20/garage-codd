@@ -68,7 +68,7 @@ function marker(type) {
   return map
 }
 
-export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
+export async function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam, checkpoint) {
   const baked = atlas && unpack(atlas)
   const world = new T.Group(),
     owned = [...waterMaps]
@@ -122,7 +122,9 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
   )
   const billboard = prismatrons(projectors, owned)
   let water, wake
-  const sections = sectors.map((sector) => {
+  const sections = []
+  for (const sector of sectors) {
+    if (checkpoint) await checkpoint(sections.length, sectors.length)
     const k = sector.index
     const part = new T.Group(),
       service = new T.Group(),
@@ -164,7 +166,7 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       for (const [x, y, z, w, d] of group?.userData.roofs ?? [])
         roofs.push([x + group.position.x, y, z, w, d, service])
     }
-    return {
+    sections.push({
       roofs,
       template: bank?.template,
       shore: bank?.shore,
@@ -178,8 +180,8 @@ export function route([diff, normal, arm], atlas, waterMaps = [], wakeBeam) {
       light: sides,
       park,
       enabled: !!sector.station,
-    }
-  })
+    })
+  }
   m.lights.finish()
   const river = sections.find((v) => v.sector.bridge)
   const scroll = waterfront(river.part, river.template, m.lights)

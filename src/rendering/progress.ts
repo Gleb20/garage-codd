@@ -37,16 +37,26 @@ export function progress(sizes: Record<string, number>, report: Report) {
     fallback() {
       show(percent, 'baking')
     },
+    section(complete: number, total: number) {
+      if (phase === 'scene' && total > 0 && complete > 0 && complete < total)
+        show(Math.max(percent, 84 + Math.floor((6 * complete) / total)), phase)
+    },
     road() {
-      // Без атласа последние маски создаёт синхронный route().
+      // Без атласа последние маски создаёт route().
       if (phase === 'scene' || (phase === 'baking' && decoded.size === keys.length - 1))
         show(90, 'road')
     },
     mounted() {
       if (phase === 'road') show(94, 'mounted')
     },
+    uploaded() {
+      if (phase === 'mounted' && percent === 94) show(95, phase)
+    },
+    lit() {
+      if (phase === 'mounted' && percent === 95) show(96, phase)
+    },
     prepared() {
-      if (phase === 'mounted') show(97, 'prepared')
+      if (phase === 'mounted' && percent === 96) show(97, 'prepared')
     },
     frame() {
       if (phase !== 'prepared') return false
